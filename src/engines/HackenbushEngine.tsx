@@ -772,6 +772,11 @@ export function HackenbushEngine({
         onReset={() => {
           if (customStartRef.current) {
             loadFromPreset(customStartRef.current);
+          } else if (tutorialPreset?.nodes && tutorialPreset?.edges) {
+            loadFromPreset({
+              nodes: tutorialPreset.nodes as HackNode[],
+              edges: tutorialPreset.edges as HackEdge[],
+            });
           } else {
             const p = presets.find((x) => x.id === presetId) ?? presets[0];
             loadFromPreset(p);

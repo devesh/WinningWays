@@ -24,6 +24,7 @@ export function GameStudio({
   const [lastMoveEvent, setLastMoveEvent] = useState<TutorialMoveEvent | null>(null);
   const [demoTrigger, setDemoTrigger] = useState(0);
   const [socraticResolved, setSocraticResolved] = useState(false);
+  const [presetOverride, setPresetOverride] = useState<Record<string, unknown> | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const { markLearnDone, markAnalyzeDone, markPlayed } = useProgress();
 
@@ -71,6 +72,7 @@ export function GameStudio({
     setHudOverride(null);
     setLastMoveEvent(null);
     setSocraticResolved(false);
+    setPresetOverride(null);
     setRetryNonce(0);
   }, [game.id, initialMode]);
 
@@ -79,12 +81,14 @@ export function GameStudio({
     setHudOverride(null);
     setLastMoveEvent(null);
     setSocraticResolved(false);
+    setPresetOverride(null);
     setRetryNonce(0);
   }, [mode, tutorials.howToAnalyze]);
 
   useEffect(() => {
     setHudOverride(null);
     setSocraticResolved(false);
+    setPresetOverride(null);
     setRetryNonce(0);
   }, [stepIdx]);
 
@@ -97,9 +101,10 @@ export function GameStudio({
         : false;
   const effectiveShowAnalysis = hudOverride ?? defaultShowAnalysis;
 
+  const activePreset = presetOverride ?? activeStep?.preset;
   const effectivePreset = useMemo(
-    () => (activeStep?.preset ? { ...activeStep.preset, _retry: retryNonce } : undefined),
-    [activeStep, retryNonce]
+    () => (activePreset ? { ...activePreset, _retry: retryNonce } : undefined),
+    [activePreset, retryNonce]
   );
 
   const handleResetStepBoard = useCallback(() => {
@@ -235,6 +240,7 @@ export function GameStudio({
               onDemonstrateMove={() => setDemoTrigger((c) => c + 1)}
               onResetStepBoard={handleResetStepBoard}
               onStepResolved={setSocraticResolved}
+              onPresetOverride={setPresetOverride}
               onCompleteTrack={handleCompleteTrack}
               relatedGameIds={tutorials.relatedGameIds}
             />

@@ -32,6 +32,7 @@ interface TutorialPanelProps {
   onDemonstrateMove: () => void;
   onResetStepBoard?: () => void;
   onStepResolved?: (resolved: boolean) => void;
+  onPresetOverride?: (preset: Record<string, unknown> | null) => void;
   onCompleteTrack: () => void;
   relatedGameIds: string[];
 }
@@ -47,6 +48,7 @@ export function TutorialPanel({
   onDemonstrateMove,
   onResetStepBoard,
   onStepResolved,
+  onPresetOverride,
   onCompleteTrack,
   relatedGameIds,
 }: TutorialPanelProps) {
@@ -147,6 +149,19 @@ export function TutorialPanel({
   useEffect(() => {
     onStepResolved?.(resolved);
   }, [resolved, onStepResolved]);
+
+  const presetOverride: Record<string, unknown> | null = socratic
+    ? phase === 'followup' && activeFollowUp?.preset
+      ? activeFollowUp.preset
+      : (phase === 'solved' || phase === 'explained' || phase === 'consolidated') &&
+          socratic.explainedPreset
+        ? socratic.explainedPreset
+        : null
+    : null;
+
+  useEffect(() => {
+    onPresetOverride?.(presetOverride);
+  }, [presetOverride, onPresetOverride]);
 
   useEffect(() => {
     if (!stepComplete) return;

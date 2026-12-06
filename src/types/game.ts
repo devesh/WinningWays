@@ -97,6 +97,8 @@ export interface SocraticFollowUp {
   correctIndex: number;
   correctFeedback: string;
   wrongFeedback?: string;
+  /** Optional board preset shown during this follow-up question. */
+  preset?: Record<string, unknown>;
 }
 
 export interface SocraticPrompt {
@@ -111,6 +113,8 @@ export interface SocraticPrompt {
   followUp: SocraticFollowUp;
   followUpsByOption?: Record<number, SocraticFollowUp>;
   directExplanation: string;
+  /** Optional board preset shown once the explanation / solution is revealed. */
+  explainedPreset?: Record<string, unknown>;
   /** Optional final question asked after the direct explanation is shown. */
   postCheck?: TutorialQuiz;
   discoveredTakeaway?: string;

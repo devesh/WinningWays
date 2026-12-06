@@ -49,6 +49,41 @@ const HB_NET_VALUE_PRESET = {
   ],
 };
 
+const HB_HALF_PLUS_RED_PRESET = {
+  nodes: [
+    { id: 'g1', x: 145, y: 230, grounded: true },
+    { id: 'g2', x: 275, y: 230, grounded: true },
+    { id: 'a', x: 145, y: 150 },
+    { id: 'b', x: 145, y: 75 },
+    { id: 'c', x: 275, y: 150 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g1', v: 'a', color: 'B' },
+    { id: 'e2', u: 'a', v: 'b', color: 'R' },
+    { id: 'e3', u: 'g2', v: 'c', color: 'R' },
+  ],
+};
+
+const HB_TWO_HALVES_VS_RED_PRESET = {
+  nodes: [
+    { id: 'g1', x: 120, y: 230, grounded: true },
+    { id: 'g2', x: 210, y: 230, grounded: true },
+    { id: 'g3', x: 300, y: 230, grounded: true },
+    { id: 'a1', x: 120, y: 150 },
+    { id: 'b1', x: 120, y: 75 },
+    { id: 'a2', x: 210, y: 150 },
+    { id: 'b2', x: 210, y: 75 },
+    { id: 'c', x: 300, y: 150 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g1', v: 'a1', color: 'B' },
+    { id: 'e2', u: 'a1', v: 'b1', color: 'R' },
+    { id: 'e3', u: 'g2', v: 'a2', color: 'B' },
+    { id: 'e4', u: 'a2', v: 'b2', color: 'R' },
+    { id: 'e5', u: 'g3', v: 'c', color: 'R' },
+  ],
+};
+
 export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
   'hackenbush-br': [
     {
@@ -165,14 +200,15 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'hb-s2',
       title: '4. Discovering Half a Move',
-      body: 'Because separate stalks add their values and balance to `0` when their sum is `0`, a position `G` has fractional value `+1/2` if two copies of `G` cancel one Red edge (`−1`). Inspect this grounded Blue–Red stalk (`B–R`): chopping Blue drops Red with it (`0`), while Right can chop only the Red top (leaving one Blue edge, `+1`).',
+      body: 'Because separate stalks add their values and balance to `0` (`P-position`) when their total is `0`, we can measure an unfamiliar stalk by seeing what balances it.\n\nInspect this grounded Blue–Red stalk (`B–R`): Left chopping Blue drops Red along with it (`0`), whereas Right can chop only the Red top (leaving one Blue edge, `+1`).',
       preset: HB_HALF_PRESET,
       socratic: {
-        question: 'Playing `B–R` next to a single grounded Red edge (`−1`), Left loses going first — yet adding a second identical `B–R` balances the board to `0` (`B–R + B–R + (−1) = 0`). What value does one `B–R` stalk carry?',
+        question: 'What value does one `B–R` stalk carry?',
         options: ['+1 (same as a lone Blue edge)', '0', '+1/2'],
         correctIndex: 2,
+        explainedPreset: HB_TWO_HALVES_VS_RED_PRESET,
         correctExplanation:
-          'Left chopping B leaves 0; Right chopping R leaves B (+1). By Conway’s Simplicity Rule, the simplest number between 0 and 1 is +1/2 — two B–R stalks exactly cancel −1!',
+          'Look at the board now: two `B–R` stalks plus one grounded Red stalk (`−1`). Whoever moves first loses — if Left chops a `B–R` base, Right chops the other Red top leaving balanced `B + R = 0`; if Right chops a Red top, Left chops the other `B–R` base leaving `B + R = 0`; and if Right chops the lone Red, Left wins on two `B–R` stalks. Since `(B–R) + (B–R) + (−1) = 0`, `B–R = +1/2` (and by Conway’s Simplicity Rule, `{0 | 1} = +1/2`)!',
         followUp: {
           prompt: 'Look at the two immediate outcomes of B–R: what does Left leave after chopping Blue, and what does Right leave after chopping Red?',
           options: [
@@ -185,20 +221,22 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         },
         followUpsByOption: {
           0: {
-            prompt: 'In +1 (a lone Blue stalk), Right has ZERO moves. On B–R, does Right have a legal chop?',
-            options: ['No moves for Right', 'Yes, R chops Red'],
+            preset: HB_HALF_PLUS_RED_PRESET,
+            prompt: 'If `B–R` equaled `+1`, adding a single grounded Red stalk (`−1`) would balance the board to `0` (second player wins). Look at `(B–R) + R` on the board now — is it balanced, or does one player win going first?',
+            options: ['Balanced (`0`) — whoever moves second wins', 'Not balanced — Right wins going first'],
             correctIndex: 1,
-            correctFeedback: 'Right CAN chop the top Red edge to leave +1, making B–R strictly smaller than +1!',
+            correctFeedback: 'Right! On `(B–R) + R`, if Right goes first, Right chops the Red top of `B–R` to leave balanced `B + R = 0` and wins — and if Left goes first, chopping `B` leaves a lone Red edge for Right. Since `(B–R) + (−1) < 0`, `B–R` must be strictly less than `+1`!',
+            wrongFeedback: 'Test Right moving first on `(B–R) + R`: chopping the Red top of `B–R` leaves `B + R = 0`, handing Left a losing turn — so Right wins going first and `(B–R) + R` is not balanced.',
           },
           1: {
             prompt: 'If B–R equaled 0, the second player would win. On B–R alone, who wins regardless of who moves first?',
-            options: ['Second player wins whoever starts on B–R', 'Left wins B–R regardless of who starts'],
+            options: ['Second player wins whoever starts on B–R', 'Left wins B–R moving first or second'],
             correctIndex: 1,
-            correctFeedback: 'Because Left wins moving 1st OR 2nd on B–R, its value must be strictly > 0!',
+            correctFeedback: 'If Left starts, chopping Blue leaves `0` (Left wins); if Right starts, chopping Red leaves `+1` (Left still wins). Because Left wins going 1st OR 2nd, `B–R > 0`!',
           },
         },
         directExplanation:
-          'On B–R, Left moves to 0 and Right moves to +1. Two copies of {0 | 1} exactly balance one −1 stalk, making B–R = +1/2.',
+          'Look at the board now: two `B–R` stalks alongside one grounded Red stalk (`−1`). Every Left move is countered to a balanced position and every Right cut leaves Left a win, so `(B–R) + (B–R) + (−1) = 0`, making `B–R = {0 | 1} = +1/2`.',
         postCheck: { prompt: 'What is {0 | 1}?', numeric: { answer: 0.5, tolerance: 0.001 }, explanation: 'The simplest number strictly between 0 and 1 is 1/2.' },
         discoveredTakeaway: 'B–R = {0 | 1} = +1/2;   after the first color change, higher edges contribute ±1/2^k.',
       },

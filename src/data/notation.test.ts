@@ -11,6 +11,8 @@ import {
 } from './notationOrigins';
 import { THEOREM_ORIGINS } from './theoremOrigins';
 import { TutorialPanel } from '../components/TutorialPanel';
+import { formatGame, outcomeClass } from '../math/cgt';
+import { HackEdge, HackNode, evaluateHackenbushGraph } from '../math/specialized';
 
 const gameSteps = (gameId: string) => [
   ...ALL_TUTORIALS[gameId].howToPlay,
@@ -181,5 +183,28 @@ describe('numeric entries and post-checks', () => {
       expect(accepted.length).toBeGreaterThan(0);
       for (const answer of accepted) expect(answer.trim().length).toBeGreaterThan(0);
     }
+  });
+
+  test('Discovering Half a Move presets evaluate to (B-R)+R = -1/2 and 2(B-R)+R = 0', () => {
+    const hbHalf = ALL_TUTORIALS['hackenbush-br'].howToAnalyze.find((s) => s.id === 'hb-s2');
+    expect(hbHalf).toBeDefined();
+    const followUpPreset = hbHalf!.socratic!.followUpsByOption?.[0]?.preset as
+      | { nodes: HackNode[]; edges: HackEdge[] }
+      | undefined;
+    const explainedPreset = hbHalf!.socratic!.explainedPreset as
+      | { nodes: HackNode[]; edges: HackEdge[] }
+      | undefined;
+    expect(followUpPreset).toBeDefined();
+    expect(explainedPreset).toBeDefined();
+
+    const plusRedVal = evaluateHackenbushGraph(followUpPreset!.nodes, followUpPreset!.edges);
+    expect(plusRedVal).not.toBeNull();
+    expect(formatGame(plusRedVal!)).toBe('-1/2');
+    expect(outcomeClass(plusRedVal!)).toBe('R');
+
+    const balancedVal = evaluateHackenbushGraph(explainedPreset!.nodes, explainedPreset!.edges);
+    expect(balancedVal).not.toBeNull();
+    expect(formatGame(balancedVal!)).toBe('0');
+    expect(outcomeClass(balancedVal!)).toBe('P');
   });
 });
