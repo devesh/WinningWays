@@ -11,6 +11,7 @@ import {
 } from '../math/cgt';
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { ThermographSvg } from '../components/ThermographSvg';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -79,17 +80,20 @@ export function CompoundAndHeatEngine({
   const variant = game.variant;
 
   // Wythoff state
+  const [boardSize, setBoardSize] = useState(9);
   const [queen, setQueen] = useState<{ r: number; c: number }>({ r: 6, c: 4 });
-  const coldPairs = useMemo(() => wythoffColdPairs(12), []);
+  const coldPairs = useMemo(() => wythoffColdPairs(Math.max(12, boardSize)), [boardSize]);
 
   // King's Horses state
+  const [khBoardSize, setKhBoardSize] = useState(9);
+  const [khHorseGoal, setKhHorseGoal] = useState(2);
   const [horses, setHorses] = useState<Array<{ r: number; c: number }>>([
     { r: 4, c: 5 },
     { r: 3, c: 4 },
   ]);
   const [joinRule, setJoinRule] = useState<'join' | 'union'>('join');
   const [pendingTargets, setPendingTargets] = useState<Record<number, { r: number; c: number }>>({});
-  const remotenessGrid = useMemo(() => computeKnightRemoteness(9), []);
+  const remotenessGrid = useMemo(() => computeKnightRemoteness(Math.max(9, khBoardSize)), [khBoardSize]);
 
   // Hot Switches / Selective Unions state
   const defaultHotComps = () =>
@@ -102,6 +106,9 @@ export function CompoundAndHeatEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [exprDraft, setExprDraft] = useState('{2 | -2}');
+  const [exprError, setExprError] = useState('');
   const [prevQueen, setPrevQueen] = useState<{ r: number; c: number } | null>(null);
   const [queenSeq, setQueenSeq] = useState(0);
   const [prevHorses, setPrevHorses] = useState<Array<{ r: number; c: number }>>([]);
@@ -111,6 +118,13 @@ export function CompoundAndHeatEngine({
   const [hotSeq, setHotSeq] = useState(0);
   const lastDemoRef = useRef(demoTrigger);
   const animTimerRef = useRef<number | null>(null);
+  const customStartRef = useRef<{
+    boardSize?: number;
+    queen?: { r: number; c: number };
+    khBoardSize?: number;
+    horses?: Array<{ r: number; c: number }>;
+    exprs?: string[];
+  } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -118,7 +132,7 @@ export function CompoundAndHeatEngine({
     };
   }, []);
 
-  const resetAll = () => {
+  const resetAll = (useCustom = true) => {
     if (animTimerRef.current !== null) {
       clearTimeout(animTimerRef.current);
       animTimerRef.current = null;
@@ -127,14 +141,20 @@ export function CompoundAndHeatEngine({
     setPrevHorses([]);
     setMovedHorseSquares(new Set());
     setAnimHotIndices([]);
-    setQueen((tutorialPreset?.queen as { r: number; c: number }) ?? { r: 6, c: 4 });
+    const cust = useCustom ? customStartRef.current : null;
+    if (cust?.boardSize) setBoardSize(cust.boardSize);
+    else setBoardSize(9);
+    if (cust?.khBoardSize) setKhBoardSize(cust.khBoardSize);
+    else setKhBoardSize(9);
+    setQueen(cust?.queen ?? (tutorialPreset?.queen as { r: number; c: number }) ?? { r: 6, c: 4 });
     setHorses(
-      (tutorialPreset?.horses as Array<{ r: number; c: number }>) ?? [
-        { r: 4, c: 5 },
-        { r: 3, c: 4 },
-      ]
+      cust?.horses ??
+        (tutorialPreset?.horses as Array<{ r: number; c: number }>) ?? [
+          { r: 4, c: 5 },
+          { r: 3, c: 4 },
+        ]
     );
-    setCompExprs((tutorialPreset?.exprs as string[]) ?? defaultHotComps());
+    setCompExprs(cust?.exprs ?? (tutorialPreset?.exprs as string[]) ?? defaultHotComps());
     setPendingTargets({});
     setSelectedUnion({});
     setTurn('L');
@@ -142,7 +162,10 @@ export function CompoundAndHeatEngine({
   };
 
   useEffect(() => {
-    resetAll();
+    setMakerOpen(false);
+    setExprError('');
+    customStartRef.current = null;
+    resetAll(false);
   }, [game.id, tutorialPreset]);
 
   // --- Wythoff move ---
@@ -166,11 +189,13 @@ export function CompoundAndHeatEngine({
     } else {
       setTurn((t) => (t === 'L' ? 'R' : 'L'));
     }
+    const wasCold = coldPairs.has(`${queen.r},${queen.c}`);
+    const nowCold = coldPairs.has(`${nr},${nc}`);
     if (byUser && onMoveMade) {
       onMoveMade({
         action: nr === 0 && nc === 0 ? 'win' : 'move',
         valid: true,
-        isOptimal: coldPairs.has(`${nr},${nc}`),
+        isOptimal: wasCold || nowCold,
         summary: `Queen moved to (${nr}, ${nc})`,
       });
     }
@@ -186,7 +211,7 @@ export function CompoundAndHeatEngine({
     ];
     return dirs
       .map(([dr, dc]) => ({ r: pos.r + dr, c: pos.c + dc }))
-      .filter((p) => p.r >= 0 && p.r < 9 && p.c >= 0 && p.c < 9);
+      .filter((p) => p.r >= 0 && p.r < khBoardSize && p.c >= 0 && p.c < khBoardSize);
   };
 
   const commitHorses = (targets: Record<number, { r: number; c: number }>, byUser: boolean) => {
@@ -220,10 +245,19 @@ export function CompoundAndHeatEngine({
       setTurn((t) => (t === 'L' ? 'R' : 'L'));
     }
     if (byUser && onMoveMade) {
+      const anyEvenPossible = Object.values(targets).some((p) => {
+        const curRem = remotenessGrid[p.r]?.[p.c];
+        return curRem !== undefined && curRem % 2 === 0;
+      });
+      const canHitEven =
+        joinRule === 'join' &&
+        horses.every((h) => knightTargets(h).some((t) => (remotenessGrid[t.r]?.[t.c] ?? 1) % 2 === 0));
+      const minNextRem = Math.min(...nxt.map((h) => remotenessGrid[h.r]?.[h.c] ?? 99));
+      const isOpt = !canHitEven || anyEvenPossible || minNextRem % 2 === 0;
       onMoveMade({
         action: !canContinue ? 'win' : 'move',
         valid: true,
-        isOptimal: true,
+        isOptimal: isOpt,
         summary: `Moved horses (${joinRule})`,
       });
     }
@@ -250,6 +284,12 @@ export function CompoundAndHeatEngine({
 
   const playHotOption = (cIdx: number, opt: ShortGame, byUser: boolean) => {
     if (winner) return;
+    const temps = parsedComps.map((g) => {
+      const hasOpts = turn === 'L' ? g.L.length > 0 : g.R.length > 0;
+      return hasOpts ? computeThermograph(g).temperature : -1;
+    });
+    const maxTemp = Math.max(...temps);
+    const isHottest = temps[cIdx] >= maxTemp - 1e-6;
     if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
     setAnimHotIndices([cIdx]);
     setHotSeq((s) => s + 1);
@@ -264,13 +304,18 @@ export function CompoundAndHeatEngine({
     if (!hasNext) setWinner(`${turn === 'L' ? 'Left (Blue)' : 'Right (Red)'} wins!`);
     else setTurn(nextTurn);
     if (byUser && onMoveMade) {
-      onMoveMade({ action: !hasNext ? 'win' : 'move', valid: true, isOptimal: true });
+      onMoveMade({
+        action: !hasNext ? 'win' : 'move',
+        valid: true,
+        isOptimal: isHottest,
+        summary: `Played in Component ${cIdx + 1} (t=${Number(temps[cIdx].toFixed(2))})`,
+      });
     }
   };
 
   // AI Auto-move
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner) return;
+    if (!vsAI || turn !== 'R' || winner || makerOpen) return;
     const timer = setTimeout(() => {
       if (variant === 'wythoff') {
         for (let r = 0; r <= queen.r; r++) {
@@ -306,7 +351,7 @@ export function CompoundAndHeatEngine({
       }
     }, 380);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, queen, horses, parsedComps]);
+  }, [turn, vsAI, winner, queen, horses, parsedComps, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -358,7 +403,9 @@ export function CompoundAndHeatEngine({
         winnerText={winner}
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
-        onReset={resetAll}
+        onReset={() => resetAll(true)}
+        makerOpen={makerOpen}
+        onToggleMaker={() => setMakerOpen((v) => !v)}
         extraControls={
           variant === 'kings-horses' ? (
             <div className="inline-flex rounded border border-[var(--border)] overflow-hidden ml-auto">
@@ -387,30 +434,211 @@ export function CompoundAndHeatEngine({
         }
       />
 
+      {makerOpen && variant === 'wythoff' && (
+        <GameMakerPanel
+          title="Wythoff's Nim Board Builder"
+          hint="Resize the grid and click any square below to position the starting Queen, or randomize."
+          onRandomize={() => {
+            const nr = 1 + Math.floor(Math.random() * (boardSize - 1));
+            const nc = 1 + Math.floor(Math.random() * (boardSize - 1));
+            const nxtQ = { r: nr, c: nc };
+            customStartRef.current = { boardSize, queen: nxtQ };
+            setQueen(nxtQ);
+            setTurn('L');
+            setWinner(null);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[var(--ink-muted)]">Grid Size ({boardSize}×{boardSize}):</span>
+            <input
+              type="range"
+              min={6}
+              max={12}
+              value={boardSize}
+              onChange={(e) => {
+                const ns = Number(e.target.value);
+                setBoardSize(ns);
+                const clamped = { r: Math.min(ns - 1, queen.r), c: Math.min(ns - 1, queen.c) };
+                customStartRef.current = { boardSize: ns, queen: clamped };
+                setQueen(clamped);
+              }}
+              className="w-24"
+            />
+          </label>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && variant === 'kings-horses' && (
+        <GameMakerPanel
+          title="King's Horses Builder"
+          hint="Click squares on the board below to toggle horses (minimum 1), resize board, or randomize."
+          onRandomize={() => {
+            const count = Math.max(1, Math.min(5, khHorseGoal));
+            const nextH: Array<{ r: number; c: number }> = [];
+            while (nextH.length < count) {
+              const r = 1 + Math.floor(Math.random() * (khBoardSize - 1));
+              const c = 1 + Math.floor(Math.random() * (khBoardSize - 1));
+              if (!nextH.some((h) => h.r === r && h.c === c)) nextH.push({ r, c });
+            }
+            customStartRef.current = { khBoardSize, horses: nextH };
+            setHorses(nextH);
+            setPendingTargets({});
+            setTurn('L');
+            setWinner(null);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Board ({khBoardSize}×{khBoardSize}):</span>
+              <input
+                type="range"
+                min={6}
+                max={11}
+                value={khBoardSize}
+                onChange={(e) => {
+                  const ns = Number(e.target.value);
+                  setKhBoardSize(ns);
+                  const clamped = horses.map((h) => ({
+                    r: Math.min(ns - 1, h.r),
+                    c: Math.min(ns - 1, h.c),
+                  }));
+                  customStartRef.current = { khBoardSize: ns, horses: clamped };
+                  setHorses(clamped);
+                }}
+                className="w-24"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Random Horses ({khHorseGoal}):</span>
+              <input
+                type="range"
+                min={1}
+                max={5}
+                value={khHorseGoal}
+                onChange={(e) => setKhHorseGoal(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && (variant === 'hot-switches' || variant === 'selective-unions') && (
+        <GameMakerPanel
+          title="Surreal Components Builder"
+          hint="Add/remove CGT switch or number expressions (1–5 components) or randomize a sum."
+          onRandomize={() => {
+            const count = 2 + Math.floor(Math.random() * 3);
+            const bank = ['{3 | -3}', '{2 | -1}', '{4 | 0}', '{1 | -2}', '1/2', '*', '{* | -1}', '{{3 | 0} | -2}'];
+            const next = Array.from(
+              { length: count },
+              () => bank[Math.floor(Math.random() * bank.length)]
+            );
+            customStartRef.current = { exprs: next };
+            setCompExprs(next);
+            setSelectedUnion({});
+            setTurn('L');
+            setWinner(null);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            {compExprs.map((ex, i) => (
+              <div
+                key={i}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)] font-mono"
+              >
+                <span>{ex}</span>
+                {compExprs.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = compExprs.filter((_, idx) => idx !== i);
+                      customStartRef.current = { exprs: next };
+                      setCompExprs(next);
+                      setSelectedUnion({});
+                    }}
+                    className="text-red-600 font-bold ml-1"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {compExprs.length < 5 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={exprDraft}
+                onChange={(e) => {
+                  setExprDraft(e.target.value);
+                  setExprError('');
+                }}
+                placeholder="{2 | -2} or * or 1/2"
+                className="w-40 px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)] font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    parseGameExpr(exprDraft);
+                    const next = [...compExprs, exprDraft.trim()];
+                    customStartRef.current = { exprs: next };
+                    setCompExprs(next);
+                    setExprError('');
+                  } catch {
+                    setExprError('Invalid CGT syntax (try {2 | -1}, *, 1/2)');
+                  }
+                }}
+                className="btn-secondary text-xs px-2.5 py-1"
+              >
+                + Add Component
+              </button>
+              {exprError && <span className="text-red-600">{exprError}</span>}
+            </div>
+          )}
+        </GameMakerPanel>
+      )}
+
       {variant === 'wythoff' && (
         <div className="panel-subtle p-4 flex flex-col items-center gap-2 overflow-x-auto">
-          <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(9, 36px)' }}>
-            {Array.from({ length: 9 }, (_, idxR) => {
-              const r = 8 - idxR; // row 0 at bottom
-              return Array.from({ length: 9 }, (_, c) => {
+          <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${boardSize}, 36px)` }}>
+            {Array.from({ length: boardSize }, (_, idxR) => {
+              const r = boardSize - 1 - idxR; // row 0 at bottom
+              return Array.from({ length: boardSize }, (_, c) => {
                 const isQ = queen.r === r && queen.c === c;
                 const isPrevQ = prevQueen?.r === r && prevQueen?.c === c && !isQ;
-                const legal = !winner && isWythoffMove(r, c);
+                const legal = !makerOpen && !winner && isWythoffMove(r, c);
                 const isCold = showAnalysis && coldPairs.has(`${r},${c}`);
                 return (
                   <button
                     key={`${r}-${c}`}
                     type="button"
-                    disabled={!legal}
-                    onClick={() => moveQueen(r, c, true)}
+                    disabled={!makerOpen && !legal}
+                    onClick={() => {
+                      if (makerOpen) {
+                        const nxtQ = { r, c };
+                        customStartRef.current = { boardSize, queen: nxtQ };
+                        setQueen(nxtQ);
+                        setTurn('L');
+                        setWinner(null);
+                        return;
+                      }
+                      moveQueen(r, c, true);
+                    }}
                     className={`w-9 h-9 rounded text-xs font-mono border flex items-center justify-center transition-colors ${
                       isQ
                         ? 'bg-amber-400 border-amber-700 text-amber-950 font-bold text-base'
                         : legal
                           ? 'bg-emerald-50 border-emerald-400 hover:bg-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-700 cursor-pointer'
-                          : isCold
-                            ? 'bg-blue-100 border-blue-400 dark:bg-blue-950/60 dark:border-blue-700 font-bold'
-                            : 'bg-[var(--surface)] border-[var(--border)] opacity-75'
+                          : makerOpen
+                            ? 'bg-[var(--surface)] border-amber-300 hover:border-amber-500 cursor-pointer'
+                            : isCold
+                              ? 'bg-blue-100 border-blue-400 dark:bg-blue-950/60 dark:border-blue-700 font-bold'
+                              : 'bg-[var(--surface)] border-[var(--border)] opacity-75'
                     }`}
                     title={`(${r}, ${c})`}
                   >
@@ -448,14 +676,16 @@ export function CompoundAndHeatEngine({
 
       {variant === 'kings-horses' && (
         <div className="panel-subtle p-4 flex flex-col items-center gap-3 overflow-x-auto">
-          <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(9, 38px)' }}>
-            {Array.from({ length: 9 }, (_, idxR) => {
-              const r = 8 - idxR;
-              return Array.from({ length: 9 }, (_, c) => {
+          <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${khBoardSize}, 38px)` }}>
+            {Array.from({ length: khBoardSize }, (_, idxR) => {
+              const r = khBoardSize - 1 - idxR;
+              return Array.from({ length: khBoardSize }, (_, c) => {
                 const hIdx = horses.findIndex((h) => h.r === r && h.c === c);
-                const targetFor = horses.findIndex((h, idx) =>
-                  knightTargets(h).some((t) => t.r === r && t.c === c) && !pendingTargets[idx]
-                );
+                const targetFor = makerOpen
+                  ? -1
+                  : horses.findIndex((h, idx) =>
+                      knightTargets(h).some((t) => t.r === r && t.c === c) && !pendingTargets[idx]
+                    );
                 const pendingIdx = Object.entries(pendingTargets).find(
                   ([, p]) => p.r === r && p.c === c
                 )?.[0];
@@ -470,6 +700,22 @@ export function CompoundAndHeatEngine({
                     key={`${r}-${c}`}
                     type="button"
                     onClick={() => {
+                      if (makerOpen) {
+                        let nextH: Array<{ r: number; c: number }>;
+                        if (hIdx >= 0 && horses.length > 1) {
+                          nextH = horses.filter((_, idx) => idx !== hIdx);
+                        } else if (hIdx < 0 && horses.length < 5) {
+                          nextH = [...horses, { r, c }];
+                        } else {
+                          return;
+                        }
+                        customStartRef.current = { khBoardSize, horses: nextH };
+                        setHorses(nextH);
+                        setPendingTargets({});
+                        setTurn('L');
+                        setWinner(null);
+                        return;
+                      }
                       if (winner) return;
                       // Assign move to first unmoved horse that can jump here
                       const mIdx = horses.findIndex((h, idx) =>
@@ -491,7 +737,9 @@ export function CompoundAndHeatEngine({
                           ? 'bg-amber-300 border-amber-600 text-amber-950 font-bold'
                           : targetFor >= 0
                             ? 'bg-emerald-50 border-emerald-400 dark:bg-emerald-950/40 cursor-pointer'
-                            : 'bg-[var(--surface)] border-[var(--border)]'
+                            : makerOpen
+                              ? 'bg-[var(--surface)] border-amber-300 hover:border-amber-500 cursor-pointer'
+                              : 'bg-[var(--surface)] border-[var(--border)]'
                     }`}
                   >
                     <span>

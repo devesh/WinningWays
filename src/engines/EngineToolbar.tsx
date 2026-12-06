@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, RotateCcw, Undo2, Users } from 'lucide-react';
+import { Bot, RotateCcw, SlidersHorizontal, Undo2, Users } from 'lucide-react';
 
 interface EngineToolbarProps {
   turnLabel: string;
@@ -11,6 +11,9 @@ interface EngineToolbarProps {
   onUndo?: () => void;
   canUndo?: boolean;
   onReset: () => void;
+  makerOpen?: boolean;
+  onToggleMaker?: () => void;
+  makerLabel?: string;
   presets?: Array<{ id: string; label: string }>;
   selectedPreset?: string;
   onSelectPreset?: (id: string) => void;
@@ -27,6 +30,9 @@ export function EngineToolbar({
   onUndo,
   canUndo = false,
   onReset,
+  makerOpen = false,
+  onToggleMaker,
+  makerLabel,
   presets,
   selectedPreset,
   onSelectPreset,
@@ -76,6 +82,21 @@ export function EngineToolbar({
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset
           </button>
+          {onToggleMaker && (
+            <button
+              type="button"
+              onClick={onToggleMaker}
+              aria-pressed={makerOpen}
+              className={`text-xs px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-medium transition-colors ${
+                makerOpen
+                  ? 'bg-amber-600 text-white border-amber-700 hover:bg-amber-700'
+                  : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--ink)] hover:border-amber-500'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{makerLabel ?? 'Game Maker'}</span>
+            </button>
+          )}
         </div>
       </div>
 

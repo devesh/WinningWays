@@ -1,0 +1,36 @@
+name: Crash, freeze, or install/offline problem
+description: A blank page, error, freeze or slowdown, lost progress, or trouble installing the app or using it offline.
+title: "[Crash] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! If you saw an error message, please paste it below. Please do not include personal information.
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The page where you found the problem (filled in automatically).
+      placeholder: https://winningways.devesh.uk/#/game/life
+  - type: input
+    id: context
+    attributes:
+      label: What were you looking at?
+      description: Game, tab, tutorial step, or tool (filled in automatically when available).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What were you doing when it crashed, froze, or failed to install or work offline?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, viewport, theme, and site version (filled in automatically).
+      render: text

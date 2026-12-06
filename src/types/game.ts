@@ -71,6 +71,25 @@ export interface TutorialQuiz {
   explanation: string;
 }
 
+export interface SocraticFollowUp {
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  correctFeedback: string;
+  wrongFeedback?: string;
+}
+
+export interface SocraticPrompt {
+  question: string;
+  options?: string[];
+  correctIndex?: number;
+  correctExplanation: string;
+  followUp: SocraticFollowUp;
+  followUpsByOption?: Record<number, SocraticFollowUp>;
+  directExplanation: string;
+  discoveredTakeaway?: string;
+}
+
 export interface TutorialStep {
   id: string;
   title: string;
@@ -82,6 +101,7 @@ export interface TutorialStep {
   requireOptimalMove?: boolean;
   targetHint?: string;
   quiz?: TutorialQuiz;
+  socratic?: SocraticPrompt;
   showAnalysis?: boolean;
 }
 

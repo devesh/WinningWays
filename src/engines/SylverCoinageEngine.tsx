@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { computeFrobeniusState, findSylverWinningMove } from '../math/specialized';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 export function SylverCoinageEngine({
@@ -14,10 +15,13 @@ export function SylverCoinageEngine({
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
   const [limit, setLimit] = useState(72);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [seedCount, setSeedCount] = useState(2);
   const [justMinted, setJustMinted] = useState<number | null>(null);
   const [newlyEliminated, setNewlyEliminated] = useState<number[]>([]);
   const lastDemoRef = useRef(demoTrigger);
   const animTimerRef = useRef<number | null>(null);
+  const customStartRef = useRef<number[] | null>(null);
 
   useEffect(() => {
     return () => {
@@ -34,15 +38,21 @@ export function SylverCoinageEngine({
     setNewlyEliminated([]);
   };
 
-  const reset = () => {
+  const reset = (useCustom = true) => {
     clearAnim();
-    setCoins((tutorialPreset?.coins as number[]) ?? []);
+    setCoins(
+      useCustom && customStartRef.current
+        ? [...customStartRef.current]
+        : (tutorialPreset?.coins as number[]) ?? []
+    );
     setTurn('L');
     setWinner(null);
   };
 
   useEffect(() => {
-    reset();
+    setMakerOpen(false);
+    customStartRef.current = null;
+    reset(false);
   }, [tutorialPreset]);
 
   const frob = useMemo(() => computeFrobeniusState(coins, Math.max(limit, 80)), [coins, limit]);
@@ -51,6 +61,9 @@ export function SylverCoinageEngine({
     if (winner || frob.reachable.has(n) || n < 1) return;
     const nxt = [...coins, n];
     const nextFrob = computeFrobeniusState(nxt, Math.max(limit, 80));
+    const hadWin = findSylverWinningMove(coins) !== null;
+    const leavesOppWin = findSylverWinningMove(nxt) !== null;
+    const isOpt = n !== 1 && (!hadWin || !leavesOppWin);
     const added: number[] = [];
     for (let k = 1; k <= limit; k++) {
       if (k !== n && nextFrob.reachable.has(k) && !frob.reachable.has(k)) {
@@ -73,18 +86,27 @@ export function SylverCoinageEngine({
       setTurn((t) => (t === 'L' ? 'R' : 'L'));
     }
     if (byUser && onMoveMade) {
-      onMoveMade({ action: n === 1 ? 'lose-1' : 'mint', valid: true, isOptimal: n !== 1, summary: `Minted ${n}` });
+      onMoveMade({
+        action: n === 1 ? 'lose-1' : 'mint',
+        valid: true,
+        isOptimal: isOpt,
+        summary: `Minted ${n}`,
+      });
     }
   };
 
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner) return;
+    if (!vsAI || turn !== 'R' || winner || makerOpen) return;
     const timer = setTimeout(() => {
-      const m = findSylverWinningMove(coins);
+      const m =
+        findSylverWinningMove(coins) ??
+        frob.unrepresentable.find((n) => n > 1) ??
+        frob.unrepresentable[0] ??
+        null;
       if (m !== null) mintCoin(m, false);
     }, 380);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, coins]);
+  }, [turn, vsAI, winner, coins, frob, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -102,7 +124,7 @@ export function SylverCoinageEngine({
         winnerText={winner}
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
-        onReset={reset}
+        onReset={() => reset(true)}
         presets={[
           { id: 'empty', label: 'Fresh Game' },
           { id: '4-5', label: 'Start [4, 5]' },
@@ -110,11 +132,15 @@ export function SylverCoinageEngine({
         ]}
         selectedPreset=""
         onSelectPreset={(id) => {
+          customStartRef.current = null;
+          setMakerOpen(false);
           clearAnim();
           setCoins(id === '4-5' ? [4, 5] : id === '5-7' ? [5, 7] : []);
           setTurn('L');
           setWinner(null);
         }}
+        makerOpen={makerOpen}
+        onToggleMaker={() => setMakerOpen((v) => !v)}
         extraControls={
           <button
             type="button"
@@ -125,6 +151,51 @@ export function SylverCoinageEngine({
           </button>
         }
       />
+
+      {makerOpen && (
+        <GameMakerPanel
+          title="Sylver Coinage Opening Builder"
+          hint="Click any coin ≥ 2 in the grid below to include/remove it directly, or randomize starting coins."
+          onRandomize={() => {
+            const count = Math.max(1, Math.min(4, seedCount));
+            const pool = Array.from({ length: 13 }, (_, i) => i + 3).sort(() => Math.random() - 0.5);
+            const chosen = pool.slice(0, count).sort((a, b) => a - b);
+            customStartRef.current = chosen;
+            reset(true);
+          }}
+          onClear={() => {
+            customStartRef.current = [];
+            reset(true);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Grid Limit ({limit}):</span>
+              <input
+                type="range"
+                min={36}
+                max={120}
+                step={12}
+                value={limit}
+                onChange={(e) => setLimit(Number(e.target.value))}
+                className="w-24"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Random Coins ({seedCount}):</span>
+              <input
+                type="range"
+                min={1}
+                max={4}
+                value={seedCount}
+                onChange={(e) => setSeedCount(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+          </div>
+        </GameMakerPanel>
+      )}
 
       <div className="panel-subtle p-4 space-y-3">
         <div className="text-xs font-mono">
@@ -143,8 +214,22 @@ export function SylverCoinageEngine({
               <button
                 key={n}
                 type="button"
-                disabled={isEliminated || !!winner}
-                onClick={() => mintCoin(n, true)}
+                disabled={makerOpen ? n === 1 : isEliminated || !!winner}
+                onClick={() => {
+                  if (makerOpen) {
+                    if (n < 2) return;
+                    clearAnim();
+                    const nxt = isMinted
+                      ? coins.filter((c) => c !== n)
+                      : [...coins, n].sort((a, b) => a - b);
+                    customStartRef.current = nxt;
+                    setCoins(nxt);
+                    setTurn('L');
+                    setWinner(null);
+                    return;
+                  }
+                  mintCoin(n, true);
+                }}
                 style={elimPos >= 0 ? { animationDelay: `${Math.min(elimPos, 14) * 20}ms` } : undefined}
                 className={`h-9 rounded-md font-mono text-xs font-semibold border transition-colors ${
                   isMinted

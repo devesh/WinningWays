@@ -691,12 +691,25 @@ export function PuzzlesEngine({
                       onClick={() => {
                         const nxt = [...rings];
                         nxt[idx] = !nxt[idx];
+                        let nxtBinary = 0;
+                        let gAcc = 0;
+                        for (let bi = nxt.length - 1; bi >= 0; bi--) {
+                          gAcc ^= nxt[bi] ? 1 : 0;
+                          nxtBinary = (nxtBinary << 1) | gAcc;
+                        }
                         if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
                         setLastRingIdx(idx);
                         animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
                         setRings(nxt);
                         setMovesCount((m) => m + 1);
-                        if (onMoveMade) onMoveMade({ action: 'toggle-ring', valid: true, isOptimal: true });
+                        if (onMoveMade) {
+                          onMoveMade({
+                            action: 'toggle-ring',
+                            valid: true,
+                            isOptimal: nxtBinary < grayStepsRemaining,
+                            summary: `Toggled Ring ${idx + 1}`,
+                          });
+                        }
                       }}
                       className={`w-14 h-20 rounded-xl border-2 flex flex-col items-center justify-center gap-1 transition-all ${
                         on

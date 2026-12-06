@@ -1,0 +1,36 @@
+name: Display or accessibility problem
+description: Layout glitches, unreadable colors or dark mode, mobile or touch issues, keyboard or screen-reader barriers, or a broken animation.
+title: "[Display] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Please do not include personal information.
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The page where you found the problem (filled in automatically).
+      placeholder: https://winningways.devesh.uk/#/game/hex
+  - type: input
+    id: context
+    attributes:
+      label: What were you looking at?
+      description: Game, tab, tutorial step, or tool (filled in automatically when available).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What looks or works wrong?
+      description: Describe the layout, color, touch, keyboard, screen-reader, or animation problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, viewport, theme, and site version (filled in automatically).
+      render: text

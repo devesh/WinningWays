@@ -8,6 +8,7 @@ import {
   solveMisereNim,
   solveOctal,
 } from '../math/impartial';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 const SUB_SETS = [
@@ -90,6 +91,17 @@ export function TakeAndBreakEngine({
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [makerHeapCount, setMakerHeapCount] = useState(() => defaultHeaps().length);
+  const [makerMaxHeap, setMakerMaxHeap] = useState(12);
+  const [makerPocket, setMakerPocket] = useState(3);
+  const [octalInput, setOctalInput] = useState(
+    variant === 'dawsons-kayles' || variant === 'dawsons-chess'
+      ? '.07'
+      : variant === 'guiles'
+        ? '.15'
+        : '.77'
+  );
   const [moveFeedback, setMoveFeedback] = useState<{
     seq: number;
     heapIdx: number;
@@ -98,18 +110,23 @@ export function TakeAndBreakEngine({
   } | null>(null);
   const lastDemoRef = useRef(demoTrigger);
   const fbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const customStartRef = useRef<number[] | null>(null);
 
-  const resetGame = (customHeaps?: number[]) => {
+  const resetGame = (customHeaps?: number[], pocketCount?: number) => {
+    const p = pocketCount ?? makerPocket;
     setHeaps(customHeaps ? [...customHeaps] : defaultHeaps());
     setTurn('L');
     setWinner(null);
     setHistory([]);
     setMooreSelection({});
-    setPokerPocket({ L: 3, R: 3 });
+    setPokerPocket({ L: p, R: p });
     setMoveFeedback(null);
   };
 
   useEffect(() => {
+    setMakerOpen(false);
+    customStartRef.current = null;
+    setMakerPocket(3);
     const code =
       variant === 'dawsons-kayles' || variant === 'dawsons-chess'
         ? '.07'
@@ -117,10 +134,13 @@ export function TakeAndBreakEngine({
           ? '.15'
           : (tutorialPreset?.octalCode as string) ?? '.77';
     setOctalCode(code);
+    setOctalInput(code);
     if (tutorialPreset?.subSet) setSubSet(tutorialPreset.subSet as number[]);
     if (tutorialPreset?.mooreK) setMooreK(tutorialPreset.mooreK as number);
     if (tutorialPreset?.dimMode) setDimMode(tutorialPreset.dimMode as 'dim' | 'prim');
-    resetGame(tutorialPreset?.heaps as number[] | undefined);
+    const init = (tutorialPreset?.heaps as number[] | undefined) ?? defaultHeaps();
+    setMakerHeapCount(init.length);
+    resetGame(tutorialPreset?.heaps as number[] | undefined, 3);
   }, [game.id, tutorialPreset]);
 
   // Grundy table for current variant
@@ -165,22 +185,37 @@ export function TakeAndBreakEngine({
     return Array.from({ length: maxN + 1 }, (_, i) => i);
   }, [variant, heaps, octalCode, subSet, dimMode, rimsRaylesMode, isPinRow]);
 
+  const baseKColumnBadBits = (arr: number[], k: number) => {
+    let badBits = 0;
+    for (let bit = 0; bit < 8; bit++) {
+      let col = 0;
+      for (const h of arr) if ((h & (1 << bit)) !== 0) col++;
+      if (col % (k + 1) !== 0) badBits |= 1 << bit;
+    }
+    return badBits;
+  };
+
   const currentNimber = useMemo(() => {
     if (variant === 'moores-nim') {
-      // Base-(k+1) column sum mod (k+1)
-      let badBits = 0;
-      for (let bit = 0; bit < 8; bit++) {
-        let col = 0;
-        for (const h of heaps) if ((h & (1 << bit)) !== 0) col++;
-        if (col % (mooreK + 1) !== 0) badBits |= 1 << bit;
-      }
-      return badBits;
+      return baseKColumnBadBits(heaps, mooreK);
     }
     return nimSum(heaps.map((h) => grundyTable[h] ?? 0));
   }, [heaps, grundyTable, variant, mooreK]);
 
-  const commitHeaps = (nextHeaps: number[], desc: string, byUser: boolean, isOpt = true) => {
+  const commitHeaps = (nextHeaps: number[], desc: string, byUser: boolean, explicitOpt?: boolean) => {
     const cleaned = nextHeaps.filter((h) => h > 0);
+    let isOpt = explicitOpt;
+    if (isOpt === undefined) {
+      if (isMisere) {
+        const hadWin = solveMisereNim(heaps).isWinning;
+        isOpt = !hadWin || !solveMisereNim(cleaned.length > 0 ? cleaned : [0]).isWinning;
+      } else if (variant === 'moores-nim') {
+        isOpt = currentNimber === 0 || baseKColumnBadBits(cleaned, mooreK) === 0;
+      } else {
+        const nextXor = nimSum(cleaned.map((h) => grundyTable[h] ?? h));
+        isOpt = currentNimber === 0 || nextXor === 0;
+      }
+    }
     // Detect which heap changed for visual feedback
     let changedIdx = 0;
     for (let i = 0; i < Math.max(heaps.length, nextHeaps.length); i++) {
@@ -347,12 +382,12 @@ export function TakeAndBreakEngine({
   };
 
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner) return;
+    if (!vsAI || turn !== 'R' || winner || makerOpen) return;
     const fn = bestMoveFn();
     if (!fn) return;
     const timer = setTimeout(fn, 360);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, heaps]);
+  }, [turn, vsAI, winner, heaps, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -371,7 +406,7 @@ export function TakeAndBreakEngine({
 
   // Interactive pin knock for pin rows (click 1 pin or 2 adjacent pins)
   const knockPin = (heapIdx: number, pinPos: number, count: 1 | 2) => {
-    if (winner) return;
+    if (winner || makerOpen) return;
     const h = heaps[heapIdx];
     if (pinPos + count > h) return;
     const leftLen = pinPos;
@@ -394,7 +429,9 @@ export function TakeAndBreakEngine({
         winnerText={winner}
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
-        onReset={() => resetGame()}
+        onReset={() => resetGame(customStartRef.current ?? undefined)}
+        makerOpen={makerOpen}
+        onToggleMaker={() => setMakerOpen((v) => !v)}
         extraControls={
           <div className="flex flex-wrap items-center gap-2">
             {variant === 'octal-lab' && (
@@ -478,6 +515,242 @@ export function TakeAndBreakEngine({
           </div>
         }
       />
+
+      {makerOpen && (
+        <GameMakerPanel
+          title={isPinRow ? 'Pin Row & Rules Builder' : 'Heap & Rule Builder'}
+          hint="Configure heap counts, individual sizes, and game parameters manually or randomize a fresh position."
+          onRandomize={() => {
+            const count = Math.max(1, Math.min(8, makerHeapCount));
+            const minH = variant === 'grundy' ? 3 : variant === 'dim-prim' ? 2 : 1;
+            const maxH = Math.max(minH + 1, Math.min(24, makerMaxHeap));
+            const next = Array.from(
+              { length: count },
+              () => minH + Math.floor(Math.random() * (maxH - minH + 1))
+            );
+            customStartRef.current = next;
+            resetGame(next);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Random Heaps ({makerHeapCount}):</span>
+              <input
+                type="range"
+                min={1}
+                max={8}
+                value={makerHeapCount}
+                onChange={(e) => setMakerHeapCount(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Max Size ({makerMaxHeap}):</span>
+              <input
+                type="range"
+                min={3}
+                max={24}
+                value={makerMaxHeap}
+                onChange={(e) => setMakerMaxHeap(Number(e.target.value))}
+                className="w-24"
+              />
+            </label>
+            {variant === 'poker-nim' && (
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--ink-muted)]">Starting Pocket ({makerPocket}):</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={10}
+                  value={makerPocket}
+                  onChange={(e) => {
+                    const p = Number(e.target.value);
+                    setMakerPocket(p);
+                    resetGame(customStartRef.current ?? heaps, p);
+                  }}
+                  className="w-20"
+                />
+              </label>
+            )}
+            {variant === 'moores-nim' && (
+              <div className="inline-flex items-center gap-1">
+                <span className="text-[var(--ink-muted)]">k (max heaps/turn):</span>
+                {[1, 2, 3, 4].map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setMooreK(k)}
+                    className={`px-2 py-0.5 rounded border font-mono ${
+                      mooreK === k
+                        ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-bold'
+                        : 'border-[var(--border)] bg-[var(--surface)]'
+                    }`}
+                  >
+                    k={k}
+                  </button>
+                ))}
+              </div>
+            )}
+            {variant === 'dim-prim' && (
+              <div className="inline-flex items-center gap-1">
+                <span className="text-[var(--ink-muted)]">Mode:</span>
+                {(['dim', 'prim'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setDimMode(m)}
+                    className={`px-2 py-0.5 rounded border uppercase ${
+                      dimMode === m
+                        ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-bold'
+                        : 'border-[var(--border)] bg-[var(--surface)]'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+            {variant === 'rims-rayles' && (
+              <div className="inline-flex items-center gap-1">
+                <span className="text-[var(--ink-muted)]">Rule:</span>
+                {(['rayles', 'rims'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setRimsRaylesMode(m)}
+                    className={`px-2 py-0.5 rounded border capitalize ${
+                      rimsRaylesMode === m
+                        ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-bold'
+                        : 'border-[var(--border)] bg-[var(--surface)]'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {variant === 'subtraction' && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[var(--ink-muted)] mr-1">Allowed removals:</span>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
+                const active = subSet.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => {
+                      const next = active
+                        ? subSet.length > 1
+                          ? subSet.filter((x) => x !== d)
+                          : subSet
+                        : [...subSet, d].sort((a, b) => a - b);
+                      setSubSet(next);
+                    }}
+                    className={`w-6 h-6 rounded border font-mono font-bold ${
+                      active
+                        ? 'bg-[var(--left)] text-white border-transparent'
+                        : 'border-[var(--border)] bg-[var(--surface)]'
+                    }`}
+                  >
+                    {d}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {variant === 'octal-lab' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[var(--ink-muted)]">Custom Octal Code:</span>
+              <input
+                type="text"
+                value={octalInput}
+                onChange={(e) => setOctalInput(e.target.value)}
+                placeholder=".77"
+                className="w-24 px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = octalInput.trim();
+                  const normalized = trimmed.startsWith('.') ? trimmed : `.${trimmed}`;
+                  if (/^\.[0-7]+$/.test(normalized)) {
+                    setOctalCode(normalized);
+                    setOctalInput(normalized);
+                  }
+                }}
+                className="btn-secondary text-xs px-2.5 py-0.5"
+              >
+                Apply Code
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {heaps.map((h, i) => (
+              <div
+                key={i}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)]"
+              >
+                <span className="font-mono text-[var(--ink-muted)]">#{i + 1}:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const minV = variant === 'grundy' ? 3 : 1;
+                    const nxt = heaps.map((val, idx) => (idx === i ? Math.max(minV, val - 1) : val));
+                    customStartRef.current = nxt;
+                    resetGame(nxt);
+                  }}
+                  className="px-1.5 border border-[var(--border)] rounded font-bold"
+                >
+                  -
+                </button>
+                <span className="font-mono font-bold w-5 text-center">{h}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nxt = heaps.map((val, idx) => (idx === i ? Math.min(24, val + 1) : val));
+                    customStartRef.current = nxt;
+                    resetGame(nxt);
+                  }}
+                  className="px-1.5 border border-[var(--border)] rounded font-bold"
+                >
+                  +
+                </button>
+                {heaps.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nxt = heaps.filter((_, idx) => idx !== i);
+                      customStartRef.current = nxt;
+                      resetGame(nxt);
+                    }}
+                    className="ml-0.5 text-red-600 font-bold"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+            {heaps.length < 8 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const nxt = [...heaps, variant === 'grundy' ? 5 : 4];
+                  customStartRef.current = nxt;
+                  resetGame(nxt);
+                }}
+                className="btn-secondary text-xs px-2.5 py-1"
+              >
+                + Add Heap
+              </button>
+            )}
+          </div>
+        </GameMakerPanel>
+      )}
 
       {/* Visual Heaps / Pin Alleys / Dawson Pawns */}
       <div className="panel-subtle p-4 space-y-4">
@@ -716,14 +989,7 @@ export function TakeAndBreakEngine({
                             onClick={() => {
                               const nxt = [...heaps];
                               nxt[hIdx] = newSize;
-                              const prevX = nimSum(heaps);
-                              const nextX = nimSum(nxt);
-                              commitHeaps(
-                                nxt,
-                                `Heap ${hIdx + 1}: ${h} → ${newSize}`,
-                                true,
-                                isMisere ? solveMisereNim(nxt).isWinning === false : prevX === 0 || nextX === 0
-                              );
+                              commitHeaps(nxt, `Heap ${hIdx + 1}: ${h} → ${newSize}`, true);
                             }}
                             className="btn-secondary text-[11px] px-2 py-0.5"
                           >
@@ -752,7 +1018,7 @@ export function TakeAndBreakEngine({
                               setPokerPocket((p) => ({ ...p, [turn]: p[turn] - 1 }));
                               const nxt = [...heaps];
                               nxt[hIdx] = h + 1;
-                              commitHeaps(nxt, `Added +1 from pocket to heap ${hIdx + 1}`, true, false);
+                              commitHeaps(nxt, `Added +1 from pocket to heap ${hIdx + 1}`, true);
                             }}
                             className="text-[11px] px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
                           >

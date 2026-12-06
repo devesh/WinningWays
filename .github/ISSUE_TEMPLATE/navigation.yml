@@ -1,0 +1,36 @@
+name: Navigation bug
+description: A broken link, a button that does nothing, a page that loads the wrong game or tab, or filters and search that misbehave.
+title: "[Navigation] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Please do not include personal information.
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The page where you found the problem (filled in automatically).
+      placeholder: https://winningways.devesh.uk/#/lab
+  - type: input
+    id: context
+    attributes:
+      label: What were you looking at?
+      description: Game, tab, tutorial step, or tool (filled in automatically when available).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: What did you click or type, and where did it take you?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Where did you expect to go instead?
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, viewport, theme, and site version (filled in automatically).
+      render: text

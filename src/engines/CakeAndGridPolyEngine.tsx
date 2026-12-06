@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
-import { canonicalize, formatGame, outcomeClass, ShortGame } from '../math/cgt';
+import { addGames, canonicalize, formatGame, GAME_ZERO, outcomeClass, ShortGame } from '../math/cgt';
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 interface CakeRect {
@@ -110,7 +111,15 @@ export function CakeAndGridPolyEngine({
   const [freshCakeIds, setFreshCakeIds] = useState<Set<string>>(new Set());
   const [loonyShake, setLoonyShake] = useState(false);
   const [animSeq, setAnimSeq] = useState(0);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [blockedPct, setBlockedPct] = useState(15);
+  const [numCakesGoal, setNumCakesGoal] = useState(2);
+  const [maxCakeW, setMaxCakeW] = useState(6);
+  const [maxCakeH, setMaxCakeH] = useState(5);
   const lastDemoRef = useRef(demoTrigger);
+  const customStartRef = useRef<
+    { kind: 'grid'; rows: number; cols: number; blocked: string[] } | { kind: 'cakes'; cakes: CakeRect[] } | null
+  >(null);
 
   const initGrid = (rCount: number, cCount: number, blocked: string[] = []) => {
     const bSet = new Set(blocked);
@@ -128,6 +137,8 @@ export function CakeAndGridPolyEngine({
   };
 
   useEffect(() => {
+    setMakerOpen(false);
+    customStartRef.current = null;
     if (isDomino) {
       if (tutorialPreset?.rows && tutorialPreset?.cols) {
         initGrid(
@@ -178,6 +189,48 @@ export function CakeAndGridPolyEngine({
     return checkOrient(orient);
   }, [isDomino, winner, variant, cramOrient, turn, rows, cols, grid]);
 
+  const evalSmallDominoGrid = (g: Array<Array<'L' | 'R' | 'X' | null>>): ShortGame | null => {
+    const emptyCells = g.reduce((a, row) => a + row.filter((c) => c === null).length, 0);
+    if (emptyCells > 10) return null;
+    const memo = new Map<string, ShortGame>();
+    let steps = 0;
+    const solve = (cur: Array<Array<'L' | 'R' | 'X' | null>>): ShortGame | null => {
+      const k = cur.map((r) => r.map((v) => v ?? '.').join('')).join('/');
+      const cached = memo.get(k);
+      if (cached) return cached;
+      if (++steps > 600) return null;
+      const L: ShortGame[] = [];
+      const R: ShortGame[] = [];
+      for (let rr = 0; rr < rows; rr++) {
+        for (let cc = 0; cc < cols; cc++) {
+          if (cur[rr][cc] !== null) continue;
+          if (rr + 1 < rows && cur[rr + 1][cc] === null) {
+            const nxt = cur.map((rw) => [...rw]);
+            nxt[rr][cc] = 'L';
+            nxt[rr + 1][cc] = 'L';
+            const sub = solve(nxt);
+            if (!sub) return null;
+            L.push(sub);
+            if (variant === 'cram') R.push(sub);
+          }
+          if (cc + 1 < cols && cur[rr][cc + 1] === null) {
+            const nxt = cur.map((rw) => [...rw]);
+            nxt[rr][cc] = 'R';
+            nxt[rr][cc + 1] = 'R';
+            const sub = solve(nxt);
+            if (!sub) return null;
+            R.push(sub);
+            if (variant === 'cram') L.push(sub);
+          }
+        }
+      }
+      const res = canonicalize({ L, R });
+      memo.set(k, res);
+      return res;
+    };
+    return solve(g);
+  };
+
   const placeDomino = (r: number, c: number, orient: 'V' | 'H', byUser: boolean) => {
     const r2 = orient === 'V' ? r + 1 : r;
     const c2 = orient === 'H' ? c + 1 : c;
@@ -185,6 +238,33 @@ export function CakeAndGridPolyEngine({
     const nxt = grid.map((row) => [...row]);
     nxt[r][c] = turn;
     nxt[r2][c2] = turn;
+
+    let isOpt = true;
+    if (byUser) {
+      const checkWin = (oc: 'L' | 'R' | 'N' | 'P') =>
+        variant === 'cram'
+          ? oc === 'P'
+          : turn === 'L'
+            ? oc === 'L' || oc === 'P'
+            : oc === 'R' || oc === 'P';
+      const afterVal = evalSmallDominoGrid(nxt);
+      if (afterVal) {
+        const postWins = checkWin(outcomeClass(afterVal));
+        if (!postWins) {
+          const anyWin = dominoMoves.some((m) => {
+            const tr2 = m.orient === 'V' ? m.r + 1 : m.r;
+            const tc2 = m.orient === 'H' ? m.c + 1 : m.c;
+            const tg = grid.map((rw) => [...rw]);
+            tg[m.r][m.c] = turn;
+            tg[tr2][tc2] = turn;
+            const tv = evalSmallDominoGrid(tg);
+            return tv ? checkWin(outcomeClass(tv)) : false;
+          });
+          isOpt = !anyWin;
+        }
+      }
+    }
+
     setGrid(nxt);
     setLastPlacedKeys(new Set([`${r},${c}`, `${r2},${c2}`]));
     setAnimSeq((s) => s + 1);
@@ -210,7 +290,7 @@ export function CakeAndGridPolyEngine({
       onMoveMade({
         action: !hasNext ? 'win' : 'place',
         valid: true,
-        isOptimal: true,
+        isOptimal: isOpt,
         summary: `Placed ${orient} domino at (${r},${c})`,
       });
     }
@@ -224,11 +304,26 @@ export function CakeAndGridPolyEngine({
     createsForbiddenSquare?: boolean;
   }
 
+  const evalCakeSum = (list: CakeRect[]): ShortGame | null => {
+    if (variant !== 'cutcake' && variant !== 'baked-alaska') return null;
+    let acc: ShortGame = GAME_ZERO;
+    for (const c of list) {
+      const g = exactCakeShortGame(c.w, c.h, variant);
+      if (!g) return null;
+      acc = canonicalize(addGames(acc, g));
+    }
+    return acc;
+  };
+
   const cakeMovesFor = (player: 'L' | 'R', curCakes: CakeRect[]): CakeMove[] => {
     const moves: CakeMove[] = [];
     const opponent = player === 'L' ? 'Right' : 'Left';
     const selfLabel = player === 'L' ? 'Left' : 'Right';
     const nextTurn: 'L' | 'R' = player === 'L' ? 'R' : 'L';
+    const curSum = curCakes.length <= 3 ? evalCakeSum(curCakes) : null;
+    const isWinOutcome = (oc: 'L' | 'R' | 'N' | 'P') =>
+      player === 'L' ? oc === 'L' || oc === 'P' : oc === 'R' || oc === 'P';
+
     const makeCutApply =
       (idx: number, parts: CakeRect[], forbidden: boolean, action = 'cut') =>
       (byUser: boolean) => {
@@ -236,11 +331,29 @@ export function CakeAndGridPolyEngine({
           setLoonyShake(true);
           setTimeout(() => setLoonyShake(false), 400);
           setWinner(`${opponent} wins! (${player} created an illegal square ☽!)`);
-          if (byUser && onMoveMade) onMoveMade({ action: 'loony-loss', valid: true });
+          if (byUser && onMoveMade) {
+            onMoveMade({
+              action: 'loony-loss',
+              valid: true,
+              isOptimal: false,
+              summary: 'Cut created a forbidden square ☽!',
+            });
+          }
           return;
         }
         const nextCakes = [...curCakes];
         nextCakes.splice(idx, 1, ...parts);
+
+        let isOpt = true;
+        if (byUser && curSum) {
+          const postVal = evalCakeSum(nextCakes);
+          if (postVal && !isWinOutcome(outcomeClass(postVal))) {
+            const curOc = outcomeClass(curSum);
+            const curCanWin = player === 'L' ? curOc === 'L' || curOc === 'N' : curOc === 'R' || curOc === 'N';
+            if (curCanWin) isOpt = false;
+          }
+        }
+
         setCakes(nextCakes);
         setFreshCakeIds(new Set(parts.map((p) => p.id)));
         setAnimSeq((s) => s + 1);
@@ -249,7 +362,9 @@ export function CakeAndGridPolyEngine({
         } else {
           setTurn(nextTurn);
         }
-        if (byUser && onMoveMade) onMoveMade({ action, valid: true, isOptimal: true });
+        if (byUser && onMoveMade) {
+          onMoveMade({ action, valid: true, isOptimal: isOpt, summary: action });
+        }
       };
 
     curCakes.forEach((cake, idx) => {
@@ -391,7 +506,7 @@ export function CakeAndGridPolyEngine({
 
   // AI move
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner) return;
+    if (!vsAI || turn !== 'R' || winner || makerOpen) return;
     const timer = setTimeout(() => {
       if (isDomino) {
         if (dominoMoves.length > 0) {
@@ -405,13 +520,24 @@ export function CakeAndGridPolyEngine({
       }
     }, 380);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, isDomino, dominoMoves.length, currentCakeMoves.length]);
+  }, [turn, vsAI, winner, isDomino, dominoMoves.length, currentCakeMoves.length, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
       lastDemoRef.current = demoTrigger;
       if (isDomino && dominoMoves.length > 0) {
-        const mv = dominoMoves[0];
+        const winMv = dominoMoves.find((m) => {
+          const r2 = m.orient === 'V' ? m.r + 1 : m.r;
+          const c2 = m.orient === 'H' ? m.c + 1 : m.c;
+          const tg = grid.map((rw) => [...rw]);
+          tg[m.r][m.c] = turn;
+          tg[r2][c2] = turn;
+          const v = evalSmallDominoGrid(tg);
+          if (!v) return false;
+          const oc = outcomeClass(v);
+          return variant === 'cram' ? oc === 'P' : turn === 'L' ? oc === 'L' || oc === 'P' : oc === 'R' || oc === 'P';
+        });
+        const mv = winMv ?? dominoMoves[0];
         placeDomino(mv.r, mv.c, mv.orient, true);
       } else if (!isDomino) {
         const safe = currentCakeMoves.filter((m) => !m.createsForbiddenSquare);
@@ -470,11 +596,23 @@ export function CakeAndGridPolyEngine({
         onToggleAI={() => setVsAI((v) => !v)}
         onReset={() => {
           if (isDomino) {
-            const p = GRID_PRESETS.find((x) => x.id === gridPresetId) ?? GRID_PRESETS[0];
-            initGrid(p.rows, p.cols, p.blocked);
+            if (customStartRef.current?.kind === 'grid') {
+              initGrid(
+                customStartRef.current.rows,
+                customStartRef.current.cols,
+                customStartRef.current.blocked
+              );
+            } else {
+              const p = GRID_PRESETS.find((x) => x.id === gridPresetId) ?? GRID_PRESETS[0];
+              initGrid(p.rows, p.cols, p.blocked);
+            }
           } else {
-            const p = cakePresets.find((x) => x.id === cakePresetId) ?? cakePresets[0];
-            setCakes(p.cakes.map((c) => ({ ...c })));
+            if (customStartRef.current?.kind === 'cakes') {
+              setCakes(customStartRef.current.cakes.map((c) => ({ ...c })));
+            } else {
+              const p = cakePresets.find((x) => x.id === cakePresetId) ?? cakePresets[0];
+              setCakes(p.cakes.map((c) => ({ ...c })));
+            }
             setTurn('L');
             setWinner(null);
           }
@@ -486,6 +624,8 @@ export function CakeAndGridPolyEngine({
         }
         selectedPreset={isDomino ? gridPresetId : cakePresetId}
         onSelectPreset={(id) => {
+          customStartRef.current = null;
+          setMakerOpen(false);
           if (isDomino) {
             const p = GRID_PRESETS.find((x) => x.id === id) ?? GRID_PRESETS[0];
             setGridPresetId(p.id);
@@ -498,6 +638,8 @@ export function CakeAndGridPolyEngine({
             setWinner(null);
           }
         }}
+        makerOpen={makerOpen}
+        onToggleMaker={() => setMakerOpen((v) => !v)}
         extraControls={
           variant === 'cram' ? (
             <div className="inline-flex rounded border border-[var(--border)] overflow-hidden ml-auto">
@@ -520,6 +662,238 @@ export function CakeAndGridPolyEngine({
         }
       />
 
+      {makerOpen && isDomino && (
+        <GameMakerPanel
+          title={`${variant === 'cram' ? 'Cram' : 'Domineering'} Grid Builder`}
+          hint="Resize rows/columns, randomize holes, or click any board square below to block/unblock it."
+          onRandomize={() => {
+            const blocked: string[] = [];
+            for (let rr = 0; rr < rows; rr++) {
+              for (let cc = 0; cc < cols; cc++) {
+                if (Math.random() * 100 < blockedPct) blocked.push(`${rr},${cc}`);
+              }
+            }
+            if (blocked.length >= rows * cols - 1) blocked.pop();
+            customStartRef.current = { kind: 'grid', rows, cols, blocked };
+            initGrid(rows, cols, blocked);
+          }}
+          onClear={() => {
+            customStartRef.current = { kind: 'grid', rows, cols, blocked: [] };
+            initGrid(rows, cols, []);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Rows ({rows}):</span>
+              <input
+                type="range"
+                min={2}
+                max={8}
+                value={rows}
+                onChange={(e) => {
+                  const nr = Number(e.target.value);
+                  const blocked: string[] = [];
+                  grid.forEach((rw, r) =>
+                    rw.forEach((cell, c) => {
+                      if (cell === 'X' && r < nr && c < cols) blocked.push(`${r},${c}`);
+                    })
+                  );
+                  customStartRef.current = { kind: 'grid', rows: nr, cols, blocked };
+                  initGrid(nr, cols, blocked);
+                }}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Cols ({cols}):</span>
+              <input
+                type="range"
+                min={2}
+                max={8}
+                value={cols}
+                onChange={(e) => {
+                  const nc = Number(e.target.value);
+                  const blocked: string[] = [];
+                  grid.forEach((rw, r) =>
+                    rw.forEach((cell, c) => {
+                      if (cell === 'X' && r < rows && c < nc) blocked.push(`${r},${c}`);
+                    })
+                  );
+                  customStartRef.current = { kind: 'grid', rows, cols: nc, blocked };
+                  initGrid(rows, nc, blocked);
+                }}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Blocked ({blockedPct}%):</span>
+              <input
+                type="range"
+                min={0}
+                max={40}
+                step={5}
+                value={blockedPct}
+                onChange={(e) => setBlockedPct(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && !isDomino && (
+        <GameMakerPanel
+          title="Cake Tray Builder"
+          hint="Adjust rectangle dimensions manually below or generate a random assortment of cakes."
+          onRandomize={() => {
+            const count = Math.max(1, Math.min(6, numCakesGoal));
+            const next: CakeRect[] = Array.from({ length: count }, (_, idx) => {
+              const w = 1 + Math.floor(Math.random() * maxCakeW);
+              let h = 1 + Math.floor(Math.random() * maxCakeH);
+              if (variant === 'baked-alaska' && w === h) {
+                h = h < maxCakeH ? h + 1 : Math.max(1, h - 1);
+                if (w === h) h = 2;
+              }
+              return { id: `mc-${Date.now()}-${idx}`, w: Math.max(1, w), h: Math.max(1, h) };
+            });
+            customStartRef.current = { kind: 'cakes', cakes: next };
+            setCakes(next);
+            setTurn('L');
+            setWinner(null);
+          }}
+          onClear={() => {
+            const single = [{ id: `mc-${Date.now()}`, w: 3, h: 2 }];
+            customStartRef.current = { kind: 'cakes', cakes: single };
+            setCakes(single);
+            setTurn('L');
+            setWinner(null);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Random Cakes ({numCakesGoal}):</span>
+              <input
+                type="range"
+                min={1}
+                max={6}
+                value={numCakesGoal}
+                onChange={(e) => setNumCakesGoal(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Max W ({maxCakeW}):</span>
+              <input
+                type="range"
+                min={2}
+                max={8}
+                value={maxCakeW}
+                onChange={(e) => setMaxCakeW(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Max H ({maxCakeH}):</span>
+              <input
+                type="range"
+                min={2}
+                max={8}
+                value={maxCakeH}
+                onChange={(e) => setMaxCakeH(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {cakes.map((cake, idx) => (
+              <div
+                key={cake.id}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)]"
+              >
+                <span className="font-mono font-semibold mr-1">#{idx + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = cakes.map((c, i) => (i === idx ? { ...c, w: Math.max(1, c.w - 1) } : c));
+                    customStartRef.current = { kind: 'cakes', cakes: next };
+                    setCakes(next);
+                  }}
+                  className="px-1 border border-[var(--border)] rounded"
+                >
+                  W-
+                </button>
+                <span className="font-mono w-3 text-center">{cake.w}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = cakes.map((c, i) => (i === idx ? { ...c, w: Math.min(8, c.w + 1) } : c));
+                    customStartRef.current = { kind: 'cakes', cakes: next };
+                    setCakes(next);
+                  }}
+                  className="px-1 border border-[var(--border)] rounded"
+                >
+                  W+
+                </button>
+                <span className="mx-0.5 text-[var(--ink-muted)]">×</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = cakes.map((c, i) => (i === idx ? { ...c, h: Math.max(1, c.h - 1) } : c));
+                    customStartRef.current = { kind: 'cakes', cakes: next };
+                    setCakes(next);
+                  }}
+                  className="px-1 border border-[var(--border)] rounded"
+                >
+                  H-
+                </button>
+                <span className="font-mono w-3 text-center">{cake.h}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = cakes.map((c, i) => (i === idx ? { ...c, h: Math.min(8, c.h + 1) } : c));
+                    customStartRef.current = { kind: 'cakes', cakes: next };
+                    setCakes(next);
+                  }}
+                  className="px-1 border border-[var(--border)] rounded"
+                >
+                  H+
+                </button>
+                {cakes.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = cakes.filter((_, i) => i !== idx);
+                      customStartRef.current = { kind: 'cakes', cakes: next };
+                      setCakes(next);
+                    }}
+                    className="ml-1 text-red-600 font-bold"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+            {cakes.length < 6 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = [...cakes, { id: `mc-${Date.now()}`, w: 3, h: 2 }];
+                  customStartRef.current = { kind: 'cakes', cakes: next };
+                  setCakes(next);
+                  setTurn('L');
+                  setWinner(null);
+                }}
+                className="btn-secondary text-xs px-2.5 py-1"
+              >
+                + Add Cake
+              </button>
+            )}
+          </div>
+        </GameMakerPanel>
+      )}
+
       {isDomino ? (
         <div className="panel-subtle p-4 flex flex-col items-center gap-3">
           <div
@@ -530,12 +904,14 @@ export function CakeAndGridPolyEngine({
             {grid.map((rowArr, r) =>
               rowArr.map((cell, c) => {
                 const activeOrient = variant === 'cram' ? cramOrient : turn === 'L' ? 'V' : 'H';
-                const isHoverPrimary = hoverCell?.r === r && hoverCell?.c === c;
+                const isHoverPrimary = !makerOpen && hoverCell?.r === r && hoverCell?.c === c;
                 const isHoverSecondary =
+                  !makerOpen &&
                   hoverCell &&
                   ((activeOrient === 'V' && hoverCell.r + 1 === r && hoverCell.c === c) ||
                     (activeOrient === 'H' && hoverCell.r === r && hoverCell.c + 1 === c));
                 const canPlaceHere =
+                  !makerOpen &&
                   !winner &&
                   cell === null &&
                   ((activeOrient === 'V' && r + 1 < rows && grid[r + 1]?.[c] === null) ||
@@ -546,24 +922,42 @@ export function CakeAndGridPolyEngine({
                     key={lastPlacedKeys.has(`${r},${c}`) ? `${r}-${c}-${animSeq}` : `${r}-${c}`}
                     type="button"
                     onMouseEnter={() => canPlaceHere && setHoverCell({ r, c })}
-                    onClick={() => canPlaceHere && placeDomino(r, c, activeOrient, true)}
+                    onClick={() => {
+                      if (makerOpen) {
+                        const blocked: string[] = [];
+                        grid.forEach((rw, rr) =>
+                          rw.forEach((val, cc) => {
+                            const nextVal = rr === r && cc === c ? (val === 'X' ? null : 'X') : val;
+                            if (nextVal === 'X') blocked.push(`${rr},${cc}`);
+                          })
+                        );
+                        customStartRef.current = { kind: 'grid', rows, cols, blocked };
+                        initGrid(rows, cols, blocked);
+                        return;
+                      }
+                      if (canPlaceHere) placeDomino(r, c, activeOrient, true);
+                    }}
                     className={`w-12 h-12 rounded-lg border-2 font-mono text-xs font-bold transition-colors ${
                       lastPlacedKeys.has(`${r},${c}`) ? 'animate-ww-domino-snap' : ''
                     } ${
                       cell === 'X'
-                        ? 'bg-transparent border-transparent cursor-default'
+                        ? makerOpen
+                          ? 'bg-[var(--surface-alt)] border-dashed border-amber-500 text-amber-600 cursor-pointer'
+                          : 'bg-transparent border-transparent cursor-default'
                         : cell === 'L'
                           ? 'bg-blue-600 border-blue-800 text-white'
                           : cell === 'R'
                             ? 'bg-red-600 border-red-800 text-white'
                             : isHoverPrimary || isHoverSecondary
                               ? 'bg-amber-200 dark:bg-amber-800 border-amber-500 cursor-pointer'
-                              : canPlaceHere
-                                ? 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer'
-                                : 'bg-[var(--surface)] border-[var(--border)] opacity-75'
+                              : makerOpen
+                                ? 'bg-[var(--surface)] border-amber-300 hover:border-amber-500 cursor-pointer'
+                                : canPlaceHere
+                                  ? 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer'
+                                  : 'bg-[var(--surface)] border-[var(--border)] opacity-75'
                     }`}
                   >
-                    {cell === 'X' ? '' : cell ?? ''}
+                    {cell === 'X' ? (makerOpen ? '×' : '') : cell ?? ''}
                   </button>
                 );
               })

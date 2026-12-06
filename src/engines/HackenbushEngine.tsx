@@ -13,6 +13,7 @@ import {
 } from '../math/specialized';
 import { formatDyadic, formatGame, outcomeClass } from '../math/cgt';
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 interface HackPreset {
@@ -302,13 +303,20 @@ export function HackenbushEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [hoverEdgeId, setHoverEdgeId] = useState<string | null>(null);
-  const [buildColor, setBuildColor] = useState<HackColor>('B');
+  const [buildColor, setBuildColor] = useState<HackColor>(isGreenOnly ? 'G' : 'B');
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [groundCount, setGroundCount] = useState(2);
+  const [targetEdges, setTargetEdges] = useState(6);
+  const [allowCycles, setAllowCycles] = useState(() => game.variant === 'green' || game.variant === 'loopy');
+  const [makerTool, setMakerTool] = useState<'add-edge' | 'add-ground' | 'del-edge'>('add-edge');
+  const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
   const [fallingEdges, setFallingEdges] = useState<
     Array<{ edge: HackEdge; isChopped: boolean; key: string }>
   >([]);
 
   const lastDemoRef = useRef(demoTrigger);
   const fallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const customStartRef = useRef<{ nodes: HackNode[]; edges: HackEdge[] } | null>(null);
 
   const loadFromPreset = (p: { nodes: HackNode[]; edges: HackEdge[]; id?: string }) => {
     setNodes(p.nodes);
@@ -317,10 +325,16 @@ export function HackenbushEngine({
     setTurn('L');
     setHoverEdgeId(null);
     setFallingEdges([]);
+    setPendingNodeId(null);
     if (p.id) setPresetId(p.id);
   };
 
   useEffect(() => {
+    setMakerOpen(false);
+    setPendingNodeId(null);
+    customStartRef.current = null;
+    setBuildColor(isGreenOnly ? 'G' : 'B');
+    setAllowCycles(game.variant === 'green' || game.variant === 'loopy');
     if (tutorialPreset?.nodes && tutorialPreset?.edges) {
       loadFromPreset({
         nodes: tutorialPreset.nodes as HackNode[],
@@ -368,12 +382,38 @@ export function HackenbushEngine({
 
   const applyChop = (edgeId: string, byUser: boolean) => {
     if (!legalEdgeIds.has(edgeId)) return;
-    const isOpt = optimalMoveId ? edgeId === optimalMoveId : true;
     const nextEdges = isLoopy
       ? edges.filter((e) => e.id !== edgeId)
       : chopHackEdge(nodes, edges, edgeId);
     const nextKept = connectedHackEdges(nodes, nextEdges);
     const finalEdges = nextEdges.filter((e) => nextKept.has(e.id));
+
+    let isOpt = optimalMoveId ? edgeId === optimalMoveId : true;
+    if (!isLoopy && edges.length <= 12) {
+      if (isGreenOnly) {
+        const prevNim = evaluateGreenHackenbush(nodes, edges);
+        const postNim = evaluateGreenHackenbush(nodes, finalEdges);
+        isOpt = prevNim === 0 || postNim === 0;
+      } else if (!isOpt && optimalMoveId) {
+        const optEdges = chopHackEdge(nodes, edges, optimalMoveId);
+        const optKept = connectedHackEdges(nodes, optEdges);
+        const optVal = evaluateHackenbushGraph(
+          nodes,
+          optEdges.filter((e) => optKept.has(e.id)),
+          isChildish,
+          500
+        );
+        const postVal = evaluateHackenbushGraph(nodes, finalEdges, isChildish, 500);
+        if (optVal && postVal) {
+          const optOut = outcomeClass(optVal);
+          const postOut = outcomeClass(postVal);
+          const optWins = turn === 'L' ? optOut === 'L' || optOut === 'P' : optOut === 'R' || optOut === 'P';
+          const postWins = turn === 'L' ? postOut === 'L' || postOut === 'P' : postOut === 'R' || postOut === 'P';
+          isOpt = !optWins || postWins;
+        }
+      }
+    }
+
     const finalIds = new Set(finalEdges.map((e) => e.id));
     const dropped = edges
       .filter((e) => !finalIds.has(e.id))
@@ -401,7 +441,7 @@ export function HackenbushEngine({
 
   // AI auto-response
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || legalEdgeIds.size === 0) return;
+    if (!vsAI || turn !== 'R' || legalEdgeIds.size === 0 || makerOpen) return;
     const timer = setTimeout(() => {
       const move = findOptimalHackMove(nodes, edges, 'R', isChildish);
       const fallback = Array.from(legalEdgeIds)[0];
@@ -409,7 +449,7 @@ export function HackenbushEngine({
       if (chosen) applyChop(chosen, false);
     }, 360);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, legalEdgeIds]);
+  }, [turn, vsAI, legalEdgeIds, makerOpen]);
 
   // Tutorial demo trigger
   useEffect(() => {
@@ -489,24 +529,217 @@ export function HackenbushEngine({
     ? `${turn === 'L' ? (isGreenOnly ? 'Player 2' : 'Right (Red)') : isGreenOnly ? 'Player 1' : 'Left (Blue)'} wins (no legal chops left)!`
     : null;
 
-  const addStalkEdge = () => {
-    const ground = nodes.find((n) => n.grounded);
-    if (!ground) return;
-    // Find topmost non-grounded node connected to ground or add new node
-    const topY = Math.min(...nodes.map((n) => n.y));
-    const newId = `custom-${Date.now()}`;
-    const anchor = nodes.reduce((a, b) => (b.y < a.y ? b : a), ground);
+  const effectiveColor: HackColor = isGreenOnly
+    ? 'G'
+    : game.variant === 'blue-red' && buildColor === 'G'
+      ? 'B'
+      : buildColor;
+
+  const commitCustomGraph = (nextNodes: HackNode[], nextEdges: HackEdge[]) => {
+    const cleanNodes = nextNodes.filter(
+      (n) => n.grounded || nextEdges.some((e) => e.u === n.id || e.v === n.id)
+    );
+    setNodes(cleanNodes);
+    setEdges(nextEdges);
+    setHistory([]);
+    setTurn('L');
+    setHoverEdgeId(null);
+    setFallingEdges([]);
+    customStartRef.current = { nodes: cleanNodes, edges: nextEdges };
+  };
+
+  const handleRandomizeHack = () => {
+    const gCount = Math.max(1, Math.min(4, groundCount));
+    const eGoal = Math.max(1, Math.min(14, targetEdges));
+    const palette: HackColor[] = isGreenOnly
+      ? ['G']
+      : game.variant === 'blue-red'
+        ? ['B', 'R']
+        : ['B', 'R', 'G'];
+    const pickColor = () => palette[Math.floor(Math.random() * palette.length)];
+
+    const newNodes: HackNode[] = Array.from({ length: gCount }, (_, i) => ({
+      id: `mg-${i + 1}`,
+      x: Math.round(70 + ((i + 0.5) / gCount) * 280),
+      y: 230,
+      grounded: true,
+    }));
+    const newEdges: HackEdge[] = [];
+
+    if (game.variant === 'flowers') {
+      let edgeIdx = 0;
+      for (let i = 0; i < gCount && edgeIdx < eGoal; i++) {
+        const base = newNodes[i];
+        const stemColor: HackColor = Math.random() > 0.5 ? 'B' : 'R';
+        const tip: HackNode = { id: `mn-${++edgeIdx}`, x: base.x, y: 145 };
+        newNodes.push(tip);
+        newEdges.push({ id: `me-${edgeIdx}`, u: base.id, v: tip.id, color: stemColor });
+        const petals = Math.min(3, Math.max(1, Math.floor((eGoal - gCount) / gCount) + (i === 0 ? 1 : 0)));
+        for (let p = 0; p < petals && edgeIdx < eGoal; p++) {
+          const ang = -Math.PI / 2 + (p - (petals - 1) / 2) * 0.72;
+          const petal: HackNode = {
+            id: `mn-${++edgeIdx}`,
+            x: Math.round(tip.x + 56 * Math.cos(ang)),
+            y: Math.max(36, Math.round(tip.y + 56 * Math.sin(ang))),
+          };
+          newNodes.push(petal);
+          newEdges.push({ id: `me-${edgeIdx}`, u: tip.id, v: petal.id, color: 'G' });
+        }
+      }
+      commitCustomGraph(newNodes, newEdges);
+      return;
+    }
+
+    // Grow trees rooted at ground nodes first
+    for (let i = 0; i < eGoal; i++) {
+      const canCycle = allowCycles && newNodes.length >= 3 && i >= gCount && Math.random() < 0.35;
+      if (canCycle) {
+        if (isLoopy && Math.random() < 0.35) {
+          const targets = newNodes.filter((n) => !n.grounded);
+          const pick = targets[Math.floor(Math.random() * targets.length)];
+          if (pick) {
+            newEdges.push({ id: `me-${i + 1}`, u: pick.id, v: pick.id, color: pickColor() });
+            continue;
+          }
+        }
+        const a = newNodes[Math.floor(Math.random() * newNodes.length)];
+        const b = newNodes[Math.floor(Math.random() * newNodes.length)];
+        if (a && b && a.id !== b.id && !(a.grounded && b.grounded)) {
+          newEdges.push({ id: `me-${i + 1}`, u: a.id, v: b.id, color: pickColor() });
+          continue;
+        }
+      }
+      const parent =
+        i < gCount
+          ? newNodes[i]
+          : newNodes[Math.floor(Math.random() * newNodes.length)];
+      const dx = Math.round((Math.random() - 0.5) * 66);
+      const dy = -(34 + Math.round(Math.random() * 26));
+      const nextNode: HackNode = {
+        id: `mn-${i + 1}`,
+        x: Math.max(36, Math.min(384, parent.x + dx)),
+        y: Math.max(32, Math.min(200, parent.y + dy)),
+      };
+      newNodes.push(nextNode);
+      newEdges.push({ id: `me-${i + 1}`, u: parent.id, v: nextNode.id, color: pickColor() });
+    }
+
+    commitCustomGraph(newNodes, newEdges);
+  };
+
+  const handleClearHack = () => {
+    const g = Math.max(1, Math.min(4, groundCount));
+    const bareGrounds: HackNode[] = Array.from({ length: g }, (_, i) => ({
+      id: `mg-${i + 1}`,
+      x: Math.round(70 + ((i + 0.5) / g) * 280),
+      y: 230,
+      grounded: true,
+    }));
+    setPendingNodeId(null);
+    commitCustomGraph(bareGrounds, []);
+  };
+
+  const handleSvgClickMaker = (evt: React.MouseEvent<SVGSVGElement>) => {
+    if (!makerOpen) return;
+    const rect = evt.currentTarget.getBoundingClientRect();
+    const sx = Math.round(((evt.clientX - rect.left) / rect.width) * 420);
+    const sy = Math.round(((evt.clientY - rect.top) / rect.height) * 265);
+    if (makerTool === 'add-ground') {
+      const gn: HackNode = {
+        id: `mg-${Date.now().toString(36)}`,
+        x: Math.max(30, Math.min(390, sx)),
+        y: 230,
+        grounded: true,
+      };
+      commitCustomGraph([...nodes, gn], edges);
+      setPendingNodeId(gn.id);
+      setMakerTool('add-edge');
+      return;
+    }
+    if (makerTool !== 'add-edge') return;
+    const clampedY = Math.max(26, Math.min(208, sy));
+    const clampedX = Math.max(24, Math.min(396, sx));
+    let anchor = pendingNodeId ? nodes.find((n) => n.id === pendingNodeId) : undefined;
+    if (!anchor) {
+      const groundList = nodes.filter((n) => n.grounded);
+      if (groundList.length === 0) return;
+      anchor = groundList.reduce((best, g) =>
+        Math.abs(g.x - clampedX) < Math.abs(best.x - clampedX) ? g : best
+      );
+    }
     const newNode: HackNode = {
-      id: newId,
-      x: anchor.x + (Math.random() > 0.5 ? 18 : -18),
-      y: Math.max(30, topY - 40),
+      id: `mn-${Date.now().toString(36)}`,
+      x: clampedX,
+      y: clampedY,
     };
-    const colorToUse = isGreenOnly ? 'G' : buildColor;
-    setNodes((ns) => [...ns, newNode]);
-    setEdges((es) => [
-      ...es,
-      { id: `ce-${Date.now()}`, u: anchor.id, v: newId, color: colorToUse },
-    ]);
+    const newEdge: HackEdge = {
+      id: `me-${Date.now().toString(36)}`,
+      u: anchor.id,
+      v: newNode.id,
+      color: effectiveColor,
+    };
+    commitCustomGraph([...nodes, newNode], [...edges, newEdge]);
+    setPendingNodeId(newNode.id);
+  };
+
+  const handleNodeClickMaker = (n: HackNode, evt: React.MouseEvent) => {
+    if (!makerOpen) return;
+    evt.stopPropagation();
+    if (makerTool !== 'add-edge') return;
+    if (!pendingNodeId) {
+      setPendingNodeId(n.id);
+      return;
+    }
+    if (pendingNodeId === n.id) {
+      if (isLoopy && !n.grounded) {
+        const loop: HackEdge = {
+          id: `ml-${Date.now().toString(36)}`,
+          u: n.id,
+          v: n.id,
+          color: effectiveColor,
+        };
+        commitCustomGraph(nodes, [...edges, loop]);
+      }
+      setPendingNodeId(null);
+      return;
+    }
+    const newEdge: HackEdge = {
+      id: `me-${Date.now().toString(36)}`,
+      u: pendingNodeId,
+      v: n.id,
+      color: effectiveColor,
+    };
+    commitCustomGraph(nodes, [...edges, newEdge]);
+    setPendingNodeId(null);
+  };
+
+  const handleEdgeClick = (edgeId: string, legal: boolean, evt: React.MouseEvent) => {
+    if (makerOpen) {
+      evt.stopPropagation();
+      if (makerTool === 'del-edge') {
+        const remEdges = edges.filter((e) => e.id !== edgeId);
+        const keptIds = connectedHackEdges(nodes, remEdges, new Set());
+        const filteredEdges = remEdges.filter((e) => keptIds.has(e.id));
+        commitCustomGraph(nodes, filteredEdges);
+      } else {
+        // Cycle color on click in add mode if desired
+        const palette: HackColor[] = isGreenOnly
+          ? ['G']
+          : game.variant === 'blue-red'
+            ? ['B', 'R']
+            : ['B', 'R', 'G'];
+        commitCustomGraph(
+          nodes,
+          edges.map((e) =>
+            e.id === edgeId
+              ? { ...e, color: palette[(palette.indexOf(e.color) + 1) % palette.length] }
+              : e
+          )
+        );
+      }
+      return;
+    }
+    if (legal) applyChop(edgeId, true);
   };
 
   return (
@@ -536,38 +769,146 @@ export function HackenbushEngine({
         }}
         canUndo={history.length > 0}
         onReset={() => {
-          const p = presets.find((x) => x.id === presetId) ?? presets[0];
-          loadFromPreset(p);
+          if (customStartRef.current) {
+            loadFromPreset(customStartRef.current);
+          } else {
+            const p = presets.find((x) => x.id === presetId) ?? presets[0];
+            loadFromPreset(p);
+          }
         }}
         presets={presets.map((p) => ({ id: p.id, label: p.label }))}
         selectedPreset={presetId}
         onSelectPreset={(id) => {
+          customStartRef.current = null;
+          setMakerOpen(false);
           const p = presets.find((x) => x.id === id) ?? presets[0];
           loadFromPreset(p);
         }}
-        extraControls={
-          <div className="flex items-center gap-1.5 ml-auto">
-            {!isGreenOnly && (
-              <select
-                value={buildColor}
-                onChange={(e) => setBuildColor(e.target.value as HackColor)}
-                className="text-xs px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface-alt)]"
-              >
-                <option value="B">Blue</option>
-                <option value="R">Red</option>
-                {game.variant !== 'blue-red' && <option value="G">Green</option>}
-              </select>
-            )}
-            <button type="button" onClick={addStalkEdge} className="btn-secondary text-xs px-2 py-1">
-              + Add Edge
-            </button>
-          </div>
-        }
+        makerOpen={makerOpen}
+        onToggleMaker={() => {
+          setPendingNodeId(null);
+          setMakerOpen((v) => !v);
+        }}
       />
+
+      {makerOpen && (
+        <GameMakerPanel
+          title="Hackenbush Graph Builder"
+          hint={
+            makerTool === 'add-ground'
+              ? 'Click along the bottom ground line to add a new ground anchor.'
+              : makerTool === 'del-edge'
+                ? 'Click any edge to delete it (floating components drop cleanly).'
+                : pendingNodeId
+                  ? isLoopy
+                    ? 'Click another node, empty space for a new edge, or same node for a self-loop.'
+                    : 'Click another node to connect, or empty canvas to add a new node + edge.'
+                  : 'Click a node (or click directly on the canvas to sprout from nearest ground). Click an edge to cycle color.'
+          }
+          onRandomize={handleRandomizeHack}
+          onClear={handleClearHack}
+          onDone={() => {
+            setPendingNodeId(null);
+            setMakerOpen(false);
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Tool:</span>
+              {(
+                [
+                  { id: 'add-edge', label: 'Draw Edge' },
+                  { id: 'add-ground', label: '+ Ground' },
+                  { id: 'del-edge', label: 'Delete Edge' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setPendingNodeId(null);
+                    setMakerTool(t.id);
+                  }}
+                  className={`px-2 py-1 rounded border ${
+                    makerTool === t.id
+                      ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-medium'
+                      : 'border-[var(--border)] bg-[var(--surface)]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            {!isGreenOnly && (
+              <div className="flex items-center gap-1">
+                <span className="text-[var(--ink-muted)]">Color:</span>
+                {(['B', 'R', ...(game.variant !== 'blue-red' ? ['G'] : [])] as HackColor[]).map(
+                  (col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => setBuildColor(col)}
+                      className={`px-2 py-0.5 rounded border font-semibold ${
+                        effectiveColor === col
+                          ? col === 'B'
+                            ? 'bg-blue-600 text-white border-transparent'
+                            : col === 'R'
+                              ? 'bg-red-600 text-white border-transparent'
+                              : 'bg-emerald-600 text-white border-transparent'
+                          : 'border-[var(--border)] bg-[var(--surface)]'
+                      }`}
+                    >
+                      {col === 'B' ? 'Blue' : col === 'R' ? 'Red' : 'Green'}
+                    </button>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Grounds ({groundCount}):</span>
+              <input
+                type="range"
+                min={1}
+                max={4}
+                value={groundCount}
+                onChange={(e) => setGroundCount(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Edges ({targetEdges}):</span>
+              <input
+                type="range"
+                min={3}
+                max={14}
+                value={targetEdges}
+                onChange={(e) => setTargetEdges(Number(e.target.value))}
+                className="w-24"
+              />
+            </label>
+            {game.variant !== 'flowers' && (
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowCycles}
+                  onChange={(e) => setAllowCycles(e.target.checked)}
+                />
+                <span>Allow cycles</span>
+              </label>
+            )}
+          </div>
+        </GameMakerPanel>
+      )}
 
       {/* Interactive Grounded SVG Graph */}
       <div className="panel-subtle p-3">
-        <svg viewBox="0 0 420 265" className="w-full max-h-[340px] select-none">
+        <svg
+          viewBox="0 0 420 265"
+          onClick={handleSvgClickMaker}
+          className={`w-full max-h-[340px] select-none ${makerOpen ? 'cursor-crosshair' : ''}`}
+        >
           {/* Ground line */}
           <line
             x1={20}
@@ -599,10 +940,10 @@ export function HackenbushEngine({
               return (
                 <g
                   key={e.id}
-                  onMouseEnter={() => legal && setHoverEdgeId(e.id)}
+                  onMouseEnter={() => (legal || makerOpen) && setHoverEdgeId(e.id)}
                   onMouseLeave={() => setHoverEdgeId(null)}
-                  onClick={() => legal && applyChop(e.id, true)}
-                  className={legal ? 'cursor-pointer' : 'cursor-not-allowed'}
+                  onClick={(evt) => handleEdgeClick(e.id, legal, evt)}
+                  className={makerOpen || legal ? 'cursor-pointer' : 'cursor-not-allowed'}
                 >
                   <circle
                     cx={nu.x + 24}
@@ -632,10 +973,10 @@ export function HackenbushEngine({
             return (
               <g
                 key={e.id}
-                onMouseEnter={() => legal && setHoverEdgeId(e.id)}
+                onMouseEnter={() => (legal || makerOpen) && setHoverEdgeId(e.id)}
                 onMouseLeave={() => setHoverEdgeId(null)}
-                onClick={() => legal && applyChop(e.id, true)}
-                className={legal ? 'cursor-pointer' : 'cursor-not-allowed'}
+                onClick={(evt) => handleEdgeClick(e.id, legal, evt)}
+                className={makerOpen || legal ? 'cursor-pointer' : 'cursor-not-allowed'}
               >
                 {/* Invisible wider hit target */}
                 <path d={dPath} fill="none" stroke="transparent" strokeWidth={18} />
@@ -674,16 +1015,19 @@ export function HackenbushEngine({
           {/* Nodes */}
           {nodes.map((n) => {
             const hasActiveEdge = edges.some((e) => e.u === n.id || e.v === n.id);
-            if (!n.grounded && !hasActiveEdge) return null;
+            if (!makerOpen && !n.grounded && !hasActiveEdge) return null;
+            const isSel = makerOpen && pendingNodeId === n.id;
             return (
               <circle
                 key={n.id}
                 cx={n.x}
                 cy={n.y}
-                r={n.grounded ? 5.5 : 4.5}
-                fill={n.grounded ? 'var(--ink)' : 'var(--surface)'}
-                stroke="var(--ink)"
+                r={isSel ? 7 : n.grounded ? 5.5 : 4.5}
+                fill={isSel ? '#f59e0b' : n.grounded ? 'var(--ink)' : 'var(--surface)'}
+                stroke={isSel ? '#b45309' : 'var(--ink)'}
                 strokeWidth={2}
+                onClick={(evt) => handleNodeClickMaker(n, evt)}
+                className={makerOpen ? 'cursor-pointer' : undefined}
               />
             );
           })}

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   GAME_ZERO,
   addGames,
@@ -13,6 +15,60 @@ import { nimMul, nimMulTable, nimSum, solveOctal } from '../math/impartial';
 import { evaluateBlueRedString } from '../math/specialized';
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { ThermographSvg } from '../components/ThermographSvg';
+import { useReportContext } from '../report/reportIssue';
+
+function LabGuideBox({
+  title,
+  open,
+  onToggle,
+  links,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  links: Array<{ id: string; label: string }>;
+  children: ReactNode;
+}) {
+  return (
+    <div className="panel-subtle border-l-4 border-l-amber-500 p-4 space-y-3">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center justify-between gap-2 text-left"
+      >
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+          <BookOpen className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+          <span>{title}</span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
+          <span>{open ? 'Hide Guide' : 'Show Guide'}</span>
+          {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </span>
+      </button>
+
+      {open && (
+        <div className="space-y-3 pt-1 border-t border-[var(--border)] text-xs text-[var(--ink)] leading-relaxed">
+          {children}
+          <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-[var(--ink-muted)] mr-1">
+              Practice in Analysis Tutorials:
+            </span>
+            {links.map((lk) => (
+              <Link
+                key={lk.id}
+                to={`/game/${lk.id}?tab=analyze`}
+                className="px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--left)] text-[var(--ink)] text-[11px] font-medium transition-colors"
+              >
+                {lk.label} →
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const SURREAL_PRESETS = [
   { label: 'Hot Switch {2 | -2}', a: '{2 | -2}', b: '1' },
@@ -24,6 +80,17 @@ const SURREAL_PRESETS = [
 
 export function LabPage() {
   const [tab, setTab] = useState<'surreal' | 'octal' | 'sum'>('surreal');
+  const [guideOpen, setGuideOpen] = useState(true);
+
+  useReportContext(
+    `CGT Lab · ${
+      tab === 'surreal'
+        ? 'Surreal & Thermograph Calculator'
+        : tab === 'octal'
+          ? 'Octal & Nim-Arithmetic Lab'
+          : 'Disjunctive Sum Arena'
+    }`
+  );
 
   // --- Tab 1: Surreal & Thermograph Calculator ---
   const [exprA, setExprA] = useState('{2 | -2}');
@@ -361,6 +428,52 @@ export function LabPage() {
                 </div>
               </div>
             )}
+
+            <LabGuideBox
+              title="How Surreal Notation, Partial Order & Thermographs Work"
+              open={guideOpen}
+              onToggle={() => setGuideOpen((o) => !o)}
+              links={[
+                { id: 'hackenbush-br', label: 'Surreal Numbers & Dyadics' },
+                { id: 'seating-couples', label: 'Canonical Simplification' },
+                { id: 'atomic-weights-arena', label: 'Infinitesimals (↑, *)' },
+                { id: 'hot-switches', label: 'Thermographs & Temperature' },
+                { id: 'snort', label: 'Urgency & Cooling' },
+              ]}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <div className="font-semibold">Expression Syntax Grammar</div>
+                  <ul className="list-disc pl-4 space-y-1 text-[var(--ink-muted)]">
+                    <li>
+                      <code className="font-mono text-[var(--ink)]">{'{L1, L2 | R1, R2}'}</code>: Left vs. Right options; omit a side for <code className="font-mono">{'{0 | } = 1'}</code>.
+                    </li>
+                    <li>
+                      <strong>Dyadic Rationals &amp; Nimbers:</strong> integers, <code className="font-mono">a/2^k</code> (power-of-2 denominators), <code className="font-mono">*</code>, <code className="font-mono">*2</code>, <code className="font-mono">*3</code>.
+                    </li>
+                    <li>
+                      <strong>Infinitesimals:</strong> <code className="font-mono">^</code>/<code className="font-mono">↑</code>, <code className="font-mono">v</code>/<code className="font-mono">↓</code>, <code className="font-mono">2^</code>, <code className="font-mono">^*</code>, plus <strong>Tiny</strong> <code className="font-mono">+_x = {'{0 | {0 | -x}}'}</code> and <strong>Miny</strong> <code className="font-mono">-_x = {'{{x | 0} | 0}'}</code> (strictly smaller than every <code className="font-mono">n·↑</code> yet still nonzero!).
+                    </li>
+                    <li>Combine any subgames with <code className="font-mono">+</code>, <code className="font-mono">-</code>, and parentheses <code className="font-mono">(…)</code>.</li>
+                  </ul>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="font-semibold">Order (<code className="font-mono">&lt;, &gt;, =, ||</code>) &amp; Reading Thermographs</div>
+                  <ul className="list-disc pl-4 space-y-1 text-[var(--ink-muted)]">
+                    <li>
+                      <strong>Outcome Classes &amp; Comparison:</strong> <code className="font-mono">G &gt; H</code> iff Left wins <code className="font-mono">G − H</code>; <code className="font-mono">G || H</code> means <em>fuzzy / incomparable</em> (First player wins <code className="font-mono">G − H</code> regardless of who starts!).
+                    </li>
+                    <li>
+                      <strong>Cooling &amp; Reversed X-Axis:</strong> Following <em>Winning Ways</em> Ch. 6, <strong>positive (+) sits on the LEFT</strong> (favoring Blue/Left) and <strong>negative (−) on the RIGHT</strong> (favoring Red/Right).
+                    </li>
+                    <li>
+                      <strong>Walls, Mast &amp; Temperature:</strong> Charging a move-tax <code className="font-mono">t</code> tilts the Left wall (<code className="font-mono">L(t)</code>) and Right wall (<code className="font-mono">R(t)</code>) inward until they collide at temperature <code className="font-mono">t(G)</code> (gold dot), rising vertically as the <strong>Mast</strong> at mean value <code className="font-mono">m(G)</code>.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </LabGuideBox>
           </div>
         </div>
       )}
@@ -474,12 +587,19 @@ export function LabPage() {
                 <input
                   type="number"
                   min={10}
-                  max={80}
+                  max={120}
                   value={octalMax}
-                  onChange={(e) => setOctalMax(Math.max(10, Math.min(80, Number(e.target.value) || 20)))}
+                  onChange={(e) => setOctalMax(Math.max(10, Math.min(120, Number(e.target.value) || 20)))}
                   className="ml-2 w-20 px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg)] font-mono text-sm"
                 />
               </label>
+              <button
+                type="button"
+                onClick={() => setOctalMax(110)}
+                className="btn-secondary text-xs px-2.5 py-1"
+              >
+                n = 110 (Long Periods)
+              </button>
             </div>
 
             {!octalResult.ok ? (
@@ -516,6 +636,49 @@ export function LabPage() {
                 </div>
               </div>
             )}
+          </div>
+
+          <div className="lg:col-span-2">
+            <LabGuideBox
+              title="How Nim-Multiplication Fields & Guy–Smith Octal Bitmasks Work"
+              open={guideOpen}
+              onToggle={() => setGuideOpen((o) => !o)}
+              links={[
+                { id: 'nim', label: 'Nim-Sum (⊕) & Bouton' },
+                { id: 'acrostic-and-tartans', label: 'Nim-Multiplication (⊗)' },
+                { id: 'kayles', label: 'Kayles (.77) Period 12' },
+                { id: 'dawsons-kayles', label: "Dawson's (.07) Period 34" },
+                { id: 'guiles', label: 'Guiles (.15)' },
+                { id: 'octal-games', label: 'Octal Notation Lab' },
+              ]}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <div className="font-semibold">Conway&rsquo;s Fermat 2-Power Rules for ⊗</div>
+                  <p className="text-[var(--ink-muted)]">
+                    Nim-multiplication distributes over Nim-addition (<code className="font-mono">⊕</code>, bitwise XOR) and turns every block <code className="font-mono">0..F_k−1</code> into a finite field <code className="font-mono">GF(2^(2^k))</code>! Using Fermat 2-powers <code className="font-mono">F_k = 2^(2^k)</code> (<code className="font-mono">2, 4, 16, 256…</code>):
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-muted)]">
+                    <li>
+                      <strong>Distinct Fermat powers multiply ordinarily:</strong> <code className="font-mono">F_a ⊗ F_b = F_a · F_b</code> (e.g. <code className="font-mono">2 ⊗ 4 = 8</code>).
+                    </li>
+                    <li>
+                      <strong>Squaring a Fermat power drops half back via XOR:</strong> <code className="font-mono">F_k ⊗ F_k = F_k ⊕ (F_k / 2)</code> — giving <code className="font-mono">2 ⊗ 2 = 3</code>, <code className="font-mono">4 ⊗ 4 = 6</code>, and closed sub-fields in <code className="font-mono">{'{0..3}'}</code> and <code className="font-mono">{'{0..15}'}</code>.
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="font-semibold">Octal Digits (<code className="font-mono">0..7</code>), Preperiod &amp; Period</div>
+                  <p className="text-[var(--ink-muted)]">
+                    Digit <code className="font-mono">d_k</code> at position <code className="font-mono">k</code> sums permissions when removing <code className="font-mono">k</code> counters: <code className="font-mono">+1</code> leave 0 heaps, <code className="font-mono">+2</code> leave 1 heap, <code className="font-mono">+4</code> split into 2 heaps (<code className="font-mono">3 = 1+2</code>, <code className="font-mono">5 = 1+4</code>, <code className="font-mono">6 = 2+4</code>, <code className="font-mono">7 = 1+2+4</code>).
+                  </p>
+                  <p className="text-[var(--ink-muted)]">
+                    Green <code className="font-mono">*0</code> boxes mark losing P-positions. The <strong>preperiod</strong> is how many initial heap sizes behave irregularly before the cycle locks into its repeating <strong>period</strong> (set <code className="font-mono">n = 110</code> to see Kayles <code className="font-mono">.77</code> lock into period 12 at preperiod 72!).
+                  </p>
+                </div>
+              </div>
+            </LabGuideBox>
           </div>
         </div>
       )}
@@ -698,6 +861,30 @@ export function LabPage() {
               <div key={idx}>• {entry}</div>
             ))}
           </div>
+
+          <LabGuideBox
+            title="How Mixed Disjunctive Sums Combine Numbers, Infinitesimals & Nimbers"
+            open={guideOpen}
+            onToggle={() => setGuideOpen((o) => !o)}
+            links={[
+              { id: 'hackenbush-br', label: 'Hackenbush (Numbers)' },
+              { id: 'toads-and-frogs', label: 'Toads & Frogs (↑, 1/2)' },
+              { id: 'nim', label: 'Nim (Nimbers *k)' },
+              { id: 'hackenbush-hotchpotch', label: 'Mixed Numbers + Nimbers' },
+            ]}
+          >
+            <p className="text-[var(--ink-muted)]">
+              In a <strong>disjunctive sum</strong> <code className="font-mono">G₁ + G₂ + G₃</code>, whichever player is on move picks <em>exactly one</em> component and replaces only that term while the other two stand untouched:
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-[var(--ink-muted)]">
+              <li>
+                <strong>Blue-Red Hackenbush</strong> contributes a dyadic surreal number (blue chops vs. red chops), <strong>Toads &amp; Frogs</strong> contributes fractional or infinitesimal switches, and <strong>Nim</strong> contributes an impartial star <code className="font-mono">*k</code> (playable by <em>both</em> Left and Right!).
+              </li>
+              <li>
+                <strong>Why Nim matters even alongside numbers:</strong> Because <code className="font-mono">*k</code> changes parity of who moves last in zero-sum fights (e.g. <code className="font-mono">0 + *</code> wins for Next player!), track <code className="font-mono">Total Value</code> and its <code className="font-mono">OutcomeBadge</code> to steer the whole sum to a winning class.
+              </li>
+            </ul>
+          </LabGuideBox>
         </div>
       )}
     </div>

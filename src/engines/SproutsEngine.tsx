@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 interface Spot {
@@ -43,9 +44,12 @@ export function SproutsEngine({
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
   const [initialSpotCount, setInitialSpotCount] = useState(2);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [makerSpotCount, setMakerSpotCount] = useState(2);
   const [rippleSpots, setRippleSpots] = useState<{ ids: number[]; color: string; seq: number } | null>(null);
   const rippleTimerRef = useRef<number | null>(null);
   const lastDemoRef = useRef(demoTrigger);
+  const customStartRef = useRef<Spot[] | null>(null);
 
   useEffect(() => {
     return () => {
@@ -53,26 +57,30 @@ export function SproutsEngine({
     };
   }, []);
 
-  const initGame = (n: number) => {
+  const initGame = (n: number, customSpots?: Spot[]) => {
     if (rippleTimerRef.current !== null) {
       clearTimeout(rippleTimerRef.current);
       rippleTimerRef.current = null;
     }
-    setNSpots(n);
-    setInitialSpotCount(n);
+    const initSpots: Spot[] = customSpots
+      ? customSpots.map((s) => ({ ...s, deg: 0 }))
+      : (() => {
+          const cx = 210;
+          const cy = 135;
+          const r = n === 1 ? 0 : 72;
+          return Array.from({ length: n }, (_, i) => {
+            const ang = (2 * Math.PI * i) / n - Math.PI / 2;
+            return {
+              id: i,
+              x: Math.round(cx + r * Math.cos(ang)),
+              y: Math.round(cy + r * Math.sin(ang)),
+              deg: 0,
+            };
+          });
+        })();
+    setNSpots(initSpots.length);
+    setInitialSpotCount(initSpots.length);
     setRippleSpots(null);
-    const cx = 210;
-    const cy = 135;
-    const r = n === 1 ? 0 : 72;
-    const initSpots: Spot[] = Array.from({ length: n }, (_, i) => {
-      const ang = (2 * Math.PI * i) / n - Math.PI / 2;
-      return {
-        id: i,
-        x: Math.round(cx + r * Math.cos(ang)),
-        y: Math.round(cy + r * Math.sin(ang)),
-        deg: 0,
-      };
-    });
     setSpots(initSpots);
     setCurves([]);
     setSelectedStart(null);
@@ -81,7 +89,10 @@ export function SproutsEngine({
   };
 
   useEffect(() => {
+    setMakerOpen(false);
+    customStartRef.current = null;
     const n = (tutorialPreset?.spots as number) ?? 2;
+    setMakerSpotCount(n);
     initGame(n);
   }, [game.id, tutorialPreset]);
 
@@ -206,13 +217,13 @@ export function SproutsEngine({
   }, [availablePairs.length, spots.length]);
 
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner || availablePairs.length === 0) return;
+    if (!vsAI || turn !== 'R' || winner || availablePairs.length === 0 || makerOpen) return;
     const timer = setTimeout(() => {
       const m = availablePairs[Math.floor(Math.random() * Math.min(3, availablePairs.length))];
       applyMove(m.a, m.b, m.pts, false);
     }, 380);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, availablePairs]);
+  }, [turn, vsAI, winner, availablePairs, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -229,6 +240,12 @@ export function SproutsEngine({
     [spots, maxDeg]
   );
 
+  const commitCustomSpots = (nextSpots: Spot[]) => {
+    const normalized = nextSpots.map((s, i) => ({ ...s, id: i, deg: 0 }));
+    customStartRef.current = normalized;
+    initGame(normalized.length, normalized);
+  };
+
   return (
     <div className="panel-card p-4 sm:p-5 space-y-4">
       <EngineToolbar
@@ -237,14 +254,72 @@ export function SproutsEngine({
         winnerText={winner}
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
-        onReset={() => initGame(nSpots)}
+        onReset={() => {
+          if (customStartRef.current) initGame(customStartRef.current.length, customStartRef.current);
+          else initGame(nSpots);
+        }}
         presets={[2, 3, 4].map((n) => ({ id: String(n), label: `${n} Starting Spots` }))}
-        selectedPreset={String(nSpots)}
-        onSelectPreset={(id) => initGame(Number(id))}
+        selectedPreset={customStartRef.current ? 'custom' : String(nSpots)}
+        onSelectPreset={(id) => {
+          customStartRef.current = null;
+          setMakerOpen(false);
+          initGame(Number(id));
+        }}
+        makerOpen={makerOpen}
+        onToggleMaker={() => {
+          setSelectedStart(null);
+          setMakerOpen((v) => !v);
+        }}
       />
 
+      {makerOpen && (
+        <GameMakerPanel
+          title={isBrussels ? 'Brussels Sprouts Cross Builder' : 'Sprouts Spot Builder'}
+          hint="Click empty space on the canvas below to add a spot (max 10), click a spot to remove it, or scatter randomly."
+          onRandomize={() => {
+            const count = Math.max(1, Math.min(8, makerSpotCount));
+            const placed: Spot[] = [];
+            let attempts = 0;
+            while (placed.length < count && attempts < 200) {
+              attempts++;
+              const x = 44 + Math.round(Math.random() * 332);
+              const y = 38 + Math.round(Math.random() * 194);
+              const tooClose = placed.some((s) => Math.hypot(s.x - x, s.y - y) < 44);
+              if (!tooClose || attempts > 140) {
+                placed.push({ id: placed.length, x, y, deg: 0 });
+              }
+            }
+            commitCustomSpots(placed);
+          }}
+          onClear={() => commitCustomSpots([{ id: 0, x: 210, y: 135, deg: 0 }])}
+          onDone={() => setMakerOpen(false)}
+        >
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[var(--ink-muted)]">Random Spots ({makerSpotCount}):</span>
+            <input
+              type="range"
+              min={1}
+              max={8}
+              value={makerSpotCount}
+              onChange={(e) => setMakerSpotCount(Number(e.target.value))}
+              className="w-24"
+            />
+          </label>
+        </GameMakerPanel>
+      )}
+
       <div className="panel-subtle p-3">
-        <svg viewBox="0 0 420 270" className="w-full max-h-[320px] select-none">
+        <svg
+          viewBox="0 0 420 270"
+          onClick={(evt) => {
+            if (!makerOpen || spots.length >= 10) return;
+            const rect = evt.currentTarget.getBoundingClientRect();
+            const sx = Math.max(30, Math.min(390, Math.round(((evt.clientX - rect.left) / rect.width) * 420)));
+            const sy = Math.max(28, Math.min(242, Math.round(((evt.clientY - rect.top) / rect.height) * 270)));
+            commitCustomSpots([...spots, { id: spots.length, x: sx, y: sy, deg: 0 }]);
+          }}
+          className={`w-full max-h-[320px] select-none ${makerOpen ? 'cursor-crosshair' : ''}`}
+        >
           {/* Curves */}
           {curves.map((cv, idx) => {
             const d =
@@ -298,7 +373,14 @@ export function SproutsEngine({
             return (
               <g
                 key={s.id}
-                onClick={() => {
+                onClick={(evt) => {
+                  if (makerOpen) {
+                    evt.stopPropagation();
+                    if (spots.length > 1) {
+                      commitCustomSpots(spots.filter((x) => x.id !== s.id));
+                    }
+                    return;
+                  }
                   if (winner || !alive) return;
                   if (selectedStart === null) {
                     setSelectedStart(s.id);
@@ -308,7 +390,7 @@ export function SproutsEngine({
                     else if (selectedStart === s.id) setSelectedStart(null);
                   }
                 }}
-                className={alive ? 'cursor-pointer' : 'cursor-not-allowed'}
+                className={makerOpen || alive ? 'cursor-pointer' : 'cursor-not-allowed'}
               >
                 <g className={isSpawned ? 'animate-ww-spot-pop' : undefined}>
                   {isBrussels ? (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 interface Coord {
@@ -7,30 +8,52 @@ interface Coord {
   c: number;
 }
 
-// Hare & Hounds 11-node French Military Board
-const HARE_NODES: Array<{ id: number; x: number; y: number; col: number }> = [
-  { id: 0, x: 55, y: 120, col: 0 },
-  { id: 1, x: 140, y: 50, col: 1 },
-  { id: 2, x: 140, y: 120, col: 1 },
-  { id: 3, x: 140, y: 190, col: 1 },
-  { id: 4, x: 225, y: 50, col: 2 },
-  { id: 5, x: 225, y: 120, col: 2 },
-  { id: 6, x: 225, y: 190, col: 2 },
-  { id: 7, x: 310, y: 50, col: 3 },
-  { id: 8, x: 310, y: 120, col: 3 },
-  { id: 9, x: 310, y: 190, col: 3 },
-  { id: 10, x: 395, y: 120, col: 4 },
-];
+interface MilitaryNode {
+  id: number;
+  x: number;
+  y: number;
+  col: number;
+}
 
-const HARE_EDGES: Array<[number, number]> = [
-  [0, 1], [0, 2], [0, 3],
-  [1, 2], [2, 3],
-  [1, 4], [1, 5], [2, 5], [3, 5], [3, 6],
-  [4, 5], [5, 6],
-  [4, 7], [5, 7], [5, 8], [5, 9], [6, 9],
-  [7, 8], [8, 9],
-  [7, 10], [8, 10], [9, 10],
-];
+function buildMilitaryBoard(midCols: 2 | 3 | 4): {
+  nodes: MilitaryNode[];
+  edges: Array<[number, number]>;
+} {
+  const nodes: MilitaryNode[] = [{ id: 0, x: 55, y: 120, col: 0 }];
+  const ys = [50, 120, 190];
+  for (let mc = 0; mc < midCols; mc++) {
+    const x =
+      midCols === 3
+        ? 140 + mc * 85
+        : Math.round(135 + (mc / Math.max(1, midCols - 1)) * 180);
+    for (let rw = 0; rw < 3; rw++) {
+      nodes.push({ id: 1 + mc * 3 + rw, x, y: ys[rw], col: mc + 1 });
+    }
+  }
+  const rightId = 1 + midCols * 3;
+  nodes.push({ id: rightId, x: 395, y: 120, col: midCols + 1 });
+
+  const edges: Array<[number, number]> = [
+    [0, 1],
+    [0, 2],
+    [0, 3],
+  ];
+  for (let mc = 0; mc < midCols; mc++) {
+    const b = 1 + mc * 3;
+    edges.push([b, b + 1], [b + 1, b + 2]);
+    if (mc + 1 < midCols) {
+      const nb = b + 3;
+      edges.push([b, nb], [b + 1, nb + 1], [b + 2, nb + 2]);
+      if (mc % 2 === 0) {
+        edges.push([b, nb + 1], [b + 2, nb + 1]);
+      } else {
+        edges.push([b + 1, nb], [b + 1, nb + 2]);
+      }
+    }
+  }
+  edges.push([rightId - 3, rightId], [rightId - 2, rightId], [rightId - 1, rightId]);
+  return { nodes, edges };
+}
 
 export function TrappingAndHuntEngine({
   game,
@@ -42,12 +65,15 @@ export function TrappingAndHuntEngine({
   const variant = game.variant;
 
   // Quadraphage
-  const [qSize] = useState(7);
+  const [qSize, setQSize] = useState(7);
   const [angelPower, setAngelPower] = useState(1); // 1=King, 2/3=Angel
   const [piecePos, setPiecePos] = useState<Coord>({ r: 3, c: 3 });
   const [eaten, setEaten] = useState<Set<string>>(new Set());
+  const [eatenGoal, setEatenGoal] = useState(4);
+  const [qTool, setQTool] = useState<'place-king' | 'toggle-eaten'>('toggle-eaten');
 
-  // Fox & Geese (8x8 dark squares: (r + c) % 2 === 1)
+  // Fox & Geese (dark squares: (r + c) % 2 === 1)
+  const [fgSize, setFgSize] = useState<6 | 8>(8);
   const [fox, setFox] = useState<Coord>({ r: 0, c: 3 });
   const [geese, setGeese] = useState<Coord[]>([
     { r: 7, c: 0 },
@@ -56,15 +82,21 @@ export function TrappingAndHuntEngine({
     { r: 7, c: 6 },
   ]);
   const [selPiece, setSelPiece] = useState<number | null>(null);
+  const [fgTool, setFgTool] = useState<'place-fox' | 'toggle-goose'>('toggle-goose');
 
   // Hare & Hounds
+  const [hhMidCols, setHhMidCols] = useState<2 | 3 | 4>(3);
+  const [hhNodes, setHhNodes] = useState<MilitaryNode[]>(() => buildMilitaryBoard(3).nodes);
+  const [hhEdges, setHhEdges] = useState<Array<[number, number]>>(() => buildMilitaryBoard(3).edges);
   const [hounds, setHounds] = useState<number[]>([0, 1, 3]);
   const [hare, setHare] = useState<number>(10);
   const [selHound, setSelHound] = useState<number | null>(null);
+  const [hhTool, setHhTool] = useState<'toggle-hound' | 'place-hare'>('place-hare');
 
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [makerOpen, setMakerOpen] = useState(false);
   const [quadMove, setQuadMove] = useState<{
     kind: 'angel' | 'eat';
     from?: Coord;
@@ -87,6 +119,18 @@ export function TrappingAndHuntEngine({
   const lastDemoRef = useRef(demoTrigger);
   const moveSeqRef = useRef(0);
   const animTimerRef = useRef<number | null>(null);
+  const customStartRef = useRef<{
+    qSize?: number;
+    angelPower?: number;
+    piecePos?: Coord;
+    eaten?: string[];
+    fgSize?: 6 | 8;
+    fox?: Coord;
+    geese?: Coord[];
+    hhMidCols?: 2 | 3 | 4;
+    hounds?: number[];
+    hare?: number;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -104,21 +148,34 @@ export function TrappingAndHuntEngine({
     setHhMove(null);
   };
 
-  const reset = () => {
+  const reset = (useCustom = true) => {
     clearAnims();
-    setPiecePos((tutorialPreset?.piecePos as Coord) ?? { r: 3, c: 3 });
-    setEaten(new Set((tutorialPreset?.eaten as string[]) ?? []));
-    setFox((tutorialPreset?.fox as Coord) ?? { r: 0, c: 3 });
+    const cust = useCustom ? customStartRef.current : null;
+    setQSize(cust?.qSize ?? 7);
+    if (cust?.angelPower) setAngelPower(cust.angelPower);
+    setPiecePos(cust?.piecePos ?? (tutorialPreset?.piecePos as Coord) ?? { r: 3, c: 3 });
+    setEaten(new Set(cust?.eaten ?? (tutorialPreset?.eaten as string[]) ?? []));
+
+    setFgSize(cust?.fgSize ?? 8);
+    setFox(cust?.fox ?? (tutorialPreset?.fox as Coord) ?? { r: 0, c: 3 });
     setGeese(
-      (tutorialPreset?.geese as Coord[]) ?? [
-        { r: 7, c: 0 },
-        { r: 7, c: 2 },
-        { r: 7, c: 4 },
-        { r: 7, c: 6 },
-      ]
+      cust?.geese ??
+        (tutorialPreset?.geese as Coord[]) ?? [
+          { r: 7, c: 0 },
+          { r: 7, c: 2 },
+          { r: 7, c: 4 },
+          { r: 7, c: 6 },
+        ]
     );
-    setHounds((tutorialPreset?.hounds as number[]) ?? [0, 1, 3]);
-    setHare((tutorialPreset?.hare as number) ?? 10);
+
+    const mCols = cust?.hhMidCols ?? 3;
+    setHhMidCols(mCols);
+    const brd = buildMilitaryBoard(mCols);
+    setHhNodes(brd.nodes);
+    setHhEdges(brd.edges);
+    setHounds(cust?.hounds ?? (tutorialPreset?.hounds as number[]) ?? [0, 1, 3]);
+    setHare(cust?.hare ?? (tutorialPreset?.hare as number) ?? 10);
+
     setSelPiece(null);
     setSelHound(null);
     setTurn('L');
@@ -126,7 +183,9 @@ export function TrappingAndHuntEngine({
   };
 
   useEffect(() => {
-    reset();
+    setMakerOpen(false);
+    customStartRef.current = null;
+    reset(false);
   }, [game.id, tutorialPreset]);
 
   // --- Quadraphage moves ---
@@ -202,20 +261,20 @@ export function TrappingAndHuntEngine({
     ]) {
       const nr = fox.r + dr;
       const nc = fox.c + dc;
-      if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !isOccupiedFG(nr, nc)) {
+      if (nr >= 0 && nr < fgSize && nc >= 0 && nc < fgSize && !isOccupiedFG(nr, nc)) {
         out.push({ r: nr, c: nc });
       }
     }
     return out;
-  }, [fox, geese]);
+  }, [fox, geese, fgSize]);
 
   const gooseMovesFor = (gIdx: number) => {
     const g = geese[gIdx];
     const out: Coord[] = [];
     for (const dc of [-1, 1]) {
-      const nr = g.r - 1; // Geese move upward from row 7 toward row 0
+      const nr = g.r - 1; // Geese move upward toward row 0
       const nc = g.c + dc;
-      if (nr >= 0 && nc >= 0 && nc < 8 && !isOccupiedFG(nr, nc)) {
+      if (nr >= 0 && nc >= 0 && nc < fgSize && !isOccupiedFG(nr, nc)) {
         out.push({ r: nr, c: nc });
       }
     }
@@ -225,7 +284,7 @@ export function TrappingAndHuntEngine({
   // --- Hare & Hounds moves ---
   const hareAdj = (id: number) => {
     const out: number[] = [];
-    for (const [u, v] of HARE_EDGES) {
+    for (const [u, v] of hhEdges) {
       if (u === id) out.push(v);
       if (v === id) out.push(u);
     }
@@ -234,20 +293,20 @@ export function TrappingAndHuntEngine({
 
   const hareLegalMoves = useMemo(
     () => hareAdj(hare).filter((n) => !hounds.includes(n)),
-    [hare, hounds]
+    [hare, hounds, hhEdges]
   );
 
   const houndLegalMovesFor = (hIdx: number) => {
     const pos = hounds[hIdx];
-    const curCol = HARE_NODES[pos].col;
+    const curCol = hhNodes[pos]?.col ?? 0;
     return hareAdj(pos).filter(
-      (n) => HARE_NODES[n].col >= curCol && n !== hare && !hounds.includes(n)
+      (n) => (hhNodes[n]?.col ?? 0) >= curCol && n !== hare && !hounds.includes(n)
     );
   };
 
   // AI response
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner) return;
+    if (!vsAI || turn !== 'R' || winner || makerOpen) return;
     const timer = setTimeout(() => {
       if (variant === 'quadraphage') {
         // Eat adjacent square to piecePos toward border
@@ -281,7 +340,9 @@ export function TrappingAndHuntEngine({
           setWinner('Hounds win (Hare trapped)!');
           return;
         }
-        const sorted = [...hareLegalMoves].sort((a, b) => HARE_NODES[a].col - HARE_NODES[b].col);
+        const sorted = [...hareLegalMoves].sort(
+          (a, b) => (hhNodes[a]?.col ?? 0) - (hhNodes[b]?.col ?? 0)
+        );
         const target = sorted[0];
         moveSeqRef.current += 1;
         const seq = moveSeqRef.current;
@@ -289,8 +350,8 @@ export function TrappingAndHuntEngine({
         setHhMove({ from: hare, to: target, color: '#dc2626', seq });
         animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
         setHare(target);
-        const minHoundCol = Math.min(...hounds.map((h) => HARE_NODES[h].col));
-        if (HARE_NODES[target].col <= minHoundCol) {
+        const minHoundCol = Math.min(...hounds.map((h) => hhNodes[h]?.col ?? 0));
+        if ((hhNodes[target]?.col ?? 0) <= minHoundCol) {
           setWinner('Hare slipped past the Hounds — Hare wins!');
         } else {
           setTurn('L');
@@ -298,7 +359,7 @@ export function TrappingAndHuntEngine({
       }
     }, 380);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, quadLegalMoves, geese, hareLegalMoves]);
+  }, [turn, vsAI, winner, quadLegalMoves, geese, hareLegalMoves, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -353,7 +414,13 @@ export function TrappingAndHuntEngine({
         winnerText={winner}
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
-        onReset={reset}
+        onReset={() => reset(true)}
+        makerOpen={makerOpen}
+        onToggleMaker={() => {
+          setSelPiece(null);
+          setSelHound(null);
+          setMakerOpen((v) => !v);
+        }}
         extraControls={
           variant === 'quadraphage' ? (
             <div className="flex gap-1 ml-auto">
@@ -363,7 +430,7 @@ export function TrappingAndHuntEngine({
                   type="button"
                   onClick={() => {
                     setAngelPower(k);
-                    reset();
+                    reset(true);
                   }}
                   className={`text-xs px-2 py-1 rounded border ${
                     angelPower === k ? 'bg-[var(--left)] text-white border-transparent' : 'bg-[var(--surface-alt)] border-[var(--border)]'
@@ -377,14 +444,240 @@ export function TrappingAndHuntEngine({
         }
       />
 
+      {makerOpen && variant === 'quadraphage' && (
+        <GameMakerPanel
+          title="Quadraphage / Angel Builder"
+          hint="Resize the grid, set Angel power, choose a brush to place King or toggle eaten walls on the board, or randomize."
+          onRandomize={() => {
+            const center = { r: Math.floor(qSize / 2), c: Math.floor(qSize / 2) };
+            const eatenSet = new Set<string>();
+            let tries = 0;
+            while (eatenSet.size < eatenGoal && tries < 100) {
+              tries++;
+              const rr = Math.floor(Math.random() * qSize);
+              const cc = Math.floor(Math.random() * qSize);
+              if (rr !== center.r || cc !== center.c) eatenSet.add(`${rr},${cc}`);
+            }
+            customStartRef.current = { qSize, angelPower, piecePos: center, eaten: Array.from(eatenSet) };
+            reset(true);
+          }}
+          onClear={() => {
+            const center = { r: Math.floor(qSize / 2), c: Math.floor(qSize / 2) };
+            customStartRef.current = { qSize, angelPower, piecePos: center, eaten: [] };
+            reset(true);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Grid ({qSize}×{qSize}):</span>
+              <input
+                type="range"
+                min={5}
+                max={11}
+                step={2}
+                value={qSize}
+                onChange={(e) => {
+                  const ns = Number(e.target.value);
+                  const pos = { r: Math.floor(ns / 2), c: Math.floor(ns / 2) };
+                  const kept = Array.from(eaten).filter((k) => {
+                    const [rr, cc] = k.split(',').map(Number);
+                    return rr < ns && cc < ns && (rr !== pos.r || cc !== pos.c);
+                  });
+                  customStartRef.current = { qSize: ns, angelPower, piecePos: pos, eaten: kept };
+                  reset(true);
+                }}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Random Walls ({eatenGoal}):</span>
+              <input
+                type="range"
+                min={0}
+                max={12}
+                value={eatenGoal}
+                onChange={(e) => setEatenGoal(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+            <div className="inline-flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Brush:</span>
+              <button
+                type="button"
+                onClick={() => setQTool('place-king')}
+                className={`px-2 py-0.5 rounded border ${
+                  qTool === 'place-king' ? 'bg-blue-600 text-white border-transparent' : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Place ♔
+              </button>
+              <button
+                type="button"
+                onClick={() => setQTool('toggle-eaten')}
+                className={`px-2 py-0.5 rounded border ${
+                  qTool === 'toggle-eaten' ? 'bg-zinc-800 text-white border-transparent' : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Toggle Eaten ■
+              </button>
+            </div>
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && variant === 'fox-and-geese' && (
+        <GameMakerPanel
+          title="Fox & Geese Setup Builder"
+          hint="Click dark squares below to position the Fox or toggle Geese, choose 6×6 or 8×8, or randomize."
+          onRandomize={() => {
+            const darks: Coord[] = [];
+            for (let r = 0; r < fgSize; r++) {
+              for (let c = 0; c < fgSize; c++) {
+                if ((r + c) % 2 === 1) darks.push({ r, c });
+              }
+            }
+            const topHalf = darks.filter((d) => d.r < fgSize / 2).sort(() => Math.random() - 0.5);
+            const botHalf = darks.filter((d) => d.r >= fgSize / 2).sort(() => Math.random() - 0.5);
+            const nextFox = topHalf[0] ?? darks[0];
+            const gCount = fgSize / 2;
+            const nextGeese = botHalf.slice(0, gCount);
+            customStartRef.current = { fgSize, fox: nextFox, geese: nextGeese };
+            reset(true);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="inline-flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Board:</span>
+              {([6, 8] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => {
+                    const nextFox = { r: 0, c: sz === 6 ? 1 : 3 };
+                    const nextGeese = Array.from({ length: sz / 2 }, (_, i) => ({
+                      r: sz - 1,
+                      c: i * 2 + (sz === 6 ? 0 : 0),
+                    })).filter((g) => (g.r + g.c) % 2 === 1);
+                    // On 6x6 row 5 (odd), dark squares are c=0,2,4 (5+c odd)! On 8x8 row 7 (odd), c=0,2,4,6! Both work!
+                    customStartRef.current = { fgSize: sz, fox: nextFox, geese: nextGeese };
+                    reset(true);
+                  }}
+                  className={`px-2 py-0.5 rounded border ${
+                    fgSize === sz ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-bold' : 'border-[var(--border)] bg-[var(--surface)]'
+                  }`}
+                >
+                  {sz}×{sz}
+                </button>
+              ))}
+            </div>
+            <div className="inline-flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Click dark square to:</span>
+              <button
+                type="button"
+                onClick={() => setFgTool('place-fox')}
+                className={`px-2 py-0.5 rounded border ${
+                  fgTool === 'place-fox' ? 'bg-blue-600 text-white border-transparent' : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Place Fox 🦊
+              </button>
+              <button
+                type="button"
+                onClick={() => setFgTool('toggle-goose')}
+                className={`px-2 py-0.5 rounded border ${
+                  fgTool === 'toggle-goose' ? 'bg-red-600 text-white border-transparent' : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Toggle Goose G
+              </button>
+            </div>
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && variant === 'hare-and-hounds' && (
+        <GameMakerPanel
+          title="Hare & Hounds Military Board Builder"
+          hint="Resize middle columns, click nodes below to position the Hare or toggle Hounds (max 4), or randomize."
+          onRandomize={() => {
+            const brd = buildMilitaryBoard(hhMidCols);
+            const leftNodes = brd.nodes.filter((n) => n.col <= 1).map((n) => n.id);
+            const midNodes = brd.nodes.filter((n) => n.col > 1 && n.col <= hhMidCols);
+            const pool = [...leftNodes].sort(() => Math.random() - 0.5);
+            const nextHounds = pool.slice(0, 3);
+            const availHare = brd.nodes.filter(
+              (n) => !nextHounds.includes(n.id) && n.col >= hhMidCols
+            );
+            const nextHare =
+              availHare[Math.floor(Math.random() * availHare.length)]?.id ??
+              midNodes[midNodes.length - 1]?.id ??
+              brd.nodes[brd.nodes.length - 1].id;
+            customStartRef.current = { hhMidCols, hounds: nextHounds, hare: nextHare };
+            reset(true);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="inline-flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Middle Columns:</span>
+              {([2, 3, 4] as const).map((mc) => (
+                <button
+                  key={mc}
+                  type="button"
+                  onClick={() => {
+                    const brd = buildMilitaryBoard(mc);
+                    customStartRef.current = {
+                      hhMidCols: mc,
+                      hounds: [0, 1, 3],
+                      hare: brd.nodes[brd.nodes.length - 1].id,
+                    };
+                    reset(true);
+                  }}
+                  className={`px-2 py-0.5 rounded border ${
+                    hhMidCols === mc
+                      ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-bold'
+                      : 'border-[var(--border)] bg-[var(--surface)]'
+                  }`}
+                >
+                  {mc} ({2 + mc * 3} nodes)
+                </button>
+              ))}
+            </div>
+            <div className="inline-flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Click node to:</span>
+              <button
+                type="button"
+                onClick={() => setHhTool('toggle-hound')}
+                className={`px-2 py-0.5 rounded border ${
+                  hhTool === 'toggle-hound' ? 'bg-blue-600 text-white border-transparent' : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Toggle Hound 🐕
+              </button>
+              <button
+                type="button"
+                onClick={() => setHhTool('place-hare')}
+                className={`px-2 py-0.5 rounded border ${
+                  hhTool === 'place-hare' ? 'bg-red-600 text-white border-transparent' : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Place Hare 🐇
+              </button>
+            </div>
+          </div>
+        </GameMakerPanel>
+      )}
+
       {variant === 'quadraphage' && (
-        <div className="panel-subtle p-4 flex flex-col items-center gap-2">
+        <div className="panel-subtle p-4 flex flex-col items-center gap-2 overflow-x-auto">
           <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${qSize}, 40px)` }}>
             {Array.from({ length: qSize }, (_, r) =>
               Array.from({ length: qSize }, (_, c) => {
                 const isPiece = piecePos.r === r && piecePos.c === c;
                 const isEaten = eaten.has(`${r},${c}`);
-                const isLegal = quadLegalMoves.some((m) => m.r === r && m.c === c);
+                const isLegal = !makerOpen && quadLegalMoves.some((m) => m.r === r && m.c === c);
                 const isBorder = r === 0 || r === qSize - 1 || c === 0 || c === qSize - 1;
                 const isJustMovedPiece =
                   quadMove?.kind === 'angel' && quadMove.to.r === r && quadMove.to.c === c;
@@ -400,18 +693,46 @@ export function TrappingAndHuntEngine({
                   <button
                     key={`${r}-${c}`}
                     type="button"
-                    disabled={!isLegal || !!winner}
-                    onClick={() => playQuad(r, c, true)}
+                    disabled={!makerOpen && (!isLegal || !!winner)}
+                    onClick={() => {
+                      if (makerOpen) {
+                        if (qTool === 'place-king' && !isEaten) {
+                          customStartRef.current = {
+                            qSize,
+                            angelPower,
+                            piecePos: { r, c },
+                            eaten: Array.from(eaten),
+                          };
+                          setPiecePos({ r, c });
+                        } else if (qTool === 'toggle-eaten' && !isPiece) {
+                          const nxt = new Set(eaten);
+                          const k = `${r},${c}`;
+                          if (nxt.has(k)) nxt.delete(k);
+                          else nxt.add(k);
+                          customStartRef.current = {
+                            qSize,
+                            angelPower,
+                            piecePos,
+                            eaten: Array.from(nxt),
+                          };
+                          setEaten(nxt);
+                        }
+                        return;
+                      }
+                      playQuad(r, c, true);
+                    }}
                     className={`w-10 h-10 rounded border text-sm font-bold flex items-center justify-center transition-colors ${
                       isPiece
                         ? 'bg-blue-600 text-white border-blue-800'
                         : isEaten
-                          ? `bg-zinc-800 text-zinc-500 border-zinc-900 ${isJustEaten ? 'animate-ww-cell-chomp' : ''}`
+                          ? `bg-zinc-800 text-zinc-500 border-zinc-900 ${isJustEaten ? 'animate-ww-cell-chomp' : ''} ${makerOpen ? 'cursor-pointer' : ''}`
                           : isLegal
                             ? isBorder && turn === 'L'
                               ? 'bg-emerald-100 border-emerald-500 dark:bg-emerald-950/60 cursor-pointer'
                               : 'bg-[var(--surface)] border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer'
-                            : 'bg-[var(--surface)] border-[var(--border)] opacity-70'
+                            : makerOpen
+                              ? 'bg-[var(--surface)] border-amber-300 hover:border-amber-500 cursor-pointer'
+                              : 'bg-[var(--surface)] border-[var(--border)] opacity-70'
                     }`}
                   >
                     {isPiece ? (
@@ -450,15 +771,16 @@ export function TrappingAndHuntEngine({
       )}
 
       {variant === 'fox-and-geese' && (
-        <div className="panel-subtle p-4 flex flex-col items-center gap-2">
-          <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(8, 38px)' }}>
-            {Array.from({ length: 8 }, (_, r) =>
-              Array.from({ length: 8 }, (_, c) => {
+        <div className="panel-subtle p-4 flex flex-col items-center gap-2 overflow-x-auto">
+          <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${fgSize}, 38px)` }}>
+            {Array.from({ length: fgSize }, (_, r) =>
+              Array.from({ length: fgSize }, (_, c) => {
                 const darkSq = (r + c) % 2 === 1;
                 const isFox = fox.r === r && fox.c === c;
                 const gIdx = geese.findIndex((g) => g.r === r && g.c === c);
-                const legalFox = turn === 'L' && foxMoves.some((m) => m.r === r && m.c === c);
+                const legalFox = !makerOpen && turn === 'L' && foxMoves.some((m) => m.r === r && m.c === c);
                 const legalGoose =
+                  !makerOpen &&
                   turn === 'R' &&
                   selPiece !== null &&
                   gooseMovesFor(selPiece).some((m) => m.r === r && m.c === c);
@@ -475,6 +797,23 @@ export function TrappingAndHuntEngine({
                     key={`${r}-${c}`}
                     type="button"
                     onClick={() => {
+                      if (makerOpen) {
+                        if (!darkSq) return;
+                        if (fgTool === 'place-fox' && gIdx < 0) {
+                          customStartRef.current = { fgSize, fox: { r, c }, geese };
+                          setFox({ r, c });
+                        } else if (fgTool === 'toggle-goose' && !isFox) {
+                          const nxtGeese =
+                            gIdx >= 0
+                              ? geese.length > 1
+                                ? geese.filter((_, idx) => idx !== gIdx)
+                                : geese
+                              : [...geese, { r, c }];
+                          customStartRef.current = { fgSize, fox, geese: nxtGeese };
+                          setGeese(nxtGeese);
+                        }
+                        return;
+                      }
                       if (winner) return;
                       if (turn === 'L' && legalFox) {
                         moveSeqRef.current += 1;
@@ -489,7 +828,7 @@ export function TrappingAndHuntEngine({
                         });
                         animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
                         setFox({ r, c });
-                        if (r === 7) setWinner('Fox reached the back rank — Fox wins!');
+                        if (r === fgSize - 1) setWinner('Fox reached the back rank — Fox wins!');
                         else setTurn('R');
                         if (onMoveMade) onMoveMade({ action: 'fox-move', valid: true, isOptimal: true });
                       } else if (turn === 'R') {
@@ -564,24 +903,24 @@ export function TrappingAndHuntEngine({
       {variant === 'hare-and-hounds' && (
         <div className="panel-subtle p-3">
           <svg viewBox="0 0 450 240" className="w-full max-h-[270px] select-none">
-            {HARE_EDGES.map(([u, v], idx) => (
+            {hhEdges.map(([u, v], idx) => (
               <line
                 key={idx}
-                x1={HARE_NODES[u].x}
-                y1={HARE_NODES[u].y}
-                x2={HARE_NODES[v].x}
-                y2={HARE_NODES[v].y}
+                x1={hhNodes[u].x}
+                y1={hhNodes[u].y}
+                x2={hhNodes[v].x}
+                y2={hhNodes[v].y}
                 stroke="var(--border)"
                 strokeWidth={3}
               />
             ))}
-            {hhMove && (
+            {hhMove && hhNodes[hhMove.from] && hhNodes[hhMove.to] && (
               <g key={`hh-fx-${hhMove.seq}`} className="pointer-events-none">
                 <line
-                  x1={HARE_NODES[hhMove.from].x}
-                  y1={HARE_NODES[hhMove.from].y}
-                  x2={HARE_NODES[hhMove.to].x}
-                  y2={HARE_NODES[hhMove.to].y}
+                  x1={hhNodes[hhMove.from].x}
+                  y1={hhNodes[hhMove.from].y}
+                  x2={hhNodes[hhMove.to].x}
+                  y2={hhNodes[hhMove.to].y}
                   stroke={hhMove.color}
                   strokeWidth={4}
                   strokeLinecap="round"
@@ -589,8 +928,8 @@ export function TrappingAndHuntEngine({
                   className="animate-ww-draw-stroke"
                 />
                 <circle
-                  cx={HARE_NODES[hhMove.to].x}
-                  cy={HARE_NODES[hhMove.to].y}
+                  cx={hhNodes[hhMove.to].x}
+                  cy={hhNodes[hhMove.to].y}
                   r={18}
                   fill="none"
                   stroke={hhMove.color}
@@ -599,18 +938,36 @@ export function TrappingAndHuntEngine({
                 />
               </g>
             )}
-            {HARE_NODES.map((n) => {
+            {hhNodes.map((n) => {
               const hIdx = hounds.indexOf(n.id);
               const isHare = hare === n.id;
               const canMoveHound =
-                turn === 'L' && selHound !== null && houndLegalMovesFor(selHound).includes(n.id);
-              const canMoveHare = turn === 'R' && hareLegalMoves.includes(n.id);
+                !makerOpen && turn === 'L' && selHound !== null && houndLegalMovesFor(selHound).includes(n.id);
+              const canMoveHare = !makerOpen && turn === 'R' && hareLegalMoves.includes(n.id);
               const isMovedDest = hhMove?.to === n.id;
 
               return (
                 <g
                   key={n.id}
                   onClick={() => {
+                    if (makerOpen) {
+                      if (hhTool === 'place-hare' && hIdx < 0) {
+                        customStartRef.current = { hhMidCols, hounds, hare: n.id };
+                        setHare(n.id);
+                      } else if (hhTool === 'toggle-hound' && !isHare) {
+                        const nxtH =
+                          hIdx >= 0
+                            ? hounds.length > 1
+                              ? hounds.filter((h) => h !== n.id)
+                              : hounds
+                            : hounds.length < 4
+                              ? [...hounds, n.id]
+                              : hounds;
+                        customStartRef.current = { hhMidCols, hounds: nxtH, hare };
+                        setHounds(nxtH);
+                      }
+                      return;
+                    }
                     if (winner) return;
                     if (turn === 'L') {
                       if (hIdx >= 0) setSelHound(hIdx);
@@ -635,8 +992,8 @@ export function TrappingAndHuntEngine({
                       setHhMove({ from: hare, to: n.id, color: '#dc2626', seq });
                       animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
                       setHare(n.id);
-                      const minCol = Math.min(...hounds.map((h) => HARE_NODES[h].col));
-                      if (HARE_NODES[n.id].col <= minCol) setWinner('Hare escaped past the Hounds!');
+                      const minCol = Math.min(...hounds.map((h) => hhNodes[h]?.col ?? 0));
+                      if ((hhNodes[n.id]?.col ?? 0) <= minCol) setWinner('Hare escaped past the Hounds!');
                       else setTurn('L');
                       if (onMoveMade) onMoveMade({ action: 'hare-move', valid: true, isOptimal: true });
                     }
@@ -687,9 +1044,9 @@ export function TrappingAndHuntEngine({
           {variant === 'quadraphage' &&
             `Power k=${angelPower}: ${angelPower === 1 ? 'King (k=1) IS eventually trapped by the Eater on a sufficiently large board!' : 'Angel of power k≥2 can escape on infinite boards (Mátej-Kloster / Bowditch theorem).'}`}
           {variant === 'fox-and-geese' &&
-            `Fox parity: Geese win by advancing as an unbroken diagonal phalanx! Keep all 4 geese near the same color parity.`}
+            `Fox parity: Geese win by advancing as an unbroken diagonal phalanx! Keep all geese near the same color parity.`}
           {variant === 'hare-and-hounds' &&
-            `Opposition Parity: Sum of node columns (Hounds=${hounds.reduce((a, b) => a + HARE_NODES[b].col, 0)}, Hare=${HARE_NODES[hare].col}). Hounds must seize opposition on the center triangle!`}
+            `Opposition Parity: Sum of node columns (Hounds=${hounds.reduce((a, b) => a + (hhNodes[b]?.col ?? 0), 0)}, Hare=${hhNodes[hare]?.col ?? 0}). Hounds must seize opposition!`}
         </div>
       )}
     </div>

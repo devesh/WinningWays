@@ -479,6 +479,7 @@ export function findSylverWinningMove(coins: number[]): number | null {
       const next = solveSmallSylver([...coins, move]);
       if (next === false) return move;
     }
+    return null;
   }
   return allUnrep.find((n) => n > 1) ?? allUnrep[0] ?? null;
 }
@@ -486,9 +487,8 @@ export function findSylverWinningMove(coins: number[]): number | null {
 function solveSmallSylver(coins: number[], memo = new Map<string, boolean>()): boolean {
   const st = computeFrobeniusState(coins, 300);
   if (st.gcd !== 1) return true; // approximate open game
-  const avail = st.unrepresentable;
-  if (avail.length === 0) return false;
-  if (avail.length === 1 && avail[0] === 1) return true; // 1 is legal, forces no moves left
+  const avail = st.unrepresentable.filter((x) => x > 1);
+  if (avail.length === 0) return false; // only 1 remains: forced to mint 1 and lose
   const key = avail.join(',');
   const cached = memo.get(key);
   if (cached !== undefined) return cached;

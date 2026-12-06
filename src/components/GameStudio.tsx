@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Calculator, Eye, EyeOff, Play } from 'lucide-react';
 import { GameMeta, GameTutorials, TutorialMoveEvent } from '../types/game';
@@ -6,6 +6,7 @@ import { CHAPTERS } from '../data/volumes';
 import { useProgress } from '../context/ProgressContext';
 import { TutorialPanel } from './TutorialPanel';
 import { EngineRouter } from '../engines/EngineRouter';
+import { useReportContext } from '../report/reportIssue';
 
 export function GameStudio({
   game,
@@ -21,30 +22,71 @@ export function GameStudio({
   const [manualShowAnalysis, setManualShowAnalysis] = useState(false);
   const [lastMoveEvent, setLastMoveEvent] = useState<TutorialMoveEvent | null>(null);
   const [demoTrigger, setDemoTrigger] = useState(0);
+  const [socraticResolved, setSocraticResolved] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const { markLearnDone, markAnalyzeDone, markPlayed } = useProgress();
-
-  useEffect(() => {
-    setMode(initialMode);
-    setStepIdx(0);
-    setLastMoveEvent(null);
-  }, [game.id, initialMode]);
-
-  useEffect(() => {
-    setStepIdx(0);
-    setLastMoveEvent(null);
-    if (mode === 'analyze') setManualShowAnalysis(true);
-  }, [mode]);
 
   const chapterMeta = CHAPTERS.find((c) => c.number === game.chapter);
   const activeSteps =
     mode === 'learn' ? tutorials.howToPlay : mode === 'analyze' ? tutorials.howToAnalyze : [];
   const activeStep = activeSteps[stepIdx];
-  const effectiveShowAnalysis =
-    mode === 'analyze'
+  const isSocraticStep = mode === 'analyze' && Boolean(activeStep?.socratic);
+
+  useReportContext(
+    `Game: ${game.title} (${game.id}) · ${
+      mode === 'play'
+        ? 'Play mode'
+        : `${mode === 'learn' ? 'How to Play' : 'How to Analyze'} tutorial${
+            activeStep
+              ? ` · Step ${stepIdx + 1}/${activeSteps.length}: ${activeStep.title}`
+              : ''
+          }`
+    }`
+  );
+
+  useEffect(() => {
+    setMode(initialMode);
+    setStepIdx(0);
+    setLastMoveEvent(null);
+    setSocraticResolved(false);
+    setRetryNonce(0);
+  }, [game.id, initialMode]);
+
+  useEffect(() => {
+    setStepIdx(0);
+    setLastMoveEvent(null);
+    setSocraticResolved(false);
+    setRetryNonce(0);
+    if (mode === 'analyze') {
+      const firstHasSocratic = Boolean(tutorials.howToAnalyze[0]?.socratic);
+      setManualShowAnalysis(!firstHasSocratic);
+    } else if (mode === 'learn') {
+      setManualShowAnalysis(false);
+    }
+  }, [mode, tutorials.howToAnalyze]);
+
+  useEffect(() => {
+    setSocraticResolved(false);
+    setRetryNonce(0);
+  }, [stepIdx]);
+
+  const effectiveShowAnalysis = isSocraticStep
+    ? socraticResolved || activeStep?.showAnalysis === true || manualShowAnalysis
+    : mode === 'analyze'
       ? activeStep?.showAnalysis ?? true
       : mode === 'learn'
         ? activeStep?.showAnalysis ?? manualShowAnalysis
         : manualShowAnalysis;
+
+  const effectivePreset = useMemo(
+    () => (activeStep?.preset ? { ...activeStep.preset, _retry: retryNonce } : undefined),
+    [activeStep, retryNonce]
+  );
+
+  const handleResetStepBoard = useCallback(() => {
+    setRetryNonce((n) => n + 1);
+    setLastMoveEvent(null);
+  }, []);
 
   const handleMoveMade = useCallback(
     (ev: TutorialMoveEvent) => {
@@ -124,6 +166,11 @@ export function GameStudio({
           <button
             type="button"
             onClick={() => setManualShowAnalysis((v) => !v)}
+            title={
+              isSocraticStep && !socraticResolved && !manualShowAnalysis
+                ? 'Hidden during Socratic inquiry — unlocks when solved, or click to peek'
+                : 'Toggle live CGT Analysis HUD'
+            }
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
               effectiveShowAnalysis
                 ? 'bg-amber-100 border-amber-300 text-amber-900 dark:bg-amber-950/60 dark:border-amber-700 dark:text-amber-300'
@@ -146,7 +193,7 @@ export function GameStudio({
           <EngineRouter
             game={game}
             mode={mode}
-            tutorialPreset={activeStep?.preset}
+            tutorialPreset={effectivePreset}
             showAnalysis={effectiveShowAnalysis}
             onMoveMade={handleMoveMade}
             demoTrigger={demoTrigger}
@@ -157,6 +204,7 @@ export function GameStudio({
           <div className="lg:col-span-5 xl:col-span-4">
             <TutorialPanel
               mode={mode}
+              gameId={game.id}
               steps={activeSteps}
               currentStepIdx={stepIdx}
               onStepChange={(idx) => {
@@ -165,6 +213,8 @@ export function GameStudio({
               }}
               lastMoveEvent={lastMoveEvent}
               onDemonstrateMove={() => setDemoTrigger((c) => c + 1)}
+              onResetStepBoard={handleResetStepBoard}
+              onStepResolved={setSocraticResolved}
               onCompleteTrack={handleCompleteTrack}
               relatedGameIds={tutorials.relatedGameIds}
             />

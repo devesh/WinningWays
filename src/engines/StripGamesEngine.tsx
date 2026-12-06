@@ -9,9 +9,17 @@ import {
   welterValue,
 } from '../math/impartial';
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 type StripCell = 'L' | 'R' | '.' | 'X';
+
+interface TrafficNodeItem {
+  id: number;
+  x: number;
+  y: number;
+  label: string;
+}
 
 interface StripPreset {
   id: string;
@@ -22,6 +30,8 @@ interface StripPreset {
   rows?: Array<{ l: number; r: number }>; // Northcott
   stairs?: number[]; // Staircase Nim
   trafficNode?: number; // Traffic Jams
+  tjNodes?: TrafficNodeItem[];
+  tjEdges?: Array<[number, number]>;
 }
 
 const PRESETS: Record<string, StripPreset[]> = {
@@ -127,6 +137,8 @@ export function StripGamesEngine({
   const [rows, setRows] = useState<Array<{ l: number; r: number }>>(presets[0].rows ?? []);
   const [stairs, setStairs] = useState<number[]>(presets[0].stairs ?? []);
   const [trafficNode, setTrafficNode] = useState<number>(presets[0].trafficNode ?? 0);
+  const [tjNodes, setTjNodes] = useState<TrafficNodeItem[]>(TRAFFIC_NODES);
+  const [tjEdges, setTjEdges] = useState<Array<[number, number]>>(TRAFFIC_EDGES);
 
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [turn, setTurn] = useState<'L' | 'R'>('L');
@@ -134,6 +146,20 @@ export function StripGamesEngine({
   const [history, setHistory] = useState<string[]>([]);
   const [winner, setWinner] = useState<string | null>(null);
   const [visitedStates, setVisitedStates] = useState<Map<string, number>>(new Map());
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [makerStripLen, setMakerStripLen] = useState(() =>
+    presets[0].cells ? presets[0].cells.length : 12
+  );
+  const [pieceBrush, setPieceBrush] = useState<StripCell>('L');
+  const [coinCountGoal, setCoinCountGoal] = useState(4);
+  const [northcottLaneLen, setNorthcottLaneLen] = useState(8);
+  const [northcottBrush, setNorthcottBrush] = useState<'L' | 'R'>('L');
+  const [northcottRowGoal, setNorthcottRowGoal] = useState(3);
+  const [stairStepGoal, setStairStepGoal] = useState(5);
+  const [stairMaxCoins, setStairMaxCoins] = useState(5);
+  const [tjNodeCount, setTjNodeCount] = useState(6);
+  const [tjTool, setTjTool] = useState<'toggle-edge' | 'set-start'>('toggle-edge');
+  const [tjPendingNode, setTjPendingNode] = useState<number | null>(null);
   const [coinAnim, setCoinAnim] = useState<{ from: number; to: number; isJump: boolean; seq: number } | null>(null);
   const [northcottAnim, setNorthcottAnim] = useState<{
     rIdx: number;
@@ -157,6 +183,7 @@ export function StripGamesEngine({
 
   const lastDemoRef = useRef(demoTrigger);
   const animTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const customStartRef = useRef<StripPreset | null>(null);
 
   const scheduleAnimClear = (fn: () => void, ms = 480) => {
     if (animTimerRef.current) clearTimeout(animTimerRef.current);
@@ -171,6 +198,21 @@ export function StripGamesEngine({
     setRows(p.rows ? p.rows.map((r) => ({ ...r })) : []);
     setStairs(p.stairs ? [...p.stairs] : []);
     setTrafficNode(p.trafficNode ?? 0);
+    setTjNodes(p.tjNodes ?? TRAFFIC_NODES);
+    setTjEdges(p.tjEdges ?? TRAFFIC_EDGES);
+    setMakerStripLen(
+      p.cells
+        ? p.cells.length
+        : p.coins
+          ? Math.max(12, ...p.coins.map((c) => c + 1))
+          : 8
+    );
+    if (p.rows && p.rows.length > 0) {
+      setNorthcottLaneLen(Math.max(8, ...p.rows.map((r) => r.r + 1)));
+      setNorthcottRowGoal(p.rows.length);
+    }
+    if (p.stairs) setStairStepGoal(p.stairs.length);
+    setTjPendingNode(null);
     setSelectedIdx(null);
     setTurn('L');
     setHistory([]);
@@ -183,6 +225,9 @@ export function StripGamesEngine({
   };
 
   useEffect(() => {
+    setMakerOpen(false);
+    customStartRef.current = null;
+    setPieceBrush(variant === 'treblecross' ? 'X' : 'L');
     if (tutorialPreset) {
       loadPreset({
         id: 'tutorial',
@@ -204,6 +249,7 @@ export function StripGamesEngine({
     label: string;
     apply: () => void;
     nextCells?: StripCell[];
+    isWinMove?: boolean;
   }
 
   const getStripMovesFor = (
@@ -341,50 +387,73 @@ export function StripGamesEngine({
     return false;
   };
 
-  // Evaluate small strip CGT value
-  const stripCgtValue = useMemo(() => {
+  // Evaluate small strip CGT value (returns null if state budget exceeded)
+  const evaluateStripBoard = (startBoard: StripCell[]): ShortGame | null => {
     if (
-      variant === 'toads-and-frogs' ||
-      variant === 'ski-jumps' ||
-      variant === 'toppling-dominoes' ||
-      variant === 'seating-boys-girls' ||
-      variant === 'seating-couples' ||
-      variant === 'push-shove'
+      startBoard.length > 8 ||
+      (variant !== 'toads-and-frogs' &&
+        variant !== 'ski-jumps' &&
+        variant !== 'toppling-dominoes' &&
+        variant !== 'seating-boys-girls' &&
+        variant !== 'seating-couples' &&
+        variant !== 'push-shove')
     ) {
-      if (cells.length > 8) return null;
-      const memo = new Map<string, ShortGame>();
-      let count = 0;
-      const solve = (b: StripCell[]): ShortGame | null => {
-        const k = b.join('');
-        if (memo.has(k)) return memo.get(k)!;
-        if (++count > 700) return null;
-        const ls = getStripMovesFor(b, 'L');
-        const rs = getStripMovesFor(b, 'R');
-        const L: ShortGame[] = [];
-        const R: ShortGame[] = [];
-        for (const m of ls) {
-          const v = solve(m.next);
-          if (!v) return null;
-          L.push(v);
-        }
-        for (const m of rs) {
-          const v = solve(m.next);
-          if (!v) return null;
-          R.push(v);
-        }
-        const c = canonicalize({ L, R });
-        memo.set(k, c);
-        return c;
-      };
-      return solve(cells);
+      return null;
     }
-    return null;
-  }, [cells, variant]);
+    const memo = new Map<string, ShortGame>();
+    let count = 0;
+    const solve = (b: StripCell[]): ShortGame | null => {
+      const k = b.join('');
+      if (memo.has(k)) return memo.get(k)!;
+      if (++count > 700) return null;
+      const ls = getStripMovesFor(b, 'L');
+      const rs = getStripMovesFor(b, 'R');
+      const L: ShortGame[] = [];
+      const R: ShortGame[] = [];
+      for (const m of ls) {
+        const v = solve(m.next);
+        if (!v) return null;
+        L.push(v);
+      }
+      for (const m of rs) {
+        const v = solve(m.next);
+        if (!v) return null;
+        R.push(v);
+      }
+      const c = canonicalize({ L, R });
+      memo.set(k, c);
+      return c;
+    };
+    return solve(startBoard);
+  };
+
+  const stripCgtValue = useMemo(() => evaluateStripBoard(cells), [cells, variant]);
+
+  const computeTreblecrossNimber = (b: StripCell[], grundy: number[]): number => {
+    const blocked = b.map((_, i) => {
+      if (b[i] === 'X') return true;
+      for (let d = -2; d <= 2; d++) {
+        if (i + d >= 0 && i + d < b.length && b[i + d] === 'X') return true;
+      }
+      return false;
+    });
+    const safeRuns: number[] = [];
+    let run = 0;
+    for (const blk of blocked) {
+      if (!blk) run++;
+      else if (run > 0) {
+        safeRuns.push(run);
+        run = 0;
+      }
+    }
+    if (run > 0) safeRuns.push(run);
+    return nimSum(safeRuns.map((r) => grundy[r + 2] ?? 0));
+  };
 
   const treblecrossAnalysis = useMemo(() => {
     if (variant !== 'treblecross') return null;
-    // Empty segments between X's at distance >= 2 from any X correspond to .007 heaps!
-    const sol = solveOctal('.007', Math.max(16, cells.length + 2));
+    // Empty segments between X's at distance >= 2 from any X correspond to .007(r + 2)!
+    const sol = solveOctal('.007', Math.max(16, cells.length + 4));
     // Check immediate winning move (making XXX)
     for (let i = 0; i < cells.length; i++) {
       if (cells[i] === '.') {
@@ -393,40 +462,55 @@ export function StripGamesEngine({
         if (hasThreeX(nxt)) return { nimber: 1, winIdx: i, grundy: sol.grundy };
       }
     }
-    // Count safe gaps (at least 2 away from any X on sides where X exists)
-    const blocked = cells.map((_, i) => {
-      if (cells[i] === 'X') return true;
-      for (let d = -2; d <= 2; d++) {
-        if (i + d >= 0 && i + d < cells.length && cells[i + d] === 'X') return true;
-      }
-      return false;
-    });
-    const safeRuns: number[] = [];
-    let run = 0;
-    for (const b of blocked) {
-      if (!b) run++;
-      else if (run > 0) {
-        safeRuns.push(run);
-        run = 0;
-      }
-    }
-    if (run > 0) safeRuns.push(run);
-    const totalG = nimSum(safeRuns.map((r) => sol.grundy[r] ?? 0));
-    return { nimber: totalG, winIdx: null as number | null, grundy: sol.grundy };
+    return { nimber: computeTreblecrossNimber(cells, sol.grundy), winIdx: null as number | null, grundy: sol.grundy };
   }, [cells, variant]);
+
+  const silverDollarNimber = (coinPos: number[]) => {
+    const sorted = [...coinPos].sort((a, b) => a - b);
+    const heaps: number[] = [];
+    for (let i = sorted.length - 1; i >= 0; i -= 2) {
+      const prev = i - 1 >= 0 ? sorted[i - 1] : -1;
+      heaps.push(sorted[i] - prev - 1);
+    }
+    return { heaps, xr: nimSum(heaps) };
+  };
+
+  const isPartizanStripMoveOptimal = (nextBoard: StripCell[], player: 'L' | 'R'): boolean => {
+    if (variant === 'treblecross') {
+      if (hasThreeX(nextBoard)) return true;
+      if (treblecrossAnalysis?.winIdx !== null && treblecrossAnalysis?.winIdx !== undefined) return false;
+      if (!treblecrossAnalysis || treblecrossAnalysis.nimber === 0) return true;
+      if (cells.some((_, i) => cells[i] !== nextBoard[i] && i > 0 && nextBoard[i - 1] === 'X')) {
+        // Creating adjacent XX lets opponent immediately make XXX unless opponent already loses
+      }
+      for (let i = 0; i < nextBoard.length; i++) {
+        if (nextBoard[i] === '.') {
+          const opp = [...nextBoard];
+          opp[i] = 'X';
+          if (hasThreeX(opp)) return false;
+        }
+      }
+      return computeTreblecrossNimber(nextBoard, treblecrossAnalysis.grundy) === 0;
+    }
+    if (variant === 'backsliding-toads') return true;
+    if (cells.length > 8) return true;
+    const isWinOc = (oc: 'L' | 'R' | 'N' | 'P') =>
+      player === 'L' ? oc === 'L' || oc === 'P' : oc === 'R' || oc === 'P';
+    const postVal = evaluateStripBoard(nextBoard);
+    if (!postVal) return true;
+    if (isWinOc(outcomeClass(postVal))) return true;
+    // Check if any winning move existed from current position
+    const allMvs = getStripMovesFor(cells, player);
+    const anyWinExists = allMvs.some((m) => {
+      const v = evaluateStripBoard(m.next);
+      return v ? isWinOc(outcomeClass(v)) : false;
+    });
+    return !anyWinExists;
+  };
 
   const coinAnalysis = useMemo(() => {
     if (variant === 'silver-dollar') {
-      // Alternate gaps from right (dollar) to left!
-      // Sorted coins c_0 < c_1 < ... < c_{m-1}
-      const sorted = [...coins].sort((a, b) => a - b);
-      // Pair adjacent coins from right to left: gaps (c_{k}-c_{k-1}-1)
-      const heaps: number[] = [];
-      for (let i = sorted.length - 1; i >= 0; i -= 2) {
-        const prev = i - 1 >= 0 ? sorted[i - 1] : -1;
-        heaps.push(sorted[i] - prev - 1);
-      }
-      const xr = nimSum(heaps);
+      const { heaps, xr } = silverDollarNimber(coins);
       return { label: `Nim-sum = ${xr}`, isWin: xr !== 0, detail: `Pair gaps: [${heaps.join(', ')}]` };
     }
     if (variant === 'welter') {
@@ -453,16 +537,16 @@ export function StripGamesEngine({
       return { label: `Odd-step XOR = *${xr}`, isWin: xr !== 0, detail: `Odd steps (1,3,5…): [${oddSteps.join(', ')}]` };
     }
     if (variant === 'traffic-jams') {
-      const loopy = solveLoopyImpartial(TRAFFIC_NODES.length, TRAFFIC_EDGES);
-      const st = loopy[trafficNode];
+      const loopy = solveLoopyImpartial(tjNodes.length, tjEdges);
+      const st = loopy[trafficNode] ?? loopy[0];
       return {
         label: `${st.label}-position${st.remoteness !== null ? ` (rem ${st.remoteness})` : ' (Draw cycle)'}`,
         isWin: st.label === 'N',
-        detail: TRAFFIC_NODES.map((n, i) => `${n.label}:${loopy[i].label}${loopy[i].remoteness ?? '∞'}`).join(' · '),
+        detail: tjNodes.map((n, i) => `${n.label}:${loopy[i]?.label ?? '?'}${loopy[i]?.remoteness ?? '∞'}`).join(' · '),
       };
     }
     return null;
-  }, [variant, coins, rows, stairs, trafficNode]);
+  }, [variant, coins, rows, stairs, trafficNode, tjNodes, tjEdges]);
 
   const triggerStripAnim = (prevBoard: StripCell[], nextBoard: StripCell[], mv: { idx: number; target?: number }) => {
     const seq = Date.now();
@@ -546,15 +630,28 @@ export function StripGamesEngine({
           // If dollar reaches 0 in Silver Dollar, wait: in Winning Ways Ch. 15 you can also pocket the Silver Dollar when it's at 0, or simply 0 is leftmost square!
           out.push({
             label: `Coin ${pos}→${to}`,
+            isWinMove:
+              variant === 'silver-dollar'
+                ? silverDollarNimber(coins).xr === 0 || silverDollarNimber(nxt).xr === 0
+                : variant === 'welter'
+                  ? welterValue(coins) === 0 || welterValue(nxt) === 0
+                  : nimSum(coins) === 0 || nimSum(nxt) === 0,
             apply: () => {
               const jumped = variant === 'welter' && coins.some((c) => c > to && c < pos);
+              const isOpt =
+                variant === 'silver-dollar'
+                  ? silverDollarNimber(coins).xr === 0 || silverDollarNimber(nxt).xr === 0
+                  : variant === 'welter'
+                    ? welterValue(coins) === 0 || welterValue(nxt) === 0
+                    : nimSum(coins) === 0 || nimSum(nxt) === 0;
               setCoinAnim({ from: pos, to, isJump: jumped, seq: Date.now() });
               scheduleAnimClear(() => setCoinAnim(null), 420);
               commitState(
                 () => setCoins(nxt),
                 nxt.join(','),
                 `Moved coin ${pos} → ${to}`,
-                true
+                true,
+                isOpt
               );
             },
           });
@@ -563,18 +660,22 @@ export function StripGamesEngine({
       return out;
     }
     if (variant === 'northcott') {
+      const prevGapSum = nimSum(rows.map((r) => Math.abs(r.r - r.l) - 1));
       const out: MoveOption[] = [];
       rows.forEach((row, rIdx) => {
         if (turn === 'L') {
           for (let x = 0; x < row.r; x++) {
             if (x === row.l) continue;
             const nxt = rows.map((rw, i) => (i === rIdx ? { ...rw, l: x } : rw));
+            const nextGapSum = nimSum(nxt.map((r) => Math.abs(r.r - r.l) - 1));
+            const isOpt = prevGapSum === 0 || nextGapSum === 0;
             out.push({
               label: `Row ${rIdx + 1}: L ${row.l}→${x}`,
+              isWinMove: isOpt,
               apply: () => {
                 setNorthcottAnim({ rIdx, fromX: row.l, toX: x, player: 'L', seq: Date.now() });
                 scheduleAnimClear(() => setNorthcottAnim(null), 420);
-                commitState(() => setRows(nxt), JSON.stringify(nxt), `L moved row ${rIdx + 1} to ${x}`, true);
+                commitState(() => setRows(nxt), JSON.stringify(nxt), `L moved row ${rIdx + 1} to ${x}`, true, isOpt);
               },
             });
           }
@@ -582,12 +683,15 @@ export function StripGamesEngine({
           for (let x = row.l + 1; x <= 7; x++) {
             if (x === row.r) continue;
             const nxt = rows.map((rw, i) => (i === rIdx ? { ...rw, r: x } : rw));
+            const nextGapSum = nimSum(nxt.map((r) => Math.abs(r.r - r.l) - 1));
+            const isOpt = prevGapSum === 0 || nextGapSum === 0;
             out.push({
               label: `Row ${rIdx + 1}: R ${row.r}→${x}`,
+              isWinMove: isOpt,
               apply: () => {
                 setNorthcottAnim({ rIdx, fromX: row.r, toX: x, player: 'R', seq: Date.now() });
                 scheduleAnimClear(() => setNorthcottAnim(null), 420);
-                commitState(() => setRows(nxt), JSON.stringify(nxt), `R moved row ${rIdx + 1} to ${x}`, true);
+                commitState(() => setRows(nxt), JSON.stringify(nxt), `R moved row ${rIdx + 1} to ${x}`, true, isOpt);
               },
             });
           }
@@ -596,18 +700,22 @@ export function StripGamesEngine({
       return out;
     }
     if (variant === 'staircase-nim') {
+      const prevOddXor = nimSum(stairs.filter((_, i) => i % 2 === 0));
       const out: MoveOption[] = [];
       stairs.forEach((cnt, sIdx) => {
         for (let k = 1; k <= cnt; k++) {
           const nxt = [...stairs];
           nxt[sIdx] -= k;
           if (sIdx > 0) nxt[sIdx - 1] += k;
+          const nextOddXor = nimSum(nxt.filter((_, i) => i % 2 === 0));
+          const isOpt = prevOddXor === 0 || nextOddXor === 0;
           out.push({
             label: `Step ${sIdx + 1}: move ${k} down`,
+            isWinMove: isOpt,
             apply: () => {
               setStairAnim({ fromIdx: sIdx, toIdx: sIdx - 1, delta: k, seq: Date.now() });
               scheduleAnimClear(() => setStairAnim(null), 540);
-              commitState(() => setStairs(nxt), nxt.join(','), `Moved ${k} from step ${sIdx + 1}`, true);
+              commitState(() => setStairs(nxt), nxt.join(','), `Moved ${k} from step ${sIdx + 1}`, true, isOpt);
             },
           });
         }
@@ -615,37 +723,46 @@ export function StripGamesEngine({
       return out;
     }
     if (variant === 'traffic-jams') {
-      return TRAFFIC_EDGES.filter(([u]) => u === trafficNode).map(([, v]) => ({
-        label: `Drive to ${TRAFFIC_NODES[v].label}`,
-        apply: () =>
-          commitState(
-            () => setTrafficNode(v),
-            `tj-${v}`,
-            `Moved to ${TRAFFIC_NODES[v].label}`,
-            true,
-            true,
-            TRAFFIC_EDGES.every(([a]) => a !== v)
-          ),
-      }));
+      const loopy = solveLoopyImpartial(tjNodes.length, tjEdges);
+      const canWinNow = loopy[trafficNode]?.label === 'N';
+      return tjEdges.filter(([u]) => u === trafficNode).map(([, v]) => {
+        const isWin = tjEdges.every(([a]) => a !== v);
+        const isOpt = !canWinNow || isWin || loopy[v]?.label === 'P';
+        return {
+          label: `Drive to ${tjNodes[v]?.label ?? v}`,
+          isWinMove: isOpt,
+          apply: () =>
+            commitState(
+              () => setTrafficNode(v),
+              `tj-${v}`,
+              `Moved to ${tjNodes[v]?.label ?? v}`,
+              true,
+              isOpt,
+              isWin
+            ),
+        };
+      });
     }
     const stripMoves = getStripMovesFor(cells, turn);
     return stripMoves.map((m) => ({
       label: m.label,
       nextCells: m.next,
+      isWinMove: isPartizanStripMoveOptimal(m.next, turn),
       apply: () => {
         const isWin =
           variant === 'treblecross'
             ? hasThreeX(m.next)
             : getStripMovesFor(m.next, turn === 'L' ? 'R' : 'L').length === 0;
+        const isOpt = isWin || isPartizanStripMoveOptimal(m.next, turn);
         triggerStripAnim(cells, m.next, m);
-        commitState(() => setCells(m.next), m.next.join(''), m.label, true, true, isWin);
+        commitState(() => setCells(m.next), m.next.join(''), m.label, true, isOpt, isWin);
       },
     }));
-  }, [winner, variant, coins, rows, stairs, trafficNode, cells, turn]);
+  }, [winner, variant, coins, rows, stairs, trafficNode, cells, turn, tjNodes, tjEdges]);
 
   // AI move
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner || currentLegalMoves.length === 0) return;
+    if (!vsAI || turn !== 'R' || winner || currentLegalMoves.length === 0 || makerOpen) return;
     const timer = setTimeout(() => {
       if (variant === 'welter') {
         const wm = findWelterWinningMove(coins);
@@ -670,12 +787,13 @@ export function StripGamesEngine({
       currentLegalMoves[randIdx].apply();
     }, 380);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, currentLegalMoves.length]);
+  }, [turn, vsAI, winner, currentLegalMoves.length, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
       lastDemoRef.current = demoTrigger;
-      if (currentLegalMoves.length > 0) currentLegalMoves[0].apply();
+      const optMove = currentLegalMoves.find((m) => m.isWinMove) ?? currentLegalMoves[0];
+      if (optMove) optMove.apply();
     }
   }, [demoTrigger]);
 
@@ -683,6 +801,14 @@ export function StripGamesEngine({
     !winner && currentLegalMoves.length === 0
       ? `${turn === 'L' ? (isImpartial ? 'Player 2' : 'Right') : isImpartial ? 'Player 1' : 'Left'} wins (opponent has no legal moves)!`
       : winner;
+
+  const isCoinStrip = variant === 'silver-dollar' || variant === 'welter' || variant === 'nimble';
+  const isPieceStrip = !isCoinStrip && variant !== 'northcott' && variant !== 'staircase-nim' && variant !== 'traffic-jams';
+
+  const commitCustomStrip = (p: StripPreset) => {
+    customStartRef.current = p;
+    loadPreset(p);
+  };
 
   return (
     <div className="panel-card p-4 sm:p-5 space-y-4">
@@ -703,32 +829,455 @@ export function StripGamesEngine({
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
         onReset={() => {
-          const p = presets.find((x) => x.id === presetId) ?? presets[0];
-          loadPreset(p);
+          if (customStartRef.current) {
+            loadPreset(customStartRef.current);
+          } else {
+            const p = presets.find((x) => x.id === presetId) ?? presets[0];
+            loadPreset(p);
+          }
         }}
         presets={presets.map((p) => ({ id: p.id, label: p.label }))}
         selectedPreset={presetId}
         onSelectPreset={(id) => {
+          customStartRef.current = null;
+          setMakerOpen(false);
           const p = presets.find((x) => x.id === id) ?? presets[0];
           loadPreset(p);
         }}
+        makerOpen={makerOpen}
+        onToggleMaker={() => {
+          setTjPendingNode(null);
+          setMakerOpen((v) => !v);
+        }}
       />
 
+      {makerOpen && isPieceStrip && (
+        <GameMakerPanel
+          title={variant === 'treblecross' ? 'Treblecross Strip Builder' : 'Strip Position Builder'}
+          hint={
+            variant === 'treblecross'
+              ? 'Resize the strip and click any square below to toggle X / empty.'
+              : 'Select a brush (L / R / ·), resize length, and click strip squares below to place or clear pieces.'
+          }
+          onRandomize={() => {
+            const len = Math.max(3, Math.min(variant === 'treblecross' ? 18 : 14, makerStripLen));
+            const next: StripCell[] = Array(len).fill('.');
+            if (variant === 'treblecross') {
+              for (let i = 0; i < len; i++) {
+                if (Math.random() < 0.28) {
+                  const hasNearX =
+                    (i >= 1 && next[i - 1] === 'X') ||
+                    (i >= 2 && next[i - 2] === 'X');
+                  if (!hasNearX) next[i] = 'X';
+                }
+              }
+            } else if (variant === 'seating-boys-girls') {
+              for (let i = 0; i < len; i++) {
+                if (Math.random() < 0.35) {
+                  const cand: StripCell = Math.random() < 0.5 ? 'L' : 'R';
+                  const opp: StripCell = cand === 'L' ? 'R' : 'L';
+                  if (i === 0 || next[i - 1] !== opp) next[i] = cand;
+                }
+              }
+            } else if (variant === 'seating-couples') {
+              for (let i = 0; i + 1 < len; i += 2) {
+                if (Math.random() < 0.3) {
+                  const a: StripCell = Math.random() < 0.5 ? 'L' : 'R';
+                  const b: StripCell = a === 'L' ? 'R' : 'L';
+                  next[i] = a;
+                  next[i + 1] = b;
+                }
+              }
+            } else {
+              for (let i = 0; i < len; i++) {
+                const r = Math.random();
+                next[i] = r < 0.28 ? 'L' : r < 0.56 ? 'R' : '.';
+              }
+              if (!next.includes('L')) next[0] = 'L';
+              if (!next.includes('R')) next[len - 1] = 'R';
+            }
+            commitCustomStrip({ id: 'custom', label: 'Custom Strip', cells: next });
+          }}
+          onClear={() => {
+            const empty: StripCell[] = Array(makerStripLen).fill('.');
+            commitCustomStrip({ id: 'custom', label: 'Custom Empty', cells: empty });
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Length ({makerStripLen}):</span>
+              <input
+                type="range"
+                min={3}
+                max={variant === 'treblecross' ? 18 : 14}
+                value={makerStripLen}
+                onChange={(e) => {
+                  const nl = Number(e.target.value);
+                  setMakerStripLen(nl);
+                  const resized: StripCell[] = Array.from({ length: nl }, (_, i) => cells[i] ?? '.');
+                  commitCustomStrip({ id: 'custom', label: 'Custom Strip', cells: resized });
+                }}
+                className="w-28"
+              />
+            </label>
+            {variant !== 'treblecross' && (
+              <div className="inline-flex items-center gap-1">
+                <span className="text-[var(--ink-muted)]">Brush:</span>
+                {(['L', 'R', '.'] as StripCell[]).map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setPieceBrush(b)}
+                    className={`px-2 py-0.5 rounded border font-mono font-bold ${
+                      pieceBrush === b
+                        ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent'
+                        : 'border-[var(--border)] bg-[var(--surface)]'
+                    }`}
+                  >
+                    {b === '.' ? 'Empty (·)' : b}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && isCoinStrip && (
+        <GameMakerPanel
+          title="Coin Strip Builder"
+          hint={
+            variant === 'nimble'
+              ? 'Click strip squares below to add a coin (stacking allowed), or edit coin stacks directly here.'
+              : 'Click any square below to toggle a coin on/off, or set the strip length & random coin count.'
+          }
+          onRandomize={() => {
+            const len = Math.max(6, Math.min(20, makerStripLen));
+            const cnt = Math.max(2, Math.min(8, Math.min(coinCountGoal, variant === 'nimble' ? 8 : len - 1)));
+            let nextCoins: number[] = [];
+            if (variant === 'nimble') {
+              nextCoins = Array.from({ length: cnt }, () => 1 + Math.floor(Math.random() * (len - 1))).sort(
+                (a, b) => a - b
+              );
+            } else {
+              const pool = Array.from({ length: len }, (_, i) => i).sort(() => Math.random() - 0.5);
+              nextCoins = pool.slice(0, cnt).sort((a, b) => a - b);
+            }
+            commitCustomStrip({
+              id: 'custom',
+              label: 'Custom Coins',
+              coins: nextCoins,
+              dollarIdx: variant === 'silver-dollar' ? nextCoins.length - 1 : -1,
+            });
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Strip Length ({makerStripLen}):</span>
+              <input
+                type="range"
+                min={6}
+                max={20}
+                value={makerStripLen}
+                onChange={(e) => {
+                  const nl = Number(e.target.value);
+                  setMakerStripLen(nl);
+                  const clamped = coins.filter((c) => c < nl);
+                  commitCustomStrip({
+                    id: 'custom',
+                    label: 'Custom Coins',
+                    coins: clamped,
+                    dollarIdx: variant === 'silver-dollar' ? Math.max(0, clamped.length - 1) : -1,
+                  });
+                }}
+                className="w-24"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Random Coins ({coinCountGoal}):</span>
+              <input
+                type="range"
+                min={2}
+                max={8}
+                value={coinCountGoal}
+                onChange={(e) => setCoinCountGoal(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {coins.map((c, idx) => (
+              <span
+                key={`${c}-${idx}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)] font-mono"
+              >
+                {variant === 'silver-dollar' && idx === dollarIdx ? '$' : ''}@{c}
+                {coins.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nxt = coins.filter((_, i) => i !== idx);
+                      commitCustomStrip({
+                        id: 'custom',
+                        label: 'Custom Coins',
+                        coins: nxt,
+                        dollarIdx: variant === 'silver-dollar' ? nxt.length - 1 : -1,
+                      });
+                    }}
+                    className="text-red-600 font-bold ml-0.5"
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && variant === 'northcott' && (
+        <GameMakerPanel
+          title="Northcott Checkerboard Builder"
+          hint="Choose piece brush (L or R) and click squares in any row below (keeping L to the left of R), or randomize."
+          onRandomize={() => {
+            const rc = Math.max(1, Math.min(7, northcottRowGoal));
+            const ll = Math.max(5, Math.min(14, northcottLaneLen));
+            const nextRows = Array.from({ length: rc }, () => {
+              const a = Math.floor(Math.random() * (ll - 1));
+              const b = a + 1 + Math.floor(Math.random() * (ll - 1 - a));
+              return { l: a, r: b };
+            });
+            commitCustomStrip({ id: 'custom', label: 'Custom Northcott', rows: nextRows });
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Rows ({rows.length}):</span>
+              <input
+                type="range"
+                min={1}
+                max={7}
+                value={rows.length}
+                onChange={(e) => {
+                  const nr = Number(e.target.value);
+                  setNorthcottRowGoal(nr);
+                  const nextRows = Array.from({ length: nr }, (_, i) => rows[i] ?? { l: 1, r: Math.max(3, northcottLaneLen - 2) });
+                  commitCustomStrip({ id: 'custom', label: 'Custom Northcott', rows: nextRows });
+                }}
+                className="w-20"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Lane Length ({northcottLaneLen}):</span>
+              <input
+                type="range"
+                min={5}
+                max={14}
+                value={northcottLaneLen}
+                onChange={(e) => {
+                  const ll = Number(e.target.value);
+                  setNorthcottLaneLen(ll);
+                  const clamped = rows.map((rw) => {
+                    const r = Math.min(ll - 1, Math.max(1, rw.r));
+                    const l = Math.min(r - 1, Math.max(0, rw.l));
+                    return { l, r };
+                  });
+                  commitCustomStrip({ id: 'custom', label: 'Custom Northcott', rows: clamped });
+                }}
+                className="w-24"
+              />
+            </label>
+            <div className="inline-flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Place:</span>
+              {(['L', 'R'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setNorthcottBrush(p)}
+                  className={`px-2 py-0.5 rounded border font-bold ${
+                    northcottBrush === p
+                      ? p === 'L'
+                        ? 'bg-blue-600 text-white border-transparent'
+                        : 'bg-red-600 text-white border-transparent'
+                      : 'border-[var(--border)] bg-[var(--surface)]'
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && variant === 'staircase-nim' && (
+        <GameMakerPanel
+          title="Staircase Builder"
+          hint="Adjust step count, set coins directly on each step below, or randomize heights."
+          onRandomize={() => {
+            const cnt = Math.max(2, Math.min(9, stairStepGoal));
+            const nextStairs: number[] = Array.from({ length: cnt }, () =>
+              Math.floor(Math.random() * (stairMaxCoins + 1))
+            );
+            if (Math.max(0, ...nextStairs) === 0) nextStairs[cnt - 1] = 2;
+            commitCustomStrip({ id: 'custom', label: 'Custom Staircase', stairs: nextStairs });
+          }}
+          onClear={() => {
+            commitCustomStrip({ id: 'custom', label: 'Empty Steps', stairs: Array(stairStepGoal).fill(0) });
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Steps ({stairs.length}):</span>
+              <input
+                type="range"
+                min={2}
+                max={9}
+                value={stairs.length}
+                onChange={(e) => {
+                  const sc = Number(e.target.value);
+                  setStairStepGoal(sc);
+                  const next = Array.from({ length: sc }, (_, i) => stairs[i] ?? 1);
+                  commitCustomStrip({ id: 'custom', label: 'Custom Staircase', stairs: next });
+                }}
+                className="w-24"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Max Coins/Step ({stairMaxCoins}):</span>
+              <input
+                type="range"
+                min={2}
+                max={9}
+                value={stairMaxCoins}
+                onChange={(e) => setStairMaxCoins(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+          </div>
+        </GameMakerPanel>
+      )}
+
+      {makerOpen && variant === 'traffic-jams' && (
+        <GameMakerPanel
+          title="Traffic Graph Builder"
+          hint={
+            tjTool === 'set-start'
+              ? 'Click any non-Exit node on the graph below to move the starting token there.'
+              : tjPendingNode !== null
+                ? `Click a destination node to toggle directed road ${tjNodes[tjPendingNode]?.label ?? '?'} → v.`
+                : 'Click source node u then target node v to add/remove a one-way road (Exit has 0 outgoing roads).'
+          }
+          onRandomize={() => {
+            const n = Math.max(4, Math.min(8, tjNodeCount));
+            const nodes: TrafficNodeItem[] = Array.from({ length: n }, (_, i) => {
+              if (i === 0) return { id: 0, x: 56, y: 115, label: 'A' };
+              if (i === n - 1) return { id: i, x: 364, y: 115, label: 'Exit' };
+              const col = Math.floor((i - 1) / 2);
+              const totalCols = Math.ceil((n - 2) / 2);
+              const x = Math.round(135 + ((col + 0.3) / Math.max(1, totalCols)) * 180);
+              const y = i % 2 === 1 ? 58 : 172;
+              return { id: i, x, y, label: String.fromCharCode(65 + i) };
+            });
+            const edges: Array<[number, number]> = [];
+            const addEdge = (u: number, v: number) => {
+              if (u === v || u === n - 1) return;
+              if (!edges.some(([a, b]) => a === u && b === v)) edges.push([u, v]);
+            };
+            // Forward backbone toward Exit + cycle among earlier nodes
+            for (let i = 0; i < n - 1; i++) addEdge(i, i + 1);
+            if (n >= 4) addEdge(1, 0);
+            if (n >= 5) {
+              addEdge(2, 1);
+              addEdge(1, 3);
+            }
+            for (let i = 0; i < n - 1; i++) {
+              for (let j = 0; j < n; j++) {
+                if (i !== j && Math.random() < 0.25) addEdge(i, j);
+              }
+            }
+            commitCustomStrip({
+              id: 'custom',
+              label: `Custom (${n} junctions)`,
+              trafficNode: 0,
+              tjNodes: nodes,
+              tjEdges: edges,
+            });
+          }}
+          onDone={() => {
+            setTjPendingNode(null);
+            setMakerOpen(false);
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1">
+              <span className="text-[var(--ink-muted)]">Tool:</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTjPendingNode(null);
+                  setTjTool('toggle-edge');
+                }}
+                className={`px-2 py-1 rounded border ${
+                  tjTool === 'toggle-edge'
+                    ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-medium'
+                    : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Toggle Road (u → v)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTjPendingNode(null);
+                  setTjTool('set-start');
+                }}
+                className={`px-2 py-1 rounded border ${
+                  tjTool === 'set-start'
+                    ? 'bg-[var(--ink)] text-[var(--surface)] border-transparent font-medium'
+                    : 'border-[var(--border)] bg-[var(--surface)]'
+                }`}
+              >
+                Move Start Token
+              </button>
+            </div>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Nodes ({tjNodeCount}):</span>
+              <input
+                type="range"
+                min={4}
+                max={8}
+                value={tjNodeCount}
+                onChange={(e) => setTjNodeCount(Number(e.target.value))}
+                className="w-24"
+              />
+            </label>
+          </div>
+        </GameMakerPanel>
+      )}
+
       {/* Interactive Variant Boards */}
-      {(variant === 'silver-dollar' || variant === 'welter' || variant === 'nimble') && (
+      {isCoinStrip && (
         <div className="panel-subtle p-4 space-y-3">
           <div className="text-xs text-[var(--ink-muted)]">
-            {selectedIdx === null
-              ? 'Click a coin, then click an empty square to its left.'
-              : `Selected coin at square ${coins[selectedIdx]}. Click any highlighted target square to its left:`}
+            {makerOpen
+              ? 'Maker mode: click any square below to toggle a coin (or add one in Nimble).'
+              : selectedIdx === null
+                ? 'Click a coin, then click an empty square to its left.'
+                : `Selected coin at square ${coins[selectedIdx]}. Click any highlighted target square to its left:`}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {Array.from({ length: Math.max(12, ...coins) + 1 }, (_, sq) => {
+            {Array.from({ length: Math.max(makerStripLen, 12, ...coins.map((c) => c + 1)) }, (_, sq) => {
               const coinAtSq = coins
                 .map((c, idx) => (c === sq ? idx : -1))
                 .filter((i) => i >= 0);
-              const isSelected = selectedIdx !== null && coins[selectedIdx] === sq;
+              const isSelected = !makerOpen && selectedIdx !== null && coins[selectedIdx] === sq;
               const isTarget =
+                !makerOpen &&
                 selectedIdx !== null &&
                 sq < coins[selectedIdx] &&
                 (variant === 'nimble' ||
@@ -741,19 +1290,51 @@ export function StripGamesEngine({
                   key={sq}
                   type="button"
                   onClick={() => {
+                    if (makerOpen) {
+                      let nxt: number[];
+                      if (variant === 'nimble') {
+                        nxt = [...coins, sq].sort((a, b) => a - b);
+                      } else if (coinAtSq.length > 0 && coins.length > 1) {
+                        nxt = coins.filter((_, i) => i !== coinAtSq[0]);
+                      } else if (coinAtSq.length === 0) {
+                        nxt = [...coins, sq].sort((a, b) => a - b);
+                      } else {
+                        return;
+                      }
+                      commitCustomStrip({
+                        id: 'custom',
+                        label: 'Custom Coins',
+                        coins: nxt,
+                        dollarIdx: variant === 'silver-dollar' ? nxt.length - 1 : -1,
+                      });
+                      return;
+                    }
                     if (winner) return;
                     if (isTarget && selectedIdx !== null) {
                       const fromPos = coins[selectedIdx];
                       const nxt = [...coins];
                       nxt[selectedIdx] = sq;
                       const jumped = variant === 'welter' && coins.some((c) => c > sq && c < fromPos);
+                      const coinPrevXor =
+                        variant === 'silver-dollar'
+                          ? silverDollarNimber(coins).xr
+                          : variant === 'welter'
+                            ? welterValue(coins)
+                            : nimSum(coins);
+                      const coinNextXor =
+                        variant === 'silver-dollar'
+                          ? silverDollarNimber(nxt).xr
+                          : variant === 'welter'
+                            ? welterValue(nxt)
+                            : nimSum(nxt);
                       setCoinAnim({ from: fromPos, to: sq, isJump: jumped, seq: Date.now() });
                       scheduleAnimClear(() => setCoinAnim(null), 420);
                       commitState(
                         () => setCoins(nxt),
                         nxt.join(','),
                         `Moved coin ${fromPos} → ${sq}`,
-                        true
+                        true,
+                        coinPrevXor === 0 || coinNextXor === 0
                       );
                     } else if (coinAtSq.length > 0) {
                       setSelectedIdx(coinAtSq[0]);
@@ -764,7 +1345,9 @@ export function StripGamesEngine({
                       ? 'border-amber-500 bg-amber-100 dark:bg-amber-950/60 scale-105'
                       : isTarget
                         ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 cursor-pointer'
-                        : 'border-[var(--border)] bg-[var(--surface)]'
+                        : makerOpen
+                          ? 'border-amber-300 bg-[var(--surface)] hover:border-amber-500 cursor-pointer'
+                          : 'border-[var(--border)] bg-[var(--surface)]'
                   }`}
                 >
                   <span className="text-[10px] font-mono text-[var(--ink-muted)]">{sq}</span>
@@ -806,12 +1389,16 @@ export function StripGamesEngine({
       {variant === 'northcott' && (
         <div className="panel-subtle p-4 space-y-2.5">
           {rows.map((rw, rIdx) => (
-            <div key={rIdx} className="flex items-center gap-1.5">
-              <span className="text-xs font-mono w-12 text-[var(--ink-muted)]">Row {rIdx + 1}</span>
-              {Array.from({ length: 8 }, (_, x) => {
+            <div key={rIdx} className="flex items-center gap-1.5 overflow-x-auto">
+              <span className="text-xs font-mono w-12 shrink-0 text-[var(--ink-muted)]">Row {rIdx + 1}</span>
+              {Array.from({ length: Math.max(northcottLaneLen, ...rows.map((r) => r.r + 1), 8) }, (_, x) => {
                 const isL = rw.l === x;
                 const isR = rw.r === x;
+                const canPlaceInMaker =
+                  makerOpen &&
+                  ((northcottBrush === 'L' && x < rw.r) || (northcottBrush === 'R' && x > rw.l));
                 const canMoveHere =
+                  !makerOpen &&
                   !winner &&
                   ((turn === 'L' && x < rw.r && x !== rw.l) ||
                     (turn === 'R' && x > rw.l && x !== rw.r));
@@ -819,22 +1406,32 @@ export function StripGamesEngine({
                   <button
                     key={x}
                     type="button"
-                    disabled={!canMoveHere}
+                    disabled={makerOpen ? !canPlaceInMaker : !canMoveHere}
                     onClick={() => {
+                      if (makerOpen) {
+                        const nxt = rows.map((o, i) =>
+                          i === rIdx ? (northcottBrush === 'L' ? { ...o, l: x } : { ...o, r: x }) : o
+                        );
+                        commitCustomStrip({ id: 'custom', label: 'Custom Northcott', rows: nxt });
+                        return;
+                      }
                       const fromX = turn === 'L' ? rw.l : rw.r;
                       setNorthcottAnim({ rIdx, fromX, toX: x, player: turn, seq: Date.now() });
                       scheduleAnimClear(() => setNorthcottAnim(null), 420);
+                      const prevGapSum = nimSum(rows.map((r) => Math.abs(r.r - r.l) - 1));
                       const nxt = rows.map((o, i) =>
                         i === rIdx ? (turn === 'L' ? { ...o, l: x } : { ...o, r: x }) : o
                       );
+                      const nextGapSum = nimSum(nxt.map((r) => Math.abs(r.r - r.l) - 1));
                       commitState(
                         () => setRows(nxt),
                         JSON.stringify(nxt),
                         `${turn} slid to col ${x} on row ${rIdx + 1}`,
-                        true
+                        true,
+                        prevGapSum === 0 || nextGapSum === 0
                       );
                     }}
-                    className={`w-10 h-10 rounded-md border flex items-center justify-center font-bold text-xs ${
+                    className={`w-10 h-10 shrink-0 rounded-md border flex items-center justify-center font-bold text-xs ${
                       isL
                         ? `bg-blue-600 text-white border-blue-800 ${
                             northcottAnim?.rIdx === rIdx && northcottAnim.toX === x && northcottAnim.player === 'L'
@@ -851,7 +1448,7 @@ export function StripGamesEngine({
                                   : 'animate-ww-slide-in-left'
                                 : ''
                             }`
-                          : canMoveHere
+                          : canMoveHere || canPlaceInMaker
                             ? 'bg-[var(--surface)] border-[var(--border)] hover:border-amber-500 cursor-pointer'
                             : 'bg-[var(--surface)] border-[var(--border)] opacity-50'
                     }`}
@@ -914,31 +1511,60 @@ export function StripGamesEngine({
                     {cnt}
                   </div>
                 </div>
-                {cnt > 0 && !winner && (
+                {makerOpen ? (
                   <div className="flex gap-1">
-                    {[1, ...(cnt > 1 ? [cnt] : [])].map((take) => (
-                      <button
-                        key={take}
-                        type="button"
-                        onClick={() => {
-                          const nxt = [...stairs];
-                          nxt[idx] -= take;
-                          if (idx > 0) nxt[idx - 1] += take;
-                          setStairAnim({ fromIdx: idx, toIdx: idx - 1, delta: take, seq: Date.now() });
-                          scheduleAnimClear(() => setStairAnim(null), 540);
-                          commitState(
-                            () => setStairs(nxt),
-                            nxt.join(','),
-                            `Moved ${take} from Step ${idx + 1}`,
-                            true
-                          );
-                        }}
-                        className="btn-secondary text-[10px] px-1.5 py-0.5"
-                      >
-                        -{take}
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nxt = stairs.map((v, i) => (i === idx ? Math.max(0, v - 1) : v));
+                        commitCustomStrip({ id: 'custom', label: 'Custom Staircase', stairs: nxt });
+                      }}
+                      className="btn-secondary text-[10px] px-1.5 py-0.5"
+                    >
+                      -1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nxt = stairs.map((v, i) => (i === idx ? Math.min(12, v + 1) : v));
+                        commitCustomStrip({ id: 'custom', label: 'Custom Staircase', stairs: nxt });
+                      }}
+                      className="btn-secondary text-[10px] px-1.5 py-0.5"
+                    >
+                      +1
+                    </button>
                   </div>
+                ) : (
+                  cnt > 0 &&
+                  !winner && (
+                    <div className="flex gap-1">
+                      {[1, ...(cnt > 1 ? [cnt] : [])].map((take) => (
+                        <button
+                          key={take}
+                          type="button"
+                          onClick={() => {
+                            const prevOdd = nimSum(stairs.filter((_, i) => i % 2 === 0));
+                            const nxt = [...stairs];
+                            nxt[idx] -= take;
+                            if (idx > 0) nxt[idx - 1] += take;
+                            const nextOdd = nimSum(nxt.filter((_, i) => i % 2 === 0));
+                            setStairAnim({ fromIdx: idx, toIdx: idx - 1, delta: take, seq: Date.now() });
+                            scheduleAnimClear(() => setStairAnim(null), 540);
+                            commitState(
+                              () => setStairs(nxt),
+                              nxt.join(','),
+                              `Moved ${take} from Step ${idx + 1}`,
+                              true,
+                              prevOdd === 0 || nextOdd === 0
+                            );
+                          }}
+                          className="btn-secondary text-[10px] px-1.5 py-0.5"
+                        >
+                          -{take}
+                        </button>
+                      ))}
+                    </div>
+                  )
                 )}
               </div>
             ))}
@@ -954,10 +1580,11 @@ export function StripGamesEngine({
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink-muted)" />
               </marker>
             </defs>
-            {TRAFFIC_EDGES.map(([u, v], i) => {
-              const nu = TRAFFIC_NODES[u];
-              const nv = TRAFFIC_NODES[v];
-              const canTake = !winner && u === trafficNode;
+            {tjEdges.map(([u, v], i) => {
+              const nu = tjNodes[u];
+              const nv = tjNodes[v];
+              if (!nu || !nv) return null;
+              const canTake = !makerOpen && !winner && u === trafficNode;
               const dx = nv.x - nu.x;
               const dy = nv.y - nu.y;
               const len = Math.hypot(dx, dy) || 1;
@@ -978,25 +1605,59 @@ export function StripGamesEngine({
                 />
               );
             })}
-            {TRAFFIC_NODES.map((n) => {
-              const isReachable = !winner && TRAFFIC_EDGES.some(([u, v]) => u === trafficNode && v === n.id);
+            {tjNodes.map((n) => {
+              const isReachable = !makerOpen && !winner && tjEdges.some(([u, v]) => u === trafficNode && v === n.id);
+              const isPendingTj = makerOpen && tjPendingNode === n.id;
               return (
                 <g
                   key={n.id}
                   onClick={() => {
+                    if (makerOpen) {
+                      if (tjTool === 'set-start' && n.id !== tjNodes.length - 1) {
+                        commitCustomStrip({
+                          id: 'custom',
+                          label: 'Custom Freeway',
+                          trafficNode: n.id,
+                          tjNodes,
+                          tjEdges,
+                        });
+                      } else if (tjTool === 'toggle-edge') {
+                        if (tjPendingNode === null) {
+                          if (n.id !== tjNodes.length - 1) setTjPendingNode(n.id);
+                        } else if (tjPendingNode === n.id) {
+                          setTjPendingNode(null);
+                        } else {
+                          const exists = tjEdges.some(([u, v]) => u === tjPendingNode && v === n.id);
+                          const nextEdges = exists
+                            ? tjEdges.filter(([u, v]) => !(u === tjPendingNode && v === n.id))
+                            : [...tjEdges, [tjPendingNode, n.id] as [number, number]];
+                          commitCustomStrip({
+                            id: 'custom',
+                            label: 'Custom Freeway',
+                            trafficNode,
+                            tjNodes,
+                            tjEdges: nextEdges,
+                          });
+                        }
+                      }
+                      return;
+                    }
                     if (!isReachable) return;
-                    const isWin = TRAFFIC_EDGES.every(([u]) => u !== n.id);
-                    commitState(() => setTrafficNode(n.id), `tj-${n.id}`, `Drove to ${n.label}`, true, true, isWin);
+                    const loopy = solveLoopyImpartial(tjNodes.length, tjEdges);
+                    const canWinNow = loopy[trafficNode]?.label === 'N';
+                    const isWin = tjEdges.every(([u]) => u !== n.id);
+                    const isOpt = !canWinNow || isWin || loopy[n.id]?.label === 'P';
+                    commitState(() => setTrafficNode(n.id), `tj-${n.id}`, `Drove to ${n.label}`, true, isOpt, isWin);
                   }}
-                  className={isReachable ? 'cursor-pointer' : ''}
+                  className={makerOpen || isReachable ? 'cursor-pointer' : ''}
                 >
                   <circle
                     cx={n.x}
                     cy={n.y}
                     r={18}
                     fill={isReachable ? 'var(--surface-alt)' : 'var(--surface)'}
-                    stroke={isReachable ? 'var(--gold)' : 'var(--border)'}
-                    strokeWidth={isReachable ? 3 : 2}
+                    stroke={isPendingTj ? '#f59e0b' : isReachable ? 'var(--gold)' : 'var(--border)'}
+                    strokeWidth={isPendingTj ? 4 : isReachable ? 3 : 2}
                     style={{ transition: 'stroke 200ms ease, fill 200ms ease' }}
                   />
                   <text
@@ -1011,19 +1672,21 @@ export function StripGamesEngine({
               );
             })}
             {/* Smoothly Gliding Token Indicator */}
-            <g
-              style={{
-                transform: `translate(${TRAFFIC_NODES[trafficNode].x}px, ${TRAFFIC_NODES[trafficNode].y}px)`,
-                transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-              className="pointer-events-none"
-            >
-              <circle r={22} fill="none" stroke="var(--left)" strokeWidth={2.5} opacity={0.45} className="animate-pulse" />
-              <circle r={17} fill="var(--left)" opacity={0.92} />
-              <text y={4} textAnchor="middle" className="text-xs font-bold fill-white">
-                {TRAFFIC_NODES[trafficNode].label}
-              </text>
-            </g>
+            {tjNodes[trafficNode] && (
+              <g
+                style={{
+                  transform: `translate(${tjNodes[trafficNode].x}px, ${tjNodes[trafficNode].y}px)`,
+                  transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+                className="pointer-events-none"
+              >
+                <circle r={22} fill="none" stroke="var(--left)" strokeWidth={2.5} opacity={0.45} className="animate-pulse" />
+                <circle r={17} fill="var(--left)" opacity={0.92} />
+                <text y={4} textAnchor="middle" className="text-xs font-bold fill-white">
+                  {tjNodes[trafficNode].label}
+                </text>
+              </g>
+            )}
           </svg>
         </div>
       )}
@@ -1046,6 +1709,17 @@ export function StripGamesEngine({
                   key={idx}
                   type="button"
                   onClick={() => {
+                    if (makerOpen) {
+                      const val: StripCell =
+                        variant === 'treblecross'
+                          ? c === 'X'
+                            ? '.'
+                            : 'X'
+                          : pieceBrush;
+                      const nxt = cells.map((old, i) => (i === idx ? val : old));
+                      commitCustomStrip({ id: 'custom', label: 'Custom Strip', cells: nxt });
+                      return;
+                    }
                     if (winner) return;
                     if (isTargetCell && selectedIdx !== null) {
                       const mv = getStripMovesFor(cells, turn).find(
@@ -1053,8 +1727,9 @@ export function StripGamesEngine({
                       );
                       if (mv) {
                         const isWin = getStripMovesFor(mv.next, turn === 'L' ? 'R' : 'L').length === 0;
+                        const isOpt = isWin || isPartizanStripMoveOptimal(mv.next, turn);
                         triggerStripAnim(cells, mv.next, mv);
-                        commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, true, isWin);
+                        commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, isOpt, isWin);
                       }
                       return;
                     }
@@ -1064,8 +1739,9 @@ export function StripGamesEngine({
                         variant === 'treblecross'
                           ? hasThreeX(mv.next)
                           : getStripMovesFor(mv.next, turn === 'L' ? 'R' : 'L').length === 0;
+                      const isOpt = isWin || isPartizanStripMoveOptimal(mv.next, turn);
                       triggerStripAnim(cells, mv.next, mv);
-                      commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, true, isWin);
+                      commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, isOpt, isWin);
                       return;
                     }
                     if (targetMoves.length >= 1) {
@@ -1073,13 +1749,15 @@ export function StripGamesEngine({
                     }
                   }}
                   className={`relative w-12 h-14 rounded-lg border-2 flex flex-col items-center justify-center font-bold transition-all ${
-                    selectedIdx === idx
+                    !makerOpen && selectedIdx === idx
                       ? 'border-amber-500 scale-105 ring-2 ring-amber-400/50'
-                      : isTargetCell
+                      : !makerOpen && isTargetCell
                         ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 cursor-pointer'
-                        : matchingMoves.length > 0
-                          ? 'border-[var(--border)] hover:border-amber-500 cursor-pointer'
-                          : 'border-[var(--border)] opacity-75'
+                        : makerOpen
+                          ? 'border-amber-300 hover:border-amber-500 cursor-pointer'
+                          : matchingMoves.length > 0
+                            ? 'border-[var(--border)] hover:border-amber-500 cursor-pointer'
+                            : 'border-[var(--border)] opacity-75'
                   } ${
                     c === 'L'
                       ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200'
@@ -1152,8 +1830,9 @@ export function StripGamesEngine({
                     type="button"
                     onClick={() => {
                       const isWin = getStripMovesFor(m.next, turn === 'L' ? 'R' : 'L').length === 0;
+                      const isOpt = isWin || isPartizanStripMoveOptimal(m.next, turn);
                       triggerStripAnim(cells, m.next, m);
-                      commitState(() => setCells(m.next), m.next.join(''), m.label, true, true, isWin);
+                      commitState(() => setCells(m.next), m.next.join(''), m.label, true, isOpt, isWin);
                     }}
                     className="btn-primary text-xs px-3 py-1"
                   >

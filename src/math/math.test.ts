@@ -34,6 +34,7 @@ import {
   evaluateGreenHackenbush,
   evaluateHackenbushGraph,
   fifteenPuzzleInvariants,
+  findSylverWinningMove,
   pegSolitaireInvariants,
 } from './specialized';
 
@@ -184,6 +185,8 @@ describe('Specialized Winning Ways Solvers', () => {
     expect(st.gcd).toBe(1);
     expect(st.frobeniusNumber).toBe(11);
     expect(st.unrepresentable).toEqual([1, 2, 3, 6, 7, 11]);
+    expect(findSylverWinningMove([4, 5])).toBe(11);
+    expect(findSylverWinningMove([2])).toBe(3);
   });
 
   test('Conway Soldiers Golden Ratio Pagoda proves Row 5 is impossible', () => {

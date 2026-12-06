@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -6,30 +6,40 @@ import {
   ChevronRight,
   HelpCircle,
   Lightbulb,
+  RotateCcw,
   Sparkles,
   Wand2,
 } from 'lucide-react';
-import { TutorialMoveEvent, TutorialStep } from '../types/game';
+import { SocraticFollowUp, TutorialMoveEvent, TutorialStep } from '../types/game';
 import { GAME_BY_ID } from '../data/catalog';
+import { findTheoremOrigins } from '../data/theoremOrigins';
+
+type SocraticPhase = 'inquiry' | 'followup' | 'retry' | 'solved' | 'explained';
 
 interface TutorialPanelProps {
   mode: 'learn' | 'analyze';
+  gameId?: string;
   steps: TutorialStep[];
   currentStepIdx: number;
   onStepChange: (idx: number) => void;
   lastMoveEvent: TutorialMoveEvent | null;
   onDemonstrateMove: () => void;
+  onResetStepBoard?: () => void;
+  onStepResolved?: (resolved: boolean) => void;
   onCompleteTrack: () => void;
   relatedGameIds: string[];
 }
 
 export function TutorialPanel({
   mode,
+  gameId,
   steps,
   currentStepIdx,
   onStepChange,
   lastMoveEvent,
   onDemonstrateMove,
+  onResetStepBoard,
+  onStepResolved,
   onCompleteTrack,
   relatedGameIds,
 }: TutorialPanelProps) {
@@ -38,33 +48,126 @@ export function TutorialPanel({
   const [selectedQuizIdx, setSelectedQuizIdx] = useState<number | null>(null);
   const [taskPassed, setTaskPassed] = useState(false);
 
+  const [phase, setPhase] = useState<SocraticPhase>('inquiry');
+  const [eliminatedOptions, setEliminatedOptions] = useState<number[]>([]);
+  const [activeFollowUp, setActiveFollowUp] = useState<SocraticFollowUp | null>(null);
+  const [followUpPicked, setFollowUpPicked] = useState<number | null>(null);
+  const [followUpBridge, setFollowUpBridge] = useState<string | null>(null);
+  const [wrongMoveNote, setWrongMoveNote] = useState<string | null>(null);
+
+  const phaseRef = useRef<SocraticPhase>(phase);
+  phaseRef.current = phase;
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const resetBoardRef = useRef(onResetStepBoard);
+  resetBoardRef.current = onResetStepBoard;
+
   useEffect(() => {
     setShowHint(false);
     setSelectedQuizIdx(null);
     setTaskPassed(false);
-  }, [currentStepIdx, mode, step?.id]);
+    setPhase('inquiry');
+    setEliminatedOptions([]);
+    setActiveFollowUp(null);
+    setFollowUpPicked(null);
+    setFollowUpBridge(null);
+    setWrongMoveNote(null);
+    onStepResolved?.(false);
+  }, [currentStepIdx, mode, step?.id, onStepResolved]);
 
   useEffect(() => {
-    if (!step?.taskPrompt || !lastMoveEvent || !lastMoveEvent.valid) return;
-    if (step.requireOptimalMove) {
+    const curStep = stepRef.current;
+    if (!curStep?.taskPrompt || !lastMoveEvent || !lastMoveEvent.valid) return;
+    if (curStep.socratic) {
+      const acceptable = !curStep.requireOptimalMove || Boolean(lastMoveEvent.isOptimal);
+      if (acceptable) {
+        setTaskPassed(true);
+        setWrongMoveNote(null);
+        if (!curStep.socratic.options) {
+          setPhase('solved');
+        }
+      } else if (curStep.requireOptimalMove) {
+        setWrongMoveNote(lastMoveEvent.summary ?? lastMoveEvent.action);
+        if (phaseRef.current === 'inquiry') {
+          setActiveFollowUp(curStep.socratic.followUp);
+          setFollowUpPicked(null);
+          setFollowUpBridge(null);
+          setPhase('followup');
+        } else if (phaseRef.current === 'retry') {
+          setPhase('explained');
+        }
+      }
+      return;
+    }
+
+    if (curStep.requireOptimalMove) {
       if (lastMoveEvent.isOptimal) setTaskPassed(true);
-    } else if (step.acceptAnyValidMove !== false) {
+    } else if (curStep.acceptAnyValidMove !== false) {
       setTaskPassed(true);
     }
-  }, [lastMoveEvent, step]);
-
-  if (!step) return null;
+  }, [lastMoveEvent]);
 
   const isLast = currentStepIdx === steps.length - 1;
-  const quizSolved = step.quiz ? selectedQuizIdx === step.quiz.correctIndex : true;
-  const stepComplete =
-    (!step.taskPrompt || taskPassed) && (!step.quiz || quizSolved);
+  const socratic = step?.socratic;
+  const socraticDone = socratic ? phase === 'solved' || phase === 'explained' : true;
+  const resolved = socratic
+    ? phase === 'explained' || (phase === 'solved' && (!step?.taskPrompt || taskPassed))
+    : false;
+  const quizSolved = step?.quiz ? selectedQuizIdx === step.quiz.correctIndex : true;
+  const stepComplete = step
+    ? socratic
+      ? socraticDone && (!step.taskPrompt || taskPassed || phase === 'explained')
+      : (!step.taskPrompt || taskPassed) && quizSolved
+    : false;
+
+  useEffect(() => {
+    onStepResolved?.(resolved);
+  }, [resolved, onStepResolved]);
 
   useEffect(() => {
     if (isLast && stepComplete) {
       onCompleteTrack();
     }
   }, [isLast, stepComplete, onCompleteTrack]);
+
+  if (!step) return null;
+
+  const canAnswerMainOption = phase === 'inquiry' || phase === 'retry';
+  const showConceptTakeaway = !socratic || phase === 'solved' || phase === 'explained';
+  const takeawayText = socratic?.discoveredTakeaway ?? step.mathNote;
+  const canDemonstrate = !socratic || phase === 'solved' || phase === 'explained';
+
+  const handleMainOptionPick = (idx: number) => {
+    if (!socratic || !canAnswerMainOption || eliminatedOptions.includes(idx)) return;
+    if (idx === socratic.correctIndex) {
+      setPhase('solved');
+      return;
+    }
+    setEliminatedOptions((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
+    if (phase === 'inquiry') {
+      const fu = socratic.followUpsByOption?.[idx] ?? socratic.followUp;
+      setActiveFollowUp(fu);
+      setFollowUpPicked(null);
+      setFollowUpBridge(null);
+      setPhase('followup');
+    } else {
+      setPhase('explained');
+    }
+  };
+
+  const handleFollowUpPick = (idx: number) => {
+    if (!socratic || !activeFollowUp || followUpPicked !== null) return;
+    setFollowUpPicked(idx);
+    if (idx === activeFollowUp.correctIndex) {
+      setFollowUpBridge(activeFollowUp.correctFeedback);
+      setPhase('retry');
+      if (step.taskPrompt && !socratic.options) {
+        resetBoardRef.current?.();
+      }
+    } else {
+      setPhase('explained');
+    }
+  };
 
   return (
     <aside className="panel-card p-4 sm:p-5 flex flex-col gap-4 h-full">
@@ -107,14 +210,50 @@ export function TutorialPanel({
         <h3 className="font-serif-title font-bold text-xl text-[var(--ink)]">{step.title}</h3>
         <p className="text-sm text-[var(--ink)] leading-relaxed whitespace-pre-line">{step.body}</p>
 
-        {step.mathNote && (
+        {(() => {
+          const prose = [
+            step.title,
+            step.body,
+            step.mathNote,
+            step.socratic?.question,
+            step.socratic?.correctExplanation,
+            step.socratic?.directExplanation,
+            step.socratic?.discoveredTakeaway,
+            step.quiz?.prompt,
+            step.quiz?.explanation,
+          ]
+            .filter(Boolean)
+            .join('\n');
+          const origins = findTheoremOrigins(prose, gameId);
+          if (origins.length === 0) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[var(--ink-muted)]">First learned in:</span>
+              {origins.map((origin) => {
+                const game = GAME_BY_ID[origin.gameId];
+                return (
+                  <Link
+                    key={`${origin.gameId}-${origin.theorem}`}
+                    to={`/game/${origin.gameId}?tab=analyze`}
+                    title={`${origin.theorem} is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
+                    className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors"
+                  >
+                    {game?.title ?? origin.gameId} · {origin.theorem}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {takeawayText && showConceptTakeaway && (
           <div className="panel-subtle p-3 border-l-4 border-l-amber-500">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Winning Ways Key Theorem</span>
+              <span>{socratic ? 'Winning Ways Discovery Unlocked' : 'Winning Ways Key Theorem'}</span>
             </div>
             <p className="text-xs font-mono text-[var(--ink)] leading-relaxed whitespace-pre-line">
-              {step.mathNote}
+              {takeawayText}
             </p>
           </div>
         )}
@@ -140,17 +279,29 @@ export function TutorialPanel({
             <p className="leading-relaxed">{step.taskPrompt}</p>
             {lastMoveEvent && lastMoveEvent.valid && !taskPassed && step.requireOptimalMove && (
               <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                Legal move played ({lastMoveEvent.summary ?? lastMoveEvent.action}), but check the Analysis HUD for an optimal winning move!
+                Legal move played ({lastMoveEvent.summary ?? lastMoveEvent.action}), but it is not optimal yet!
+                {socratic ? ' Work through the question below or reset the board to try again.' : ' Check the Analysis HUD for a winning move.'}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onDemonstrateMove}
-                className="btn-secondary text-xs px-2.5 py-1 inline-flex items-center gap-1"
-              >
-                <Wand2 className="w-3 h-3" /> Demonstrate Move
-              </button>
+              {onResetStepBoard && socratic && (
+                <button
+                  type="button"
+                  onClick={onResetStepBoard}
+                  className="btn-secondary text-xs px-2.5 py-1 inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" /> Reset Board
+                </button>
+              )}
+              {canDemonstrate && (
+                <button
+                  type="button"
+                  onClick={onDemonstrateMove}
+                  className="btn-secondary text-xs px-2.5 py-1 inline-flex items-center gap-1"
+                >
+                  <Wand2 className="w-3 h-3" /> Demonstrate Move
+                </button>
+              )}
               {step.targetHint && (
                 <button
                   type="button"
@@ -169,7 +320,129 @@ export function TutorialPanel({
           </div>
         )}
 
-        {step.quiz && (
+        {socratic && (
+          <div className="panel-subtle p-3.5 space-y-3 border border-[var(--border)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+                <HelpCircle className="w-4 h-4 text-[var(--left)]" />
+                <span>Socratic Inquiry</span>
+              </div>
+              {(phase === 'followup' || phase === 'retry') && (
+                <button
+                  type="button"
+                  onClick={() => setPhase('explained')}
+                  className="text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)] underline cursor-pointer"
+                >
+                  Still stuck? Explain directly
+                </button>
+              )}
+            </div>
+
+            {socratic.question && (
+              <p className="text-xs font-medium text-[var(--ink)] leading-relaxed">{socratic.question}</p>
+            )}
+
+            {followUpBridge && phase === 'retry' && (
+              <div className="rounded-md p-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
+                <strong>Insight:</strong> {followUpBridge}{' '}
+                {socratic.options
+                  ? 'Now try the main question again!'
+                  : 'Use this on the freshly reset board above!'}
+              </div>
+            )}
+
+            {socratic.options && socratic.options.length > 0 && (
+              <div className="space-y-1.5">
+                {socratic.options.map((opt, idx) => {
+                  const isCorrect = idx === socratic.correctIndex;
+                  const wasMissed = eliminatedOptions.includes(idx);
+                  let cls = 'w-full text-left text-xs px-3 py-2 rounded-md border transition-colors ';
+                  if (phase === 'solved' || phase === 'explained') {
+                    if (isCorrect) {
+                      cls +=
+                        'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-200 font-semibold';
+                    } else if (wasMissed) {
+                      cls +=
+                        'bg-red-50 border-red-300 text-red-900 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200 opacity-75';
+                    } else {
+                      cls += 'bg-[var(--surface)] border-[var(--border)] opacity-55';
+                    }
+                  } else if (wasMissed) {
+                    cls +=
+                      'bg-red-50 border-red-300 text-red-900 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200 opacity-70 cursor-not-allowed';
+                  } else if (phase === 'followup') {
+                    cls += 'bg-[var(--surface)] border-[var(--border)] opacity-60 cursor-not-allowed';
+                  } else {
+                    cls +=
+                      'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer';
+                  }
+
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={!canAnswerMainOption || wasMissed}
+                      onClick={() => handleMainOptionPick(idx)}
+                      className={cls}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {phase === 'followup' && activeFollowUp && (
+              <div className="rounded-lg p-3 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-300 dark:border-indigo-700 space-y-2.5">
+                <div className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+                  {wrongMoveNote
+                    ? `Notice what "${wrongMoveNote}" left behind — let's test a simpler question first:`
+                    : "Not quite — let's check a simpler question first:"}
+                </div>
+                <p className="text-xs text-[var(--ink)] font-medium leading-relaxed">
+                  {activeFollowUp.prompt}
+                </p>
+                <div className="space-y-1.5">
+                  {activeFollowUp.options.map((opt, idx) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => handleFollowUpPick(idx)}
+                      className="w-full text-left text-xs px-3 py-2 rounded-md border border-indigo-200 dark:border-indigo-700 bg-[var(--surface)] hover:border-indigo-500 transition-colors cursor-pointer"
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {phase === 'solved' && (
+              <div className="rounded-lg p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 dark:bg-emerald-950/50 dark:border-emerald-700 dark:text-emerald-200 text-xs leading-relaxed space-y-1">
+                <div className="font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Spot on! Why this works:</span>
+                </div>
+                <p>{socratic.correctExplanation}</p>
+              </div>
+            )}
+
+            {phase === 'explained' && (
+              <div className="rounded-lg p-3 bg-amber-50 border border-amber-300 text-amber-950 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-200 text-xs leading-relaxed space-y-1">
+                {followUpPicked !== null &&
+                  activeFollowUp &&
+                  followUpPicked !== activeFollowUp.correctIndex &&
+                  activeFollowUp.wrongFeedback && (
+                    <p className="italic opacity-90">{activeFollowUp.wrongFeedback}</p>
+                  )}
+                <div className="font-semibold">Direct Explanation:</div>
+                <p>{socratic.directExplanation}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!socratic && step.quiz && (
           <div className="panel-subtle p-3 space-y-2.5">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
               <HelpCircle className="w-4 h-4 text-[var(--left)]" />

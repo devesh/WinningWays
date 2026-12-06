@@ -6,9 +6,13 @@ import { CHAPTERS, VOLUMES } from '../data/volumes';
 import { GameClass, VolumeId } from '../types/game';
 import { GameCard } from '../components/GameCard';
 import { useProgress } from '../context/ProgressContext';
+import { useReportContext } from '../report/reportIssue';
 
-const CLASS_FILTERS: Array<{ id: 'all' | GameClass; label: string }> = [
+type GameFilter = 'all' | 'landmark' | GameClass;
+
+const CLASS_FILTERS: Array<{ id: GameFilter; label: string }> = [
   { id: 'all', label: 'All Games' },
+  { id: 'landmark', label: 'Landmark Games' },
   { id: 'partizan', label: 'Partizan' },
   { id: 'impartial', label: 'Impartial' },
   { id: 'loopy', label: 'Loopy' },
@@ -19,9 +23,13 @@ const CLASS_FILTERS: Array<{ id: 'all' | GameClass; label: string }> = [
 
 export function HomePage() {
   const [selectedVol, setSelectedVol] = useState<'all' | VolumeId>('all');
-  const [classFilter, setClassFilter] = useState<'all' | GameClass>('all');
+  const [classFilter, setClassFilter] = useState<GameFilter>('all');
   const [query, setQuery] = useState('');
   const { progress } = useProgress();
+
+  useReportContext(
+    `Atlas · volume ${selectedVol} · filter ${classFilter}${query ? ` · search "${query}"` : ''}`
+  );
 
   const stats = useMemo(() => {
     let learn = 0;
@@ -41,7 +49,10 @@ export function HomePage() {
     const q = query.trim().toLowerCase();
     return CATALOG.filter((g) => {
       if (selectedVol !== 'all' && g.volumeId !== selectedVol) return false;
-      if (classFilter !== 'all' && g.gameClass !== classFilter) return false;
+      if (classFilter === 'landmark' && !g.featured) return false;
+      if (classFilter !== 'all' && classFilter !== 'landmark' && g.gameClass !== classFilter) {
+        return false;
+      }
       if (!q) return true;
       const ch = CHAPTERS.find((c) => c.number === g.chapter);
       return (
@@ -53,8 +64,6 @@ export function HomePage() {
       );
     });
   }, [selectedVol, classFilter, query]);
-
-  const featuredGames = useMemo(() => CATALOG.filter((g) => g.featured), []);
 
   const visibleChapters = useMemo(() => {
     return CHAPTERS.filter((ch) => selectedVol === 'all' || ch.volumeId === selectedVol);
@@ -126,25 +135,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Featured Classics */}
-      {selectedVol === 'all' && !query && classFilter === 'all' && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif-title font-bold text-2xl text-[var(--ink)]">
-              Landmark Games from the Books
-            </h2>
-            <span className="text-xs text-[var(--ink-muted)]">
-              Each includes Play + How to Play + How to Analyze
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {featuredGames.map((g) => (
-              <GameCard key={g.id} game={g} />
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Search & Volume Tabs */}
       <section className="space-y-4">
         <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
@@ -198,13 +188,20 @@ export function HomePage() {
               key={cf.id}
               type="button"
               onClick={() => setClassFilter(cf.id)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
                 classFilter === cf.id
                   ? 'bg-[var(--surface-alt)] border-[var(--left)] text-[var(--left)]'
                   : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
-              {cf.label}
+              {cf.id === 'landmark' && (
+                <Sparkles
+                  className={`w-3 h-3 ${
+                    classFilter === 'landmark' ? 'text-[var(--left)]' : 'text-amber-500'
+                  }`}
+                />
+              )}
+              <span>{cf.label}</span>
             </button>
           ))}
         </div>

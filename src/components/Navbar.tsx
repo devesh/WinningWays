@@ -4,6 +4,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useProgress } from '../context/ProgressContext';
 import { CATALOG } from '../data/catalog';
 import { InstallAppButton } from './InstallAppButton';
+import { ReportProblemButton } from './ReportProblemButton';
 
 export function Navbar() {
   const { dark, toggleTheme } = useTheme();
@@ -96,6 +97,8 @@ export function Navbar() {
           </span>
 
           <InstallAppButton />
+
+          <ReportProblemButton />
 
           <button
             type="button"

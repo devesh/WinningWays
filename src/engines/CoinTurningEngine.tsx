@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { nimMul, nimSum } from '../math/impartial';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 type Coin = 'H' | 'T';
@@ -66,8 +67,11 @@ export function CoinTurningEngine({
   const [flipped1D, setFlipped1D] = useState<number[]>([]);
   const [flipped2D, setFlipped2D] = useState<string[]>([]);
   const [flipRev, setFlipRev] = useState<Record<string, number>>({});
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [headsPct, setHeadsPct] = useState(35);
   const lastDemoRef = useRef(demoTrigger);
   const flipTimerRef = useRef<number | null>(null);
+  const customStartRef = useRef<{ kind: '1d'; coins: Coin[] } | { kind: '2d'; grid: Coin[][] } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -75,19 +79,26 @@ export function CoinTurningEngine({
     };
   }, []);
 
-  const reset = () => {
+  const reset = (useCustom = true) => {
     if (flipTimerRef.current !== null) {
       clearTimeout(flipTimerRef.current);
       flipTimerRef.current = null;
     }
     setFlipped1D([]);
     setFlipped2D([]);
+    const cust = useCustom ? customStartRef.current : null;
     if (isTartan) {
-      const g = (tutorialPreset?.grid as Coin[][]) ?? DEFAULT_TARTAN_GRID;
+      const g =
+        cust?.kind === '2d'
+          ? cust.grid
+          : (tutorialPreset?.grid as Coin[][]) ?? DEFAULT_TARTAN_GRID;
       setGrid(g.map((r) => [...r]));
       setSelected2D([]);
     } else {
-      const row = (tutorialPreset?.coins as Coin[]) ?? DEFAULT_ROWS[variant] ?? DEFAULT_ROWS['turning-turtles'];
+      const row =
+        cust?.kind === '1d'
+          ? cust.coins
+          : (tutorialPreset?.coins as Coin[]) ?? DEFAULT_ROWS[variant] ?? DEFAULT_ROWS['turning-turtles'];
       setCoins([...row]);
       setSelected1D([]);
     }
@@ -96,7 +107,9 @@ export function CoinTurningEngine({
   };
 
   useEffect(() => {
-    reset();
+    setMakerOpen(false);
+    customStartRef.current = null;
+    reset(false);
   }, [game.id, tutorialPreset]);
 
   const maxTurnCount =
@@ -140,6 +153,10 @@ export function CoinTurningEngine({
     const sorted = [...indices].sort((a, b) => a - b);
     const nxt = [...coins];
     for (const idx of sorted) nxt[idx] = nxt[idx] === 'H' ? 'T' : 'H';
+    const nextNim = nimSum(
+      nxt.map((c, idx) => (c === 'H' ? coinGrundyWeight(variant, idx) : 0))
+    );
+    const isOpt = nimberVal === 0 || nextNim === 0;
     if (flipTimerRef.current !== null) clearTimeout(flipTimerRef.current);
     setCoins(nxt);
     setSelected1D([]);
@@ -154,13 +171,25 @@ export function CoinTurningEngine({
     if (done) setWinner(`Player ${turn === 'L' ? 1 : 2} wins!`);
     else setTurn((t) => (t === 'L' ? 'R' : 'L'));
     if (byUser && onMoveMade) {
-      onMoveMade({ action: done ? 'win' : 'flip', valid: true, isOptimal: true });
+      onMoveMade({
+        action: done ? 'win' : 'flip',
+        valid: true,
+        isOptimal: isOpt,
+        summary: `Flipped #${sorted.map((i) => i + 1).join(', #')}`,
+      });
     }
   };
 
   const commit2DFlip = (pts: Array<{ r: number; c: number }>, byUser: boolean) => {
     const nxt = grid.map((r) => [...r]);
     for (const p of pts) nxt[p.r][p.c] = nxt[p.r][p.c] === 'H' ? 'T' : 'H';
+    let nextNim = 0;
+    nxt.forEach((row, r) =>
+      row.forEach((cell, c) => {
+        if (cell === 'H') nextNim ^= nimMul(r, c);
+      })
+    );
+    const isOpt = nimberVal === 0 || nextNim === 0;
     const keys = pts.map((p) => `${p.r}-${p.c}`);
     if (flipTimerRef.current !== null) clearTimeout(flipTimerRef.current);
     setGrid(nxt);
@@ -176,7 +205,12 @@ export function CoinTurningEngine({
     if (!hasMoves) setWinner(`Player ${turn === 'L' ? 1 : 2} wins!`);
     else setTurn((t) => (t === 'L' ? 'R' : 'L'));
     if (byUser && onMoveMade) {
-      onMoveMade({ action: !hasMoves ? 'win' : 'flip', valid: true, isOptimal: true });
+      onMoveMade({
+        action: !hasMoves ? 'win' : 'flip',
+        valid: true,
+        isOptimal: isOpt,
+        summary: `Flipped 4 corners → *${nextNim}`,
+      });
     }
   };
 
@@ -222,7 +256,7 @@ export function CoinTurningEngine({
   };
 
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner) return;
+    if (!vsAI || turn !== 'R' || winner || makerOpen) return;
     const timer = setTimeout(() => {
       if (isTartan) {
         const mv = findBestMove() as Array<{ r: number; c: number }> | null;
@@ -249,7 +283,7 @@ export function CoinTurningEngine({
       }
     }, 380);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, coins, grid]);
+  }, [turn, vsAI, winner, coins, grid, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -269,24 +303,165 @@ export function CoinTurningEngine({
         winnerText={winner}
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
-        onReset={reset}
+        onReset={() => reset(true)}
+        makerOpen={makerOpen}
+        onToggleMaker={() => {
+          setSelected1D([]);
+          setSelected2D([]);
+          setMakerOpen((v) => !v);
+        }}
       />
+
+      {makerOpen && (
+        <GameMakerPanel
+          title={isTartan ? '2D Coin Grid Builder' : 'Coin Strip Builder'}
+          hint="Resize the coins, adjust Heads density, or click any coin below to flip H ↔ T manually."
+          onRandomize={() => {
+            if (isTartan) {
+              const nr = grid.length;
+              const nc = grid[0]?.length ?? 5;
+              const nextGrid: Coin[][] = Array.from({ length: nr }, () =>
+                Array.from({ length: nc }, () => (Math.random() * 100 < headsPct ? 'H' : 'T'))
+              );
+              const hasInnerH = nextGrid.some((rw, r) => r >= 1 && rw.some((c, ci) => ci >= 1 && c === 'H'));
+              if (!hasInnerH) nextGrid[nr - 1][nc - 1] = 'H';
+              customStartRef.current = { kind: '2d', grid: nextGrid };
+              setGrid(nextGrid);
+              setSelected2D([]);
+            } else {
+              const nextCoins: Coin[] = Array.from({ length: coins.length }, () =>
+                Math.random() * 100 < headsPct ? 'H' : 'T'
+              );
+              if (!nextCoins.includes('H')) nextCoins[nextCoins.length - 1] = 'H';
+              customStartRef.current = { kind: '1d', coins: nextCoins };
+              setCoins(nextCoins);
+              setSelected1D([]);
+            }
+            setTurn('L');
+            setWinner(null);
+          }}
+          onClear={() => {
+            if (isTartan) {
+              const cleared = grid.map((rw) => rw.map(() => 'T' as Coin));
+              customStartRef.current = { kind: '2d', grid: cleared };
+              setGrid(cleared);
+            } else {
+              const cleared: Coin[] = Array(coins.length).fill('T');
+              customStartRef.current = { kind: '1d', coins: cleared };
+              setCoins(cleared);
+            }
+            setTurn('L');
+            setWinner(null);
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            {isTartan ? (
+              <>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Rows ({grid.length}):</span>
+                  <input
+                    type="range"
+                    min={2}
+                    max={6}
+                    value={grid.length}
+                    onChange={(e) => {
+                      const nr = Number(e.target.value);
+                      const nc = grid[0]?.length ?? 5;
+                      const resized: Coin[][] = Array.from({ length: nr }, (_, r) =>
+                        Array.from({ length: nc }, (_, c) => grid[r]?.[c] ?? 'T')
+                      );
+                      customStartRef.current = { kind: '2d', grid: resized };
+                      setGrid(resized);
+                      setSelected2D([]);
+                    }}
+                    className="w-20"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Cols ({grid[0]?.length ?? 5}):</span>
+                  <input
+                    type="range"
+                    min={2}
+                    max={7}
+                    value={grid[0]?.length ?? 5}
+                    onChange={(e) => {
+                      const nc = Number(e.target.value);
+                      const resized: Coin[][] = grid.map((rw) =>
+                        Array.from({ length: nc }, (_, c) => rw[c] ?? 'T')
+                      );
+                      customStartRef.current = { kind: '2d', grid: resized };
+                      setGrid(resized);
+                      setSelected2D([]);
+                    }}
+                    className="w-20"
+                  />
+                </label>
+              </>
+            ) : (
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--ink-muted)]">Coins ({coins.length}):</span>
+                <input
+                  type="range"
+                  min={4}
+                  max={variant === 'mogul' ? 24 : 16}
+                  value={coins.length}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    const resized: Coin[] = Array.from({ length: n }, (_, i) => coins[i] ?? 'T');
+                    customStartRef.current = { kind: '1d', coins: resized };
+                    setCoins(resized);
+                    setSelected1D([]);
+                  }}
+                  className="w-28"
+                />
+              </label>
+            )}
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--ink-muted)]">Heads % ({headsPct}%):</span>
+              <input
+                type="range"
+                min={10}
+                max={80}
+                step={5}
+                value={headsPct}
+                onChange={(e) => setHeadsPct(Number(e.target.value))}
+                className="w-20"
+              />
+            </label>
+          </div>
+        </GameMakerPanel>
+      )}
 
       {isTartan ? (
         <div className="panel-subtle p-4 flex flex-col items-center gap-3">
           <div className="text-xs text-[var(--ink-muted)]">
-            Select the <strong>4 corners</strong> of any axis-aligned rectangle whose bottom-right corner shows <strong>H</strong>.
+            {makerOpen ? (
+              'Maker mode: click any coin below to toggle H ↔ T directly.'
+            ) : (
+              <>
+                Select the <strong>4 corners</strong> of any axis-aligned rectangle whose bottom-right corner shows <strong>H</strong>.
+              </>
+            )}
           </div>
           <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${grid[0].length}, 46px)` }}>
             {grid.map((row, r) =>
               row.map((cell, c) => {
-                const sel = selected2D.some((p) => p.r === r && p.c === c);
+                const sel = !makerOpen && selected2D.some((p) => p.r === r && p.c === c);
                 const flipPos = flipped2D.indexOf(`${r}-${c}`);
                 return (
                   <button
                     key={`2d-${r}-${c}-${flipRev[`2d-${r}-${c}`] ?? 0}`}
                     type="button"
                     onClick={() => {
+                      if (makerOpen) {
+                        const nxt = grid.map((rw, rr) =>
+                          rw.map((v, cc) => (rr === r && cc === c ? (v === 'H' ? 'T' : 'H') : v))
+                        );
+                        customStartRef.current = { kind: '2d', grid: nxt };
+                        setGrid(nxt);
+                        return;
+                      }
                       if (winner) return;
                       setSelected2D((prev) =>
                         sel
@@ -336,13 +511,19 @@ export function CoinTurningEngine({
 
           <div className="flex flex-wrap justify-center gap-2.5">
             {coins.map((c, idx) => {
-              const sel = selected1D.includes(idx);
+              const sel = !makerOpen && selected1D.includes(idx);
               const flipPos = flipped1D.indexOf(idx);
               return (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => {
+                    if (makerOpen) {
+                      const nxt = coins.map((v, i) => (i === idx ? (v === 'H' ? 'T' : 'H') : v));
+                      customStartRef.current = { kind: '1d', coins: nxt };
+                      setCoins(nxt);
+                      return;
+                    }
                     if (winner) return;
                     setSelected1D((prev) =>
                       sel ? prev.filter((x) => x !== idx) : [...prev, idx]

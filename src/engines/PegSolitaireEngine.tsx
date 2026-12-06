@@ -5,7 +5,18 @@ import {
   conwaySoldiersPagoda,
   pegSolitaireInvariants,
 } from '../math/specialized';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+
+type BoardType = 'english' | 'european' | 'mini';
+
+const BOARD_TYPES: BoardType[] = ['english', 'european', 'mini'];
+
+const BOARD_LABELS: Record<BoardType, string> = {
+  english: 'English (33)',
+  european: 'European (37)',
+  mini: 'Mini 5×5 (25)',
+};
 
 function isEnglishValid(r: number, c: number): boolean {
   if (r < 0 || r >= 7 || c < 0 || c >= 7) return false;
@@ -19,6 +30,64 @@ function isEuropeanValid(r: number, c: number): boolean {
   return true;
 }
 
+function isMiniValid(r: number, c: number): boolean {
+  return r >= 1 && r <= 5 && c >= 1 && c <= 5;
+}
+
+function isValidFor(bt: BoardType, r: number, c: number): boolean {
+  if (bt === 'english') return isEnglishValid(r, c);
+  if (bt === 'european') return isEuropeanValid(r, c);
+  return isMiniValid(r, c);
+}
+
+const ORTHO_DIRS: Array<[number, number]> = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+];
+
+/**
+ * Builds a guaranteed-solvable position: start from a single peg at the centre
+ * and apply random reverse jumps (peg at A, B and C empty in line A-B-C ->
+ * remove A, add B and C). Playing the forward jumps in reverse order solves it.
+ */
+function randomSolvablePosition(bt: BoardType, steps: number): Set<string> {
+  const s = new Set<string>(['3,3']);
+  for (let i = 0; i < steps; i++) {
+    const cands: Array<{ a: string; b: string; c: string }> = [];
+    for (const key of s) {
+      const [r, c] = key.split(',').map(Number);
+      for (const [dr, dc] of ORTHO_DIRS) {
+        const br = r + dr;
+        const bc = c + dc;
+        const cr = r + 2 * dr;
+        const cc = c + 2 * dc;
+        const bKey = `${br},${bc}`;
+        const cKey = `${cr},${cc}`;
+        if (
+          isValidFor(bt, br, bc) &&
+          isValidFor(bt, cr, cc) &&
+          !s.has(bKey) &&
+          !s.has(cKey)
+        ) {
+          cands.push({ a: key, b: bKey, c: cKey });
+        }
+      }
+    }
+    if (cands.length === 0) break;
+    const pick = cands[Math.floor(Math.random() * cands.length)];
+    s.delete(pick.a);
+    s.add(pick.b);
+    s.add(pick.c);
+  }
+  return s;
+}
+
+type CustomStart =
+  | { mode: 'solitaire'; boardType: BoardType; pegs: string[] }
+  | { mode: 'soldiers'; targetRow: number; soldiers: string[] };
+
 const SOLITAIRE_PRESETS = [
   { id: 'central', label: 'Central Solitaire (32 pegs)' },
   { id: 'cross', label: 'Cross (9 pegs)' },
@@ -31,7 +100,7 @@ const SOLDIER_PRESETS: Array<{ id: string; label: string; targetRow: number; peg
     id: 'row2',
     label: 'Reach Row 2 (4 soldiers)',
     targetRow: 2,
-    pegs: [[0, 0], [-1, 0], [0, -1], [-1, -1]],
+    pegs: [[0, 0], [-1, 0], [0, -1], [0, -2]],
   },
   {
     id: 'row3',
@@ -75,7 +144,7 @@ export function PegSolitaireEngine({
   const isSoldiers = game.variant === 'conways-soldiers';
 
   // Peg Solitaire state (7x7)
-  const [boardType, setBoardType] = useState<'english' | 'european'>('english');
+  const [boardType, setBoardType] = useState<BoardType>('english');
   const [presetId, setPresetId] = useState('central');
   const [pegs, setPegs] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<{ r: number; c: number } | null>(null);
@@ -85,7 +154,10 @@ export function PegSolitaireEngine({
   const [soldierPresetId, setSoldierPresetId] = useState('row2');
   const [targetRow, setTargetRow] = useState(2);
   const [soldiers, setSoldiers] = useState<Set<string>>(new Set());
-  const [setupMode, setSetupMode] = useState(false);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [targetSteps, setTargetSteps] = useState(8);
+  const [armyCount, setArmyCount] = useState(8);
+  const customStartRef = useRef<CustomStart | null>(null);
   const [lastJump, setLastJump] = useState<{
     fr: number;
     fc: number;
@@ -119,7 +191,7 @@ export function PegSolitaireEngine({
     setPresetId(pid);
     setBoardType(bt);
     const s = new Set<string>();
-    const valid = bt === 'english' ? isEnglishValid : isEuropeanValid;
+    const valid = (r: number, c: number) => isValidFor(bt, r, c);
     if (pid === 'central') {
       for (let r = 0; r < 7; r++) {
         for (let c = 0; c < 7; c++) {
@@ -148,10 +220,88 @@ export function PegSolitaireEngine({
     setSoldiers(new Set(p.pegs.map(([r, c]) => `${r},${c}`)));
     setSelected(null);
     setUndoStack([]);
-    setSetupMode(false);
+  };
+
+  /** Restores the custom start position (if any). Returns true when restored. */
+  const restoreCustomStart = (): boolean => {
+    const cs = customStartRef.current;
+    if (!cs) return false;
+    clearJumpAnim();
+    if (cs.mode === 'solitaire') {
+      if (isSoldiers) return false;
+      setBoardType(cs.boardType);
+      setPegs(new Set(cs.pegs));
+    } else {
+      if (!isSoldiers) return false;
+      setTargetRow(cs.targetRow);
+      setSoldiers(new Set(cs.soldiers));
+    }
+    setSelected(null);
+    setUndoStack([]);
+    return true;
+  };
+
+  /** Applies a maker edit: updates the position, saves it as the custom start, resets history. */
+  const commitSolitaireEdit = (nextPegs: Set<string>, bt: BoardType = boardType) => {
+    clearJumpAnim();
+    setBoardType(bt);
+    setPegs(nextPegs);
+    setSelected(null);
+    setUndoStack([]);
+    customStartRef.current = { mode: 'solitaire', boardType: bt, pegs: Array.from(nextPegs) };
+  };
+
+  const commitSoldiersEdit = (nextSoldiers: Set<string>, tRow: number = targetRow) => {
+    clearJumpAnim();
+    setTargetRow(tRow);
+    setSoldiers(nextSoldiers);
+    setSelected(null);
+    setUndoStack([]);
+    customStartRef.current = { mode: 'soldiers', targetRow: tRow, soldiers: Array.from(nextSoldiers) };
+  };
+
+  /** Changes board shape while keeping only pegs that are valid on the new board. */
+  const switchMakerBoard = (bt: BoardType) => {
+    setBoardType(bt);
+    setPegs((prev) => {
+      const next = new Set<string>();
+      for (const key of prev) {
+        const [r, c] = key.split(',').map(Number);
+        if (isValidFor(bt, r, c)) next.add(key);
+      }
+      return next;
+    });
+    setSelected(null);
+    setUndoStack([]);
+  };
+
+  const finishMaker = () => {
+    if (isSoldiers) commitSoldiersEdit(new Set(soldiers), targetRow);
+    else commitSolitaireEdit(new Set(pegs), boardType);
+    setMakerOpen(false);
+  };
+
+  const randomizeMaker = () => {
+    if (isSoldiers) {
+      const cells: string[] = [];
+      for (let r = -4; r <= 0; r++) {
+        for (let c = -4; c <= 4; c++) cells.push(`${r},${c}`);
+      }
+      for (let i = cells.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cells[i], cells[j]] = [cells[j], cells[i]];
+      }
+      const count = Math.max(2, Math.min(20, armyCount));
+      commitSoldiersEdit(new Set(cells.slice(0, count)), targetRow);
+    } else {
+      const steps = Math.max(4, Math.min(14, targetSteps));
+      commitSolitaireEdit(randomSolvablePosition(boardType, steps), boardType);
+    }
   };
 
   useEffect(() => {
+    setMakerOpen(false);
+    customStartRef.current = null;
     if (isSoldiers) {
       if (tutorialPreset?.soldiers) {
         setSoldiers(new Set(tutorialPreset.soldiers as string[]));
@@ -174,7 +324,7 @@ export function PegSolitaireEngine({
 
   const isCellAllowed = (r: number, c: number) => {
     if (isSoldiers) return r >= -4 && r <= 5 && c >= -4 && c <= 4;
-    return boardType === 'english' ? isEnglishValid(r, c) : isEuropeanValid(r, c);
+    return isValidFor(boardType, r, c);
   };
 
   const jumpTargetsFor = (r: number, c: number) => {
@@ -241,7 +391,7 @@ export function PegSolitaireEngine({
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
       lastDemoRef.current = demoTrigger;
-      if (allLegalJumps.length > 0) {
+      if (!makerOpen && allLegalJumps.length > 0) {
         const j = allLegalJumps[0];
         performJump(j.fr, j.fc, j.tr, j.tc, j.mr, j.mc, true);
       }
@@ -269,7 +419,9 @@ export function PegSolitaireEngine({
     return conwaySoldiersPagoda(list, targetRow, 0);
   }, [isSoldiers, soldiers, targetRow]);
 
-  const reachedGoal = isSoldiers
+  const reachedGoal = makerOpen
+    ? false
+    : isSoldiers
     ? Array.from(soldiers).some((k) => Number(k.split(',')[0]) >= targetRow)
     : pegs.size === 1;
 
@@ -279,7 +431,7 @@ export function PegSolitaireEngine({
       : pegs.has('3,3')
         ? 'Solved! Single peg left right in the center (3,3)!'
         : 'Solved! Only 1 peg remaining!'
-    : !setupMode && allLegalJumps.length === 0
+    : !makerOpen && allLegalJumps.length === 0
       ? `No jumps remaining (${activeSet.size} pegs left).`
       : null;
 
@@ -303,7 +455,15 @@ export function PegSolitaireEngine({
           setSelected(null);
         }}
         canUndo={undoStack.length > 0}
-        onReset={() => (isSoldiers ? initSoldiers(soldierPresetId) : initSolitaire(presetId, boardType))}
+        onReset={() => {
+          if (!restoreCustomStart()) {
+            if (isSoldiers) initSoldiers(soldierPresetId);
+            else initSolitaire(presetId, boardType);
+          }
+        }}
+        makerOpen={makerOpen}
+        onToggleMaker={() => setMakerOpen((m) => !m)}
+        makerLabel="Game Maker"
         presets={
           isSoldiers
             ? SOLDIER_PRESETS.map((p) => ({ id: p.id, label: p.label }))
@@ -312,19 +472,9 @@ export function PegSolitaireEngine({
         selectedPreset={isSoldiers ? soldierPresetId : presetId}
         onSelectPreset={(id) => (isSoldiers ? initSoldiers(id) : initSolitaire(id, boardType))}
         extraControls={
-          isSoldiers ? (
-            <button
-              type="button"
-              onClick={() => setSetupMode((m) => !m)}
-              className={`text-xs px-2.5 py-1 rounded border ml-auto ${
-                setupMode ? 'bg-amber-500 text-white border-transparent' : 'bg-[var(--surface-alt)] border-[var(--border)]'
-              }`}
-            >
-              {setupMode ? 'Done Placing' : 'Edit Soldiers Below Line'}
-            </button>
-          ) : (
+          isSoldiers ? undefined : (
             <div className="inline-flex rounded border border-[var(--border)] overflow-hidden ml-auto">
-              {(['english', 'european'] as const).map((bt) => (
+              {BOARD_TYPES.map((bt) => (
                 <button
                   key={bt}
                   type="button"
@@ -340,6 +490,92 @@ export function PegSolitaireEngine({
           )
         }
       />
+
+      {makerOpen && (
+        <GameMakerPanel
+          title={isSoldiers ? "Conway's Soldiers Position Maker" : 'Peg Solitaire Position Maker'}
+          hint={
+            isSoldiers
+              ? 'Place soldiers below the frontier line, then jump them up the board.'
+              : 'Toggle holes, pick a board shape, or roll a guaranteed-solvable position.'
+          }
+          onRandomize={randomizeMaker}
+          onClear={() => {
+            clearJumpAnim();
+            if (isSoldiers) setSoldiers(new Set());
+            else setPegs(new Set());
+            setSelected(null);
+            setUndoStack([]);
+          }}
+          onDone={finishMaker}
+        >
+          {isSoldiers ? (
+            <>
+              <label className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">Target row:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={targetRow}
+                  onChange={(e) =>
+                    setTargetRow(Math.max(1, Math.min(5, Number(e.target.value) || 1)))
+                  }
+                  className="w-16 px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface)]"
+                />
+                <span className="text-[var(--ink-muted)]">Reach this row to win.</span>
+              </label>
+              <label className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">Random army size:</span>
+                <input
+                  type="range"
+                  min={2}
+                  max={20}
+                  value={armyCount}
+                  onChange={(e) => setArmyCount(Number(e.target.value))}
+                />
+                <span className="font-mono">{armyCount}</span>
+              </label>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">Board shape:</span>
+                {BOARD_TYPES.map((bt) => (
+                  <button
+                    key={bt}
+                    type="button"
+                    onClick={() => switchMakerBoard(bt)}
+                    className={`px-2.5 py-1 rounded-md border transition-colors ${
+                      boardType === bt
+                        ? 'bg-[var(--left)] text-white border-transparent'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] hover:border-[var(--left)]'
+                    }`}
+                  >
+                    {BOARD_LABELS[bt]}
+                  </button>
+                ))}
+              </div>
+              <label className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">Random position difficulty:</span>
+                <input
+                  type="range"
+                  min={4}
+                  max={14}
+                  value={targetSteps}
+                  onChange={(e) => setTargetSteps(Number(e.target.value))}
+                />
+                <span className="font-mono">{targetSteps} reverse jumps</span>
+              </label>
+            </>
+          )}
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            {isSoldiers
+              ? 'Click cells below the red frontier line to add or remove soldiers.'
+              : 'Click any hole on the board to add or remove a peg.'}
+          </p>
+        </GameMakerPanel>
+      )}
 
       {!isSoldiers ? (
         <div className="panel-subtle p-4 flex flex-col items-center gap-2">
@@ -365,6 +601,17 @@ export function PegSolitaireEngine({
                     key={`${r}-${c}`}
                     type="button"
                     onClick={() => {
+                      if (makerOpen) {
+                        clearJumpAnim();
+                        const key = `${r},${c}`;
+                        const nxt = new Set(pegs);
+                        if (nxt.has(key)) nxt.delete(key);
+                        else nxt.add(key);
+                        setPegs(nxt);
+                        setSelected(null);
+                        setUndoStack([]);
+                        return;
+                      }
                       if (jumpTgt && selected) {
                         performJump(selected.r, selected.c, r, c, jumpTgt.midR, jumpTgt.midC, true);
                       } else if (hasPeg) {
@@ -459,7 +706,7 @@ export function PegSolitaireEngine({
                           key={key}
                           type="button"
                           onClick={() => {
-                            if (setupMode) {
+                            if (makerOpen) {
                               if (r > 0) return;
                               clearJumpAnim();
                               const nxt = new Set(soldiers);
