@@ -3,6 +3,7 @@ import { BookOpen, FlaskConical, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useProgress } from '../context/ProgressContext';
 import { CATALOG } from '../data/catalog';
+import { InstallAppButton } from './InstallAppButton';
 
 export function Navbar() {
   const { dark, toggleTheme } = useTheme();
@@ -59,6 +60,8 @@ export function Navbar() {
           <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono bg-[var(--surface-alt)] border border-[var(--border)] text-[var(--ink-muted)]">
             {masteredCount}/{CATALOG.length} mastered
           </span>
+
+          <InstallAppButton />
 
           <button
             type="button"

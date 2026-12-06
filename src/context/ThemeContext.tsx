@@ -23,6 +23,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (dark) root.classList.add('dark');
     else root.classList.remove('dark');
     window.localStorage.setItem('winning-ways-theme', dark ? 'dark' : 'light');
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', dark ? '#0b1220' : '#faf7f2');
+    }
   }, [dark]);
 
   return (
