@@ -38,18 +38,18 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'hb-s1',
       title: '1. Balancing Opposite Edges',
-      body: 'Here stand two single grounded stalks: one Blue (moves only for Left) and one Red (moves only for Right). Test what happens whoever moves first.\n\nNotation used throughout the atlas: a game is written `{ ℒ | ℛ }`, where `ℒ` lists Left’s options (also written `G^L`) and `ℛ` lists Right’s options (`G^R`). An empty side means that player has no options at all. That is different from having `0` as an option: the zero game is `0 = { | }` (neither player can move, so whoever must move loses), while `{0 | } = +1` (Left can move to `0`, but Right has no move) and `{ | 0} = −1` (the mirror). The star `* = {0 | 0}` is a first-player win, and `G + H` is the sum of two games played side by side. A `P-position` is a previous-player win (whoever must move loses); an `N-position` is a next-player win.\n\n**The copycat principle (Tweedledum–Tweedledee).** If a position is two mirror-image halves, answer every move in one half with the identical mirrored move in the other. After each pair of moves the position is symmetric again, so you are guaranteed a reply. In a finite game your opponent must run out of moves first — so the copier wins. Tweedledum and Tweedledee are the identical twins: whatever one does, the other does too.',
+      body: 'Here stand two single grounded stalks: one Blue (moves only for Left) and one Red (moves only for Right). Play it out mentally: whoever moves first, what should the other player do?',
       preset: HB_PAIR_PRESET,
       socratic: {
         question: 'In Blue + Red, who wins under best play regardless of who goes first?',
         options: [
-          'Whoever moves SECOND always wins (total value = 0)',
+          'Whoever moves SECOND always wins',
           'Left always wins because Blue is listed first',
           'Whoever moves FIRST always wins',
         ],
         correctIndex: 0,
         correctExplanation:
-          'Whatever edge the first player chops, the second player mirrors on the opposite color. The two stalks are exact mirror halves, so after every reply the position is symmetric again: the copier always has an answer and can never be the first to run out of moves. Equal opposite stalks cancel to 0 (Tweedledum–Tweedledee).',
+          'Whatever edge the first player chops, the second player mirrors on the opposite color. After every pair of moves the board is symmetric again, so the second player always has a reply and the first player runs out of moves first. This copy-the-opponent idea is the Tweedledum–Tweedledee principle. A game where the second player wins is called a `P-position` (`P` for previous-player win).',
         followUp: {
           prompt: 'Suppose Left goes first and chops the Blue edge. What remains on the ground?',
           options: [
@@ -62,41 +62,42 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           wrongFeedback: 'Chopping a grounded Blue edge never affects a separate grounded Red stalk.',
         },
         directExplanation:
-          'A single grounded Blue edge = +1 and a single grounded Red edge = −1. Copycat proves (+1) + (−1) = 0: after your opponent moves in one half, mirror it in the other. The symmetric position repeats until they run out of moves, so the second player always wins.',
-        discoveredTakeaway: 'B = {0 | } = +1,   R = { | 0} = −1,   (+1) + (−1) = 0 (P-position): if you can always mirror your opponent’s move, you can’t lose!',
+          'A single grounded Blue edge gives Left one free move and a single grounded Red edge gives Right one free move; together they balance exactly. In a balanced game the second player wins by copying: a P-position.',
+        discoveredTakeaway:
+          'Blue + Red is balanced (a P-position): after your opponent moves, copy them in the mirrored component.',
       },
     },
     {
       id: 'hb-notation',
-      title: '2. Describing a Position in `{ ℒ | ℛ }` Form',
-      body: 'The board shows one grounded Blue edge. Left can chop it; Right cannot chop anything. Describe this position using the full game notation.',
+      title: '2. Writing a Position as `{ ℒ | ℛ }`',
+      body: 'Look at the single grounded Blue edge. Left can chop it, leaving the empty board. The empty board has no moves for either player, so it is called `0`. Right has nothing to chop at all.\n\nWe write a position as `{ ℒ | ℛ }`: `ℒ` lists the positions Left can move to and `ℛ` lists the positions Right can move to. An empty side means that player has no options. The empty board is therefore `0 = { | }`. On this board, Left’s only option is `0`, and Right’s side is empty.',
       preset: HB_SINGLE_BLUE_PRESET,
       socratic: {
-        question: 'Type the position in `{ ℒ | ℛ }` form (for example `{0 | 0}`).',
+        question: 'Type this board in `{ ℒ | ℛ }` form.',
         text: {
           accepted: ['{0 | }', '{0|}'],
           placeholder: '{ … | … }',
-          hint: 'Chopping the Blue edge leaves the empty board `0`, and Right has no options at all.',
+          hint: 'Left’s only option is the empty board `0`. Right has no options, so that side is empty.',
         },
         correctExplanation:
-          '`{0 | }` records Left’s only option (`0`) and Right’s empty option list. It equals `+1`, but it is NOT the zero game: `0` itself is `{ | }`, with no options for either player.',
+          '`{0 | }` records Left’s only option (`0`) and Right’s empty option list. It is not the zero game: `0` itself is `{ | }`, with no options for either player.',
         followUp: {
-          prompt: 'After Left chops the only Blue edge, what remains, and what can Right do?',
+          prompt: 'What position is described by `{ | 0}`?',
           options: [
-            'The empty board `0`; Right has no move',
-            'A grounded Red edge; Right can move',
-            'The same Blue edge; Right can chop it',
+            'A single grounded Red edge (Right can move to `0`, Left cannot)',
+            'The empty board',
+            'A single grounded Blue edge',
           ],
           correctIndex: 0,
           correctFeedback:
-            'Exactly: Left’s move leads to `0`, so the original position is `{0 | }` — Left has an option, Right has none.',
+            'Yes: the empty side is Left’s, so only Right has a move. That is the mirror of the Blue edge.',
           wrongFeedback:
-            'Chopping a Blue edge removes it and everything above it. What is left on the ground?',
+            'Read the sides in order: the left side lists Left’s options and the right side lists Right’s.',
         },
         directExplanation:
-          'In `{ ℒ | ℛ }`, here `ℒ = {0}` and `ℛ = ∅`, so the position is `{0 | } = +1`. The zero game is `{ | }`, where both sides are empty.',
+          'Here `ℒ = {0}` and `ℛ = ∅`, giving `{0 | }`. The mirror `{ | 0}` describes a Red edge. The zero game is `{ | }`, where both sides are empty.',
         discoveredTakeaway:
-          '`{0 | } = +1` is NOT `0 = { | }`: having an option to `0` is different from having no options!',
+          '`{ ℒ | ℛ }` lists moves, not values: `{ | } = 0`, `{0 | }` has a move for Left, and `{ | 0}` has a move for Right.',
       },
     },
     {
@@ -238,7 +239,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'How many legal moves exist for Left or Right in [·, L, R, ·]?',
         options: [
           'Two moves (one backward slide each)',
-          'One jump each (*)',
+          'One jump each',
           'Zero moves for either player — value is 0',
         ],
         correctIndex: 2,
@@ -355,7 +356,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         ],
         correctIndex: 0,
         correctExplanation:
-          'From [R, L, ·], Left slides L(1→2)→[R, ·, L] (= 0), so [R, L, ·] = +1! Therefore [·, L, R] = { | 1} = 0 by Conway’s Simplicity Rule, giving [L, ·, R] = {0 | 0} = *!',
+          'From [R, L, ·], Left slides L(1→2)→[R, ·, L] (= 0), so [R, L, ·] = +1! Therefore [·, L, R] = { | 1} = 0 by Conway’s Simplicity Rule, giving [L, ·, R] = {0 | 0} = *! The star `* = {0 | 0}` is a first-player win: either player moves to `0`, leaving the other with no move.',
         followUp: {
           prompt: 'Look at [R, L, ·]: R at index 0 is stuck against the left wall, and square 2 is empty in front of L(1). What is [R, L, ·] worth?',
           options: ['0 (nobody can move)', '+1 (Left moves to 0; Right has no moves)'],
@@ -1101,7 +1102,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'sbg-s4',
       title: '4. Claim the Center on the 5-Seat Bench',
-      body: 'Face an empty 5-chair bench (`[·, ·, ·, ·, ·]`). Its value is hot (`{{3 | 0}, 1 | {0 | −3}, −1}` — an N-position where Left moving first wins)! Only ONE chair maximizes Left’s dominance!',
+      body: 'Face an empty 5-chair bench (`[·, ·, ·, ·, ·]`). Its value is hot (`{{3 | 0}, 1 | {0 | −3}, −1}` — an `N-position`, meaning the next player has a winning move, and here Left moving first wins)! Only ONE chair maximizes Left’s dominance!',
       preset: { cells: ['.', '.', '.', '.', '.'] },
       requireOptimalMove: true,
       taskPrompt: 'Seat Left’s winning Blue guest on the 5-chair bench!',
@@ -1179,7 +1180,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'sc-s3',
       title: '3. Checkpoint: Reversible Moves in {G^L | G^R}',
-      body: 'Recall how Conway defines canonical reduction in Chapter 3 of Winning Ways.',
+      body: 'Recall how Conway defines canonical reduction in Chapter 3 of Winning Ways. We write `G^L` for a typical Left option and `G^R` for a typical Right option, so `G = {G^L | G^R}` lists them.',
       preset: { cells: ['.', '.', '.', '.', '.', '.'] },
       socratic: {
         question: 'When simplifying `{G^L | G^R}`, when may we bypass (reverse) a Left option `A ∈ G^L`?',
