@@ -136,6 +136,7 @@ export function ThermographSvg({
           strokeDasharray="2 3"
           strokeWidth={1}
           opacity={0.7}
+          style={{ transition: 'all 260ms ease-out' }}
         />
 
         {/* Left Wall (Blue) */}
@@ -145,6 +146,7 @@ export function ThermographSvg({
           strokeWidth={2.5}
           strokeLinejoin="round"
           points={toPoints(thermo.leftWall)}
+          style={{ transition: 'all 260ms ease-out' }}
         />
         {/* Right Wall (Red) */}
         <polyline
@@ -153,6 +155,7 @@ export function ThermographSvg({
           strokeWidth={2.5}
           strokeLinejoin="round"
           points={toPoints(thermo.rightWall)}
+          style={{ transition: 'all 260ms ease-out' }}
         />
 
         {/* Mast intersection dot */}
@@ -163,6 +166,7 @@ export function ThermographSvg({
           fill="var(--gold)"
           stroke="var(--surface)"
           strokeWidth={1.5}
+          style={{ transition: 'cx 260ms ease-out, cy 260ms ease-out' }}
         />
       </svg>
     </div>

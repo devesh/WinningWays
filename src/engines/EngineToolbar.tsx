@@ -37,11 +37,14 @@ export function EngineToolbar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {winnerText ? (
-            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
+            <span className="animate-ww-winner px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
               {winnerText}
             </span>
           ) : (
-            <span className={`text-sm font-semibold ${turnColorClass}`}>{turnLabel}</span>
+            <span className={`inline-flex items-center gap-2 text-sm font-semibold ${turnColorClass}`}>
+              <span className="w-2 h-2 rounded-full bg-current animate-pulse shrink-0" aria-hidden="true" />
+              <span>{turnLabel}</span>
+            </span>
           )}
         </div>
 

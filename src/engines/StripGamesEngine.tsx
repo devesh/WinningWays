@@ -134,8 +134,34 @@ export function StripGamesEngine({
   const [history, setHistory] = useState<string[]>([]);
   const [winner, setWinner] = useState<string | null>(null);
   const [visitedStates, setVisitedStates] = useState<Map<string, number>>(new Map());
+  const [coinAnim, setCoinAnim] = useState<{ from: number; to: number; isJump: boolean; seq: number } | null>(null);
+  const [northcottAnim, setNorthcottAnim] = useState<{
+    rIdx: number;
+    fromX: number;
+    toX: number;
+    player: 'L' | 'R';
+    seq: number;
+  } | null>(null);
+  const [stairAnim, setStairAnim] = useState<{ fromIdx: number; toIdx: number; delta: number; seq: number } | null>(
+    null
+  );
+  const [stripAnim, setStripAnim] = useState<{
+    seq: number;
+    kind: 'hop' | 'slide-l' | 'slide-r' | 'place' | 'topple';
+    fromIdx?: number;
+    toIdx?: number;
+    fromCell?: StripCell;
+    placedIndices?: number[];
+    toppled?: Array<{ idx: number; cell: StripCell; dir: 'L' | 'R'; order: number }>;
+  } | null>(null);
 
   const lastDemoRef = useRef(demoTrigger);
+  const animTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleAnimClear = (fn: () => void, ms = 480) => {
+    if (animTimerRef.current) clearTimeout(animTimerRef.current);
+    animTimerRef.current = setTimeout(fn, ms);
+  };
 
   const loadPreset = (p: StripPreset) => {
     setPresetId(p.id);
@@ -150,6 +176,10 @@ export function StripGamesEngine({
     setHistory([]);
     setWinner(null);
     setVisitedStates(new Map());
+    setCoinAnim(null);
+    setNorthcottAnim(null);
+    setStairAnim(null);
+    setStripAnim(null);
   };
 
   useEffect(() => {
@@ -434,6 +464,49 @@ export function StripGamesEngine({
     return null;
   }, [variant, coins, rows, stairs, trafficNode]);
 
+  const triggerStripAnim = (prevBoard: StripCell[], nextBoard: StripCell[], mv: { idx: number; target?: number }) => {
+    const seq = Date.now();
+    if (variant === 'toppling-dominoes') {
+      const dir: 'L' | 'R' = mv.target === 0 ? 'L' : 'R';
+      const toppled: Array<{ idx: number; cell: StripCell; dir: 'L' | 'R'; order: number }> = [];
+      if (dir === 'L') {
+        for (let k = mv.idx; k >= 0; k--) {
+          if (prevBoard[k] !== '.') toppled.push({ idx: k, cell: prevBoard[k], dir: 'L', order: mv.idx - k });
+        }
+      } else {
+        for (let k = mv.idx; k < prevBoard.length; k++) {
+          if (prevBoard[k] !== '.') toppled.push({ idx: k, cell: prevBoard[k], dir: 'R', order: k - mv.idx });
+        }
+      }
+      setStripAnim({ seq, kind: 'topple', toppled });
+      scheduleAnimClear(() => setStripAnim(null), 540);
+      return;
+    }
+    if (variant === 'seating-boys-girls' || variant === 'seating-couples' || variant === 'treblecross') {
+      const placedIndices: number[] = [];
+      for (let i = 0; i < nextBoard.length; i++) {
+        if (prevBoard[i] !== nextBoard[i]) placedIndices.push(i);
+      }
+      setStripAnim({ seq, kind: 'place', placedIndices });
+      scheduleAnimClear(() => setStripAnim(null), 350);
+      return;
+    }
+    if (mv.target !== undefined && mv.target >= 0) {
+      const isHop =
+        (variant === 'toads-and-frogs' || variant === 'backsliding-toads') &&
+        Math.abs(mv.target - mv.idx) >= 2;
+      const kind = isHop ? 'hop' : mv.target > mv.idx ? 'slide-r' : 'slide-l';
+      setStripAnim({
+        seq,
+        kind,
+        fromIdx: mv.idx,
+        toIdx: mv.target,
+        fromCell: prevBoard[mv.idx],
+      });
+      scheduleAnimClear(() => setStripAnim(null), 420);
+    }
+  };
+
   const commitState = (nextFn: () => void, stateKey: string, logText: string, byUser: boolean, isOpt = true, isWin = false) => {
     const count = (visitedStates.get(stateKey) ?? 0) + 1;
     const nextMap = new Map(visitedStates);
@@ -473,13 +546,17 @@ export function StripGamesEngine({
           // If dollar reaches 0 in Silver Dollar, wait: in Winning Ways Ch. 15 you can also pocket the Silver Dollar when it's at 0, or simply 0 is leftmost square!
           out.push({
             label: `Coin ${pos}→${to}`,
-            apply: () =>
+            apply: () => {
+              const jumped = variant === 'welter' && coins.some((c) => c > to && c < pos);
+              setCoinAnim({ from: pos, to, isJump: jumped, seq: Date.now() });
+              scheduleAnimClear(() => setCoinAnim(null), 420);
               commitState(
                 () => setCoins(nxt),
                 nxt.join(','),
                 `Moved coin ${pos} → ${to}`,
                 true
-              ),
+              );
+            },
           });
         }
       });
@@ -494,7 +571,11 @@ export function StripGamesEngine({
             const nxt = rows.map((rw, i) => (i === rIdx ? { ...rw, l: x } : rw));
             out.push({
               label: `Row ${rIdx + 1}: L ${row.l}→${x}`,
-              apply: () => commitState(() => setRows(nxt), JSON.stringify(nxt), `L moved row ${rIdx + 1} to ${x}`, true),
+              apply: () => {
+                setNorthcottAnim({ rIdx, fromX: row.l, toX: x, player: 'L', seq: Date.now() });
+                scheduleAnimClear(() => setNorthcottAnim(null), 420);
+                commitState(() => setRows(nxt), JSON.stringify(nxt), `L moved row ${rIdx + 1} to ${x}`, true);
+              },
             });
           }
         } else {
@@ -503,7 +584,11 @@ export function StripGamesEngine({
             const nxt = rows.map((rw, i) => (i === rIdx ? { ...rw, r: x } : rw));
             out.push({
               label: `Row ${rIdx + 1}: R ${row.r}→${x}`,
-              apply: () => commitState(() => setRows(nxt), JSON.stringify(nxt), `R moved row ${rIdx + 1} to ${x}`, true),
+              apply: () => {
+                setNorthcottAnim({ rIdx, fromX: row.r, toX: x, player: 'R', seq: Date.now() });
+                scheduleAnimClear(() => setNorthcottAnim(null), 420);
+                commitState(() => setRows(nxt), JSON.stringify(nxt), `R moved row ${rIdx + 1} to ${x}`, true);
+              },
             });
           }
         }
@@ -519,7 +604,11 @@ export function StripGamesEngine({
           if (sIdx > 0) nxt[sIdx - 1] += k;
           out.push({
             label: `Step ${sIdx + 1}: move ${k} down`,
-            apply: () => commitState(() => setStairs(nxt), nxt.join(','), `Moved ${k} from step ${sIdx + 1}`, true),
+            apply: () => {
+              setStairAnim({ fromIdx: sIdx, toIdx: sIdx - 1, delta: k, seq: Date.now() });
+              scheduleAnimClear(() => setStairAnim(null), 540);
+              commitState(() => setStairs(nxt), nxt.join(','), `Moved ${k} from step ${sIdx + 1}`, true);
+            },
           });
         }
       });
@@ -548,6 +637,7 @@ export function StripGamesEngine({
           variant === 'treblecross'
             ? hasThreeX(m.next)
             : getStripMovesFor(m.next, turn === 'L' ? 'R' : 'L').length === 0;
+        triggerStripAnim(cells, m.next, m);
         commitState(() => setCells(m.next), m.next.join(''), m.label, true, true, isWin);
       },
     }));
@@ -653,19 +743,23 @@ export function StripGamesEngine({
                   onClick={() => {
                     if (winner) return;
                     if (isTarget && selectedIdx !== null) {
+                      const fromPos = coins[selectedIdx];
                       const nxt = [...coins];
                       nxt[selectedIdx] = sq;
+                      const jumped = variant === 'welter' && coins.some((c) => c > sq && c < fromPos);
+                      setCoinAnim({ from: fromPos, to: sq, isJump: jumped, seq: Date.now() });
+                      scheduleAnimClear(() => setCoinAnim(null), 420);
                       commitState(
                         () => setCoins(nxt),
                         nxt.join(','),
-                        `Moved coin ${coins[selectedIdx]} → ${sq}`,
+                        `Moved coin ${fromPos} → ${sq}`,
                         true
                       );
                     } else if (coinAtSq.length > 0) {
                       setSelectedIdx(coinAtSq[0]);
                     }
                   }}
-                  className={`w-11 h-14 rounded-lg border-2 flex flex-col items-center justify-center transition-all ${
+                  className={`relative w-11 h-14 rounded-lg border-2 flex flex-col items-center justify-center transition-all ${
                     isSelected
                       ? 'border-amber-500 bg-amber-100 dark:bg-amber-950/60 scale-105'
                       : isTarget
@@ -674,9 +768,22 @@ export function StripGamesEngine({
                   }`}
                 >
                   <span className="text-[10px] font-mono text-[var(--ink-muted)]">{sq}</span>
+                  {coinAnim?.from === sq && coinAtSq.length === 0 && (
+                    <span
+                      key={`ghost-${coinAnim.seq}`}
+                      className="w-6 h-6 rounded-full bg-slate-300/60 dark:bg-slate-600/60 animate-ww-trail-fade"
+                    />
+                  )}
                   {coinAtSq.length > 0 && (
                     <span
+                      key={coinAnim?.to === sq ? `coin-${sq}-${coinAnim.seq}` : `coin-${sq}`}
                       className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-sm ${
+                        coinAnim?.to === sq
+                          ? coinAnim.isJump
+                            ? 'animate-ww-hop-arc'
+                            : 'animate-ww-slide-in-left'
+                          : ''
+                      } ${
                         coinAtSq.includes(dollarIdx)
                           ? 'bg-amber-400 text-amber-950 border border-amber-700'
                           : 'bg-slate-300 dark:bg-slate-600 text-[var(--ink)]'
@@ -714,6 +821,9 @@ export function StripGamesEngine({
                     type="button"
                     disabled={!canMoveHere}
                     onClick={() => {
+                      const fromX = turn === 'L' ? rw.l : rw.r;
+                      setNorthcottAnim({ rIdx, fromX, toX: x, player: turn, seq: Date.now() });
+                      scheduleAnimClear(() => setNorthcottAnim(null), 420);
                       const nxt = rows.map((o, i) =>
                         i === rIdx ? (turn === 'L' ? { ...o, l: x } : { ...o, r: x }) : o
                       );
@@ -726,15 +836,37 @@ export function StripGamesEngine({
                     }}
                     className={`w-10 h-10 rounded-md border flex items-center justify-center font-bold text-xs ${
                       isL
-                        ? 'bg-blue-600 text-white border-blue-800'
+                        ? `bg-blue-600 text-white border-blue-800 ${
+                            northcottAnim?.rIdx === rIdx && northcottAnim.toX === x && northcottAnim.player === 'L'
+                              ? northcottAnim.toX > northcottAnim.fromX
+                                ? 'animate-ww-slide-in-right'
+                                : 'animate-ww-slide-in-left'
+                              : ''
+                          }`
                         : isR
-                          ? 'bg-red-600 text-white border-red-800'
+                          ? `bg-red-600 text-white border-red-800 ${
+                              northcottAnim?.rIdx === rIdx && northcottAnim.toX === x && northcottAnim.player === 'R'
+                                ? northcottAnim.toX > northcottAnim.fromX
+                                  ? 'animate-ww-slide-in-right'
+                                  : 'animate-ww-slide-in-left'
+                                : ''
+                            }`
                           : canMoveHere
                             ? 'bg-[var(--surface)] border-[var(--border)] hover:border-amber-500 cursor-pointer'
                             : 'bg-[var(--surface)] border-[var(--border)] opacity-50'
                     }`}
                   >
-                    {isL ? 'L' : isR ? 'R' : x}
+                    {isL ? (
+                      'L'
+                    ) : isR ? (
+                      'R'
+                    ) : northcottAnim?.rIdx === rIdx && northcottAnim.fromX === x ? (
+                      <span key={`ng-${northcottAnim.seq}`} className="animate-ww-trail-fade opacity-60">
+                        {northcottAnim.player}
+                      </span>
+                    ) : (
+                      x
+                    )}
                   </button>
                 );
               })}
@@ -749,13 +881,36 @@ export function StripGamesEngine({
             {stairs.map((cnt, idx) => (
               <div key={idx} className="flex flex-col items-center gap-1.5">
                 <div
-                  className="w-16 rounded-t-lg border border-[var(--border)] bg-[var(--surface)] p-2 flex flex-col items-center gap-1"
+                  className={`relative w-16 rounded-t-lg border border-[var(--border)] bg-[var(--surface)] p-2 flex flex-col items-center gap-1 ${
+                    stairAnim?.toIdx === idx ? 'animate-ww-heap-pulse' : ''
+                  }`}
                   style={{ minHeight: `${50 + idx * 18}px` }}
                 >
+                  {stairAnim?.fromIdx === idx && (
+                    <span
+                      key={`sd-out-${stairAnim.seq}`}
+                      className="absolute -top-3 text-[11px] font-mono font-bold text-amber-600 dark:text-amber-400 animate-ww-float-up pointer-events-none"
+                    >
+                      -{stairAnim.delta}
+                    </span>
+                  )}
+                  {stairAnim?.toIdx === idx && (
+                    <span
+                      key={`sd-in-${stairAnim.seq}`}
+                      className="absolute -top-3 text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 animate-ww-float-up pointer-events-none"
+                    >
+                      +{stairAnim.delta}
+                    </span>
+                  )}
                   <span className="text-[10px] font-mono text-[var(--ink-muted)]">
                     Step {idx + 1} {idx % 2 === 0 ? '(Odd)' : '(Even)'}
                   </span>
-                  <div className="font-mono font-bold text-lg text-emerald-600 dark:text-emerald-400">
+                  <div
+                    key={stairAnim?.toIdx === idx ? `st-cnt-${idx}-${stairAnim.seq}` : `st-cnt-${idx}`}
+                    className={`font-mono font-bold text-lg text-emerald-600 dark:text-emerald-400 ${
+                      stairAnim?.toIdx === idx ? 'animate-ww-disk-drop' : ''
+                    }`}
+                  >
                     {cnt}
                   </div>
                 </div>
@@ -769,6 +924,8 @@ export function StripGamesEngine({
                           const nxt = [...stairs];
                           nxt[idx] -= take;
                           if (idx > 0) nxt[idx - 1] += take;
+                          setStairAnim({ fromIdx: idx, toIdx: idx - 1, delta: take, seq: Date.now() });
+                          scheduleAnimClear(() => setStairAnim(null), 540);
                           commitState(
                             () => setStairs(nxt),
                             nxt.join(','),
@@ -822,7 +979,6 @@ export function StripGamesEngine({
               );
             })}
             {TRAFFIC_NODES.map((n) => {
-              const isCur = n.id === trafficNode;
               const isReachable = !winner && TRAFFIC_EDGES.some(([u, v]) => u === trafficNode && v === n.id);
               return (
                 <g
@@ -838,21 +994,36 @@ export function StripGamesEngine({
                     cx={n.x}
                     cy={n.y}
                     r={18}
-                    fill={isCur ? 'var(--left)' : isReachable ? 'var(--surface-alt)' : 'var(--surface)'}
+                    fill={isReachable ? 'var(--surface-alt)' : 'var(--surface)'}
                     stroke={isReachable ? 'var(--gold)' : 'var(--border)'}
                     strokeWidth={isReachable ? 3 : 2}
+                    style={{ transition: 'stroke 200ms ease, fill 200ms ease' }}
                   />
                   <text
                     x={n.x}
                     y={n.y + 4}
                     textAnchor="middle"
-                    className={`text-xs font-bold ${isCur ? 'fill-white' : 'fill-[var(--ink)]'}`}
+                    className="text-xs font-bold fill-[var(--ink)]"
                   >
                     {n.label}
                   </text>
                 </g>
               );
             })}
+            {/* Smoothly Gliding Token Indicator */}
+            <g
+              style={{
+                transform: `translate(${TRAFFIC_NODES[trafficNode].x}px, ${TRAFFIC_NODES[trafficNode].y}px)`,
+                transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              className="pointer-events-none"
+            >
+              <circle r={22} fill="none" stroke="var(--left)" strokeWidth={2.5} opacity={0.45} className="animate-pulse" />
+              <circle r={17} fill="var(--left)" opacity={0.92} />
+              <text y={4} textAnchor="middle" className="text-xs font-bold fill-white">
+                {TRAFFIC_NODES[trafficNode].label}
+              </text>
+            </g>
           </svg>
         </div>
       )}
@@ -882,6 +1053,7 @@ export function StripGamesEngine({
                       );
                       if (mv) {
                         const isWin = getStripMovesFor(mv.next, turn === 'L' ? 'R' : 'L').length === 0;
+                        triggerStripAnim(cells, mv.next, mv);
                         commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, true, isWin);
                       }
                       return;
@@ -892,6 +1064,7 @@ export function StripGamesEngine({
                         variant === 'treblecross'
                           ? hasThreeX(mv.next)
                           : getStripMovesFor(mv.next, turn === 'L' ? 'R' : 'L').length === 0;
+                      triggerStripAnim(cells, mv.next, mv);
                       commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, true, isWin);
                       return;
                     }
@@ -899,7 +1072,7 @@ export function StripGamesEngine({
                       setSelectedIdx(idx);
                     }
                   }}
-                  className={`w-12 h-14 rounded-lg border-2 flex flex-col items-center justify-center font-bold transition-all ${
+                  className={`relative w-12 h-14 rounded-lg border-2 flex flex-col items-center justify-center font-bold transition-all ${
                     selectedIdx === idx
                       ? 'border-amber-500 scale-105 ring-2 ring-amber-400/50'
                       : isTargetCell
@@ -918,9 +1091,52 @@ export function StripGamesEngine({
                   }`}
                 >
                   <span className="text-[10px] font-mono opacity-60">{idx}</span>
-                  <span className="text-base">
-                    {c === 'L' ? (variant.includes('toads') ? '🐸L' : 'L→') : c === 'R' ? (variant.includes('toads') ? '←R' : '←R') : c === 'X' ? 'X' : '·'}
-                  </span>
+                  {(() => {
+                    const toppleMatch = stripAnim?.kind === 'topple'
+                      ? stripAnim.toppled?.find((t) => t.idx === idx)
+                      : undefined;
+                    if (toppleMatch && c === '.') {
+                      return (
+                        <span
+                          key={`tp-${idx}-${stripAnim?.seq}`}
+                          style={{ animationDelay: `${toppleMatch.order * 40}ms` }}
+                          className={`text-base ${
+                            toppleMatch.dir === 'L'
+                              ? 'animate-ww-domino-topple-left'
+                              : 'animate-ww-domino-topple-right'
+                          } ${toppleMatch.cell === 'L' ? 'text-blue-600' : 'text-red-600'}`}
+                        >
+                          {toppleMatch.cell}
+                        </span>
+                      );
+                    }
+                    if (stripAnim?.fromIdx === idx && c === '.') {
+                      return (
+                        <span key={`sf-${idx}-${stripAnim.seq}`} className="text-sm opacity-60 animate-ww-trail-fade">
+                          {stripAnim.fromCell === 'L' ? (variant.includes('toads') ? '🐸L' : 'L') : 'R'}
+                        </span>
+                      );
+                    }
+                    const isLanding = stripAnim?.toIdx === idx && c !== '.';
+                    const isPlaced = stripAnim?.kind === 'place' && stripAnim.placedIndices?.includes(idx);
+                    const animCls = isLanding
+                      ? stripAnim?.kind === 'hop'
+                        ? 'animate-ww-hop-arc'
+                        : stripAnim?.kind === 'slide-r'
+                          ? 'animate-ww-slide-in-right'
+                          : 'animate-ww-slide-in-left'
+                      : isPlaced
+                        ? 'animate-ww-stone-place'
+                        : '';
+                    return (
+                      <span
+                        key={isLanding || isPlaced ? `sc-${idx}-${stripAnim?.seq}` : `sc-${idx}`}
+                        className={`text-base ${animCls}`}
+                      >
+                        {c === 'L' ? (variant.includes('toads') ? '🐸L' : 'L→') : c === 'R' ? (variant.includes('toads') ? '←R' : '←R') : c === 'X' ? 'X' : '·'}
+                      </span>
+                    );
+                  })()}
                 </button>
               );
             })}
@@ -936,6 +1152,7 @@ export function StripGamesEngine({
                     type="button"
                     onClick={() => {
                       const isWin = getStripMovesFor(m.next, turn === 'L' ? 'R' : 'L').length === 0;
+                      triggerStripAnim(cells, m.next, m);
                       commitState(() => setCells(m.next), m.next.join(''), m.label, true, true, isWin);
                     }}
                     className="btn-primary text-xs px-3 py-1"

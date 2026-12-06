@@ -65,9 +65,47 @@ export function TrappingAndHuntEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [quadMove, setQuadMove] = useState<{
+    kind: 'angel' | 'eat';
+    from?: Coord;
+    to: Coord;
+    seq: number;
+  } | null>(null);
+  const [fgMove, setFgMove] = useState<{
+    from: Coord;
+    to: Coord;
+    glyph: string;
+    colorClass: string;
+    seq: number;
+  } | null>(null);
+  const [hhMove, setHhMove] = useState<{
+    from: number;
+    to: number;
+    color: string;
+    seq: number;
+  } | null>(null);
   const lastDemoRef = useRef(demoTrigger);
+  const moveSeqRef = useRef(0);
+  const animTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
+  const clearAnims = () => {
+    if (animTimerRef.current !== null) {
+      clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    setQuadMove(null);
+    setFgMove(null);
+    setHhMove(null);
+  };
 
   const reset = () => {
+    clearAnims();
     setPiecePos((tutorialPreset?.piecePos as Coord) ?? { r: 3, c: 3 });
     setEaten(new Set((tutorialPreset?.eaten as string[]) ?? []));
     setFox((tutorialPreset?.fox as Coord) ?? { r: 0, c: 3 });
@@ -114,7 +152,13 @@ export function TrappingAndHuntEngine({
 
   const playQuad = (r: number, c: number, byUser: boolean) => {
     if (winner) return;
+    moveSeqRef.current += 1;
+    const seq = moveSeqRef.current;
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    animTimerRef.current = window.setTimeout(() => setQuadMove(null), 420);
+
     if (turn === 'L') {
+      setQuadMove({ kind: 'angel', from: { ...piecePos }, to: { r, c }, seq });
       setPiecePos({ r, c });
       if (r === 0 || r === qSize - 1 || c === 0 || c === qSize - 1) {
         setWinner('Angel / King escapes to the border — Left wins!');
@@ -122,6 +166,7 @@ export function TrappingAndHuntEngine({
         setTurn('R');
       }
     } else {
+      setQuadMove({ kind: 'eat', to: { r, c }, seq });
       const nxt = new Set(eaten);
       nxt.add(`${r},${c}`);
       setEaten(nxt);
@@ -216,7 +261,14 @@ export function TrappingAndHuntEngine({
         for (let i = 0; i < geese.length; i++) {
           const ms = gooseMovesFor(i);
           if (ms.length > 0) {
-            const nxtG = geese.map((g, idx) => (idx === i ? ms[0] : g));
+            const from = geese[i];
+            const to = ms[0];
+            moveSeqRef.current += 1;
+            const seq = moveSeqRef.current;
+            if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+            setFgMove({ from, to, glyph: 'G', colorClass: 'text-red-500', seq });
+            animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
+            const nxtG = geese.map((g, idx) => (idx === i ? to : g));
             setGeese(nxtG);
             setTurn('L');
             return;
@@ -231,6 +283,11 @@ export function TrappingAndHuntEngine({
         }
         const sorted = [...hareLegalMoves].sort((a, b) => HARE_NODES[a].col - HARE_NODES[b].col);
         const target = sorted[0];
+        moveSeqRef.current += 1;
+        const seq = moveSeqRef.current;
+        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+        setHhMove({ from: hare, to: target, color: '#dc2626', seq });
+        animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
         setHare(target);
         const minHoundCol = Math.min(...hounds.map((h) => HARE_NODES[h].col));
         if (HARE_NODES[target].col <= minHoundCol) {
@@ -250,15 +307,28 @@ export function TrappingAndHuntEngine({
         const mv = quadLegalMoves[0];
         playQuad(mv.r, mv.c, true);
       } else if (variant === 'fox-and-geese' && foxMoves.length > 0) {
-        setFox(foxMoves[0]);
+        const to = foxMoves[0];
+        moveSeqRef.current += 1;
+        const seq = moveSeqRef.current;
+        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+        setFgMove({ from: { ...fox }, to, glyph: '🦊', colorClass: 'text-blue-500', seq });
+        animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
+        setFox(to);
         setTurn('R');
         if (onMoveMade) onMoveMade({ action: 'move', valid: true, isOptimal: true });
       } else if (variant === 'hare-and-hounds') {
         for (let i = 0; i < hounds.length; i++) {
           const ms = houndLegalMovesFor(i);
           if (ms.length > 0) {
+            const from = hounds[i];
+            const to = ms[0];
+            moveSeqRef.current += 1;
+            const seq = moveSeqRef.current;
+            if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+            setHhMove({ from, to, color: '#2563eb', seq });
+            animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
             const nxt = [...hounds];
-            nxt[i] = ms[0];
+            nxt[i] = to;
             setHounds(nxt);
             setTurn('R');
             if (onMoveMade) onMoveMade({ action: 'move', valid: true, isOptimal: true });
@@ -316,17 +386,27 @@ export function TrappingAndHuntEngine({
                 const isEaten = eaten.has(`${r},${c}`);
                 const isLegal = quadLegalMoves.some((m) => m.r === r && m.c === c);
                 const isBorder = r === 0 || r === qSize - 1 || c === 0 || c === qSize - 1;
+                const isJustMovedPiece =
+                  quadMove?.kind === 'angel' && quadMove.to.r === r && quadMove.to.c === c;
+                const isVacated =
+                  quadMove?.kind === 'angel' &&
+                  quadMove.from?.r === r &&
+                  quadMove.from?.c === c &&
+                  !isPiece &&
+                  !isEaten;
+                const isJustEaten =
+                  quadMove?.kind === 'eat' && quadMove.to.r === r && quadMove.to.c === c;
                 return (
                   <button
                     key={`${r}-${c}`}
                     type="button"
                     disabled={!isLegal || !!winner}
                     onClick={() => playQuad(r, c, true)}
-                    className={`w-10 h-10 rounded border text-sm font-bold flex items-center justify-center ${
+                    className={`w-10 h-10 rounded border text-sm font-bold flex items-center justify-center transition-colors ${
                       isPiece
                         ? 'bg-blue-600 text-white border-blue-800'
                         : isEaten
-                          ? 'bg-zinc-800 text-zinc-500 border-zinc-900'
+                          ? `bg-zinc-800 text-zinc-500 border-zinc-900 ${isJustEaten ? 'animate-ww-cell-chomp' : ''}`
                           : isLegal
                             ? isBorder && turn === 'L'
                               ? 'bg-emerald-100 border-emerald-500 dark:bg-emerald-950/60 cursor-pointer'
@@ -334,7 +414,33 @@ export function TrappingAndHuntEngine({
                             : 'bg-[var(--surface)] border-[var(--border)] opacity-70'
                     }`}
                   >
-                    {isPiece ? '♔' : isEaten ? '■' : isBorder ? '·' : ''}
+                    {isPiece ? (
+                      <span
+                        key={isJustMovedPiece ? `qp-${quadMove?.seq}` : 'qp'}
+                        className={
+                          isJustMovedPiece
+                            ? angelPower > 1
+                              ? 'inline-block animate-ww-hop-arc'
+                              : 'inline-block animate-ww-piece-glide'
+                            : undefined
+                        }
+                      >
+                        ♔
+                      </span>
+                    ) : isEaten ? (
+                      '■'
+                    ) : isVacated ? (
+                      <span
+                        key={`qv-${quadMove?.seq}`}
+                        className="inline-block animate-ww-trail-fade text-blue-500"
+                      >
+                        ♔
+                      </span>
+                    ) : isBorder ? (
+                      '·'
+                    ) : (
+                      ''
+                    )}
                   </button>
                 );
               })
@@ -356,6 +462,13 @@ export function TrappingAndHuntEngine({
                   turn === 'R' &&
                   selPiece !== null &&
                   gooseMovesFor(selPiece).some((m) => m.r === r && m.c === c);
+                const isFgLanded = fgMove !== null && fgMove.to.r === r && fgMove.to.c === c;
+                const isFgVacated =
+                  fgMove !== null &&
+                  fgMove.from.r === r &&
+                  fgMove.from.c === c &&
+                  !isFox &&
+                  gIdx < 0;
 
                 return (
                   <button
@@ -364,6 +477,17 @@ export function TrappingAndHuntEngine({
                     onClick={() => {
                       if (winner) return;
                       if (turn === 'L' && legalFox) {
+                        moveSeqRef.current += 1;
+                        const seq = moveSeqRef.current;
+                        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                        setFgMove({
+                          from: { ...fox },
+                          to: { r, c },
+                          glyph: '🦊',
+                          colorClass: 'text-blue-500',
+                          seq,
+                        });
+                        animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
                         setFox({ r, c });
                         if (r === 7) setWinner('Fox reached the back rank — Fox wins!');
                         else setTurn('R');
@@ -371,6 +495,18 @@ export function TrappingAndHuntEngine({
                       } else if (turn === 'R') {
                         if (gIdx >= 0) setSelPiece(gIdx);
                         else if (legalGoose && selPiece !== null) {
+                          const from = geese[selPiece];
+                          moveSeqRef.current += 1;
+                          const seq = moveSeqRef.current;
+                          if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                          setFgMove({
+                            from,
+                            to: { r, c },
+                            glyph: 'G',
+                            colorClass: 'text-red-500',
+                            seq,
+                          });
+                          animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
                           const nxt = geese.map((g, idx) => (idx === selPiece ? { r, c } : g));
                           setGeese(nxt);
                           setSelPiece(null);
@@ -379,7 +515,7 @@ export function TrappingAndHuntEngine({
                         }
                       }
                     }}
-                    className={`w-9 h-9 rounded-sm border flex items-center justify-center text-sm font-bold ${
+                    className={`w-9 h-9 rounded-sm border flex items-center justify-center text-sm font-bold transition-colors ${
                       !darkSq
                         ? 'bg-[var(--surface-alt)] border-transparent opacity-35'
                         : isFox
@@ -393,7 +529,30 @@ export function TrappingAndHuntEngine({
                               : 'bg-[var(--surface)] border-[var(--border)]'
                     }`}
                   >
-                    {isFox ? '🦊' : gIdx >= 0 ? 'G' : ''}
+                    {isFox ? (
+                      <span
+                        key={isFgLanded ? `fox-${fgMove?.seq}` : 'fox'}
+                        className={isFgLanded ? 'inline-block animate-ww-piece-glide' : undefined}
+                      >
+                        🦊
+                      </span>
+                    ) : gIdx >= 0 ? (
+                      <span
+                        key={isFgLanded ? `g-${gIdx}-${fgMove?.seq}` : `g-${gIdx}`}
+                        className={isFgLanded ? 'inline-block animate-ww-piece-glide' : undefined}
+                      >
+                        G
+                      </span>
+                    ) : isFgVacated && fgMove ? (
+                      <span
+                        key={`fg-vac-${fgMove.seq}`}
+                        className={`inline-block animate-ww-trail-fade ${fgMove.colorClass}`}
+                      >
+                        {fgMove.glyph}
+                      </span>
+                    ) : (
+                      ''
+                    )}
                   </button>
                 );
               })
@@ -416,12 +575,37 @@ export function TrappingAndHuntEngine({
                 strokeWidth={3}
               />
             ))}
+            {hhMove && (
+              <g key={`hh-fx-${hhMove.seq}`} className="pointer-events-none">
+                <line
+                  x1={HARE_NODES[hhMove.from].x}
+                  y1={HARE_NODES[hhMove.from].y}
+                  x2={HARE_NODES[hhMove.to].x}
+                  y2={HARE_NODES[hhMove.to].y}
+                  stroke={hhMove.color}
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                  pathLength={100}
+                  className="animate-ww-draw-stroke"
+                />
+                <circle
+                  cx={HARE_NODES[hhMove.to].x}
+                  cy={HARE_NODES[hhMove.to].y}
+                  r={18}
+                  fill="none"
+                  stroke={hhMove.color}
+                  strokeWidth={2.5}
+                  className="animate-ww-node-ripple"
+                />
+              </g>
+            )}
             {HARE_NODES.map((n) => {
               const hIdx = hounds.indexOf(n.id);
               const isHare = hare === n.id;
               const canMoveHound =
                 turn === 'L' && selHound !== null && houndLegalMovesFor(selHound).includes(n.id);
               const canMoveHare = turn === 'R' && hareLegalMoves.includes(n.id);
+              const isMovedDest = hhMove?.to === n.id;
 
               return (
                 <g
@@ -431,6 +615,12 @@ export function TrappingAndHuntEngine({
                     if (turn === 'L') {
                       if (hIdx >= 0) setSelHound(hIdx);
                       else if (canMoveHound && selHound !== null) {
+                        const from = hounds[selHound];
+                        moveSeqRef.current += 1;
+                        const seq = moveSeqRef.current;
+                        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                        setHhMove({ from, to: n.id, color: '#2563eb', seq });
+                        animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
                         const nxt = [...hounds];
                         nxt[selHound] = n.id;
                         setHounds(nxt);
@@ -439,6 +629,11 @@ export function TrappingAndHuntEngine({
                         if (onMoveMade) onMoveMade({ action: 'hound-move', valid: true, isOptimal: true });
                       }
                     } else if (canMoveHare) {
+                      moveSeqRef.current += 1;
+                      const seq = moveSeqRef.current;
+                      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                      setHhMove({ from: hare, to: n.id, color: '#dc2626', seq });
+                      animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
                       setHare(n.id);
                       const minCol = Math.min(...hounds.map((h) => HARE_NODES[h].col));
                       if (HARE_NODES[n.id].col <= minCol) setWinner('Hare escaped past the Hounds!');
@@ -449,6 +644,7 @@ export function TrappingAndHuntEngine({
                   className="cursor-pointer"
                 >
                   <circle
+                    key={isMovedDest ? `hh-node-${n.id}-${hhMove?.seq}` : `hh-node-${n.id}`}
                     cx={n.x}
                     cy={n.y}
                     r={18}
@@ -465,6 +661,7 @@ export function TrappingAndHuntEngine({
                     }
                     stroke="var(--border)"
                     strokeWidth={2}
+                    className={`transition-colors duration-200 ${isMovedDest ? 'animate-ww-node-bloom' : ''}`}
                   />
                   <text
                     x={n.x}

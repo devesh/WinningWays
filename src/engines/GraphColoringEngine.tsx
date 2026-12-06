@@ -91,6 +91,11 @@ export function GraphColoringEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [history, setHistory] = useState<Array<{ colors: Array<'L' | 'R' | null>; turn: 'L' | 'R' }>>([]);
+  const [lastColored, setLastColored] = useState<{
+    nodeId: number;
+    color: 'L' | 'R';
+    seq: number;
+  } | null>(null);
   const lastDemoRef = useRef(demoTrigger);
 
   const loadGraph = (p: GraphPreset, initColors?: Array<'L' | 'R' | null>) => {
@@ -99,6 +104,7 @@ export function GraphColoringEngine({
     setColors(initColors ? [...initColors] : Array(p.nodes.length).fill(null));
     setTurn('L');
     setHistory([]);
+    setLastColored(null);
   };
 
   useEffect(() => {
@@ -159,6 +165,7 @@ export function GraphColoringEngine({
     next[nodeId] = turn;
     setHistory((h) => [...h, { colors, turn }]);
     setColors(next);
+    setLastColored((prev) => ({ nodeId, color: turn, seq: (prev?.seq ?? 0) + 1 }));
     const nextTurn = turn === 'L' ? 'R' : 'L';
     setTurn(nextTurn);
 
@@ -240,13 +247,26 @@ export function GraphColoringEngine({
           {preset.nodes.map((n) => {
             const c = colors[n.id];
             const legal = legalNodes.includes(n.id);
+            const isRecent = lastColored?.nodeId === n.id;
             return (
               <g
                 key={n.id}
                 onClick={() => legal && claimNode(n.id, true)}
                 className={legal ? 'cursor-pointer' : 'cursor-not-allowed'}
               >
+                {isRecent && lastColored && (
+                  <circle
+                    key={`rip-${lastColored.seq}`}
+                    cx={n.x}
+                    cy={n.y}
+                    r={24}
+                    fill="none"
+                    stroke={lastColored.color === 'L' ? '#2563eb' : '#dc2626'}
+                    className="animate-ww-node-ripple pointer-events-none"
+                  />
+                )}
                 <circle
+                  key={isRecent && lastColored ? `node-${lastColored.seq}` : `node-static-${n.id}`}
                   cx={n.x}
                   cy={n.y}
                   r={24}
@@ -262,6 +282,8 @@ export function GraphColoringEngine({
                   stroke={legal ? 'var(--gold)' : 'var(--border)'}
                   strokeWidth={legal ? 3 : 2}
                   opacity={c === null && !legal ? 0.45 : 1}
+                  className={isRecent ? 'animate-ww-node-bloom' : ''}
+                  style={{ transition: 'fill 180ms ease, opacity 180ms ease' }}
                 />
                 <text
                   x={n.x}

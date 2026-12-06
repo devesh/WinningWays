@@ -106,6 +106,10 @@ export function CakeAndGridPolyEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [lastPlacedKeys, setLastPlacedKeys] = useState<Set<string>>(new Set());
+  const [freshCakeIds, setFreshCakeIds] = useState<Set<string>>(new Set());
+  const [loonyShake, setLoonyShake] = useState(false);
+  const [animSeq, setAnimSeq] = useState(0);
   const lastDemoRef = useRef(demoTrigger);
 
   const initGrid = (rCount: number, cCount: number, blocked: string[] = []) => {
@@ -118,6 +122,9 @@ export function CakeAndGridPolyEngine({
     setGrid(g);
     setTurn('L');
     setWinner(null);
+    setLastPlacedKeys(new Set());
+    setFreshCakeIds(new Set());
+    setLoonyShake(false);
   };
 
   useEffect(() => {
@@ -179,6 +186,8 @@ export function CakeAndGridPolyEngine({
     nxt[r][c] = turn;
     nxt[r2][c2] = turn;
     setGrid(nxt);
+    setLastPlacedKeys(new Set([`${r},${c}`, `${r2},${c2}`]));
+    setAnimSeq((s) => s + 1);
 
     // Check if next player has any move
     const nextTurn = turn === 'L' ? 'R' : 'L';
@@ -224,6 +233,8 @@ export function CakeAndGridPolyEngine({
       (idx: number, parts: CakeRect[], forbidden: boolean, action = 'cut') =>
       (byUser: boolean) => {
         if (forbidden) {
+          setLoonyShake(true);
+          setTimeout(() => setLoonyShake(false), 400);
           setWinner(`${opponent} wins! (${player} created an illegal square ☽!)`);
           if (byUser && onMoveMade) onMoveMade({ action: 'loony-loss', valid: true });
           return;
@@ -231,6 +242,8 @@ export function CakeAndGridPolyEngine({
         const nextCakes = [...curCakes];
         nextCakes.splice(idx, 1, ...parts);
         setCakes(nextCakes);
+        setFreshCakeIds(new Set(parts.map((p) => p.id)));
+        setAnimSeq((s) => s + 1);
         if (cakeMovesFor(nextTurn, nextCakes).length === 0) {
           setWinner(`${selfLabel} wins!`);
         } else {
@@ -285,6 +298,8 @@ export function CakeAndGridPolyEngine({
                 }));
                 nextCakes.splice(idx, 1, ...news);
                 setCakes(nextCakes);
+                setFreshCakeIds(new Set(news.map((p) => p.id)));
+                setAnimSeq((s) => s + 1);
                 const nextP = 'R';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Left wins!');
                 else setTurn(nextP);
@@ -308,6 +323,8 @@ export function CakeAndGridPolyEngine({
                 }));
                 nextCakes.splice(idx, 1, ...news);
                 setCakes(nextCakes);
+                setFreshCakeIds(new Set(news.map((p) => p.id)));
+                setAnimSeq((s) => s + 1);
                 const nextP = 'L';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Right wins!');
                 else setTurn(nextP);
@@ -330,6 +347,8 @@ export function CakeAndGridPolyEngine({
                 const nextCakes = [...curCakes];
                 nextCakes.splice(idx, 1, ...pieces);
                 setCakes(nextCakes);
+                setFreshCakeIds(new Set(pieces.map((p) => p.id)));
+                setAnimSeq((s) => s + 1);
                 const nextP = 'R';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Left wins!');
                 else setTurn(nextP);
@@ -350,6 +369,8 @@ export function CakeAndGridPolyEngine({
                 const nextCakes = [...curCakes];
                 nextCakes.splice(idx, 1, ...pieces);
                 setCakes(nextCakes);
+                setFreshCakeIds(new Set(pieces.map((p) => p.id)));
+                setAnimSeq((s) => s + 1);
                 const nextP = 'L';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Right wins!');
                 else setTurn(nextP);
@@ -522,11 +543,13 @@ export function CakeAndGridPolyEngine({
 
                 return (
                   <button
-                    key={`${r}-${c}`}
+                    key={lastPlacedKeys.has(`${r},${c}`) ? `${r}-${c}-${animSeq}` : `${r}-${c}`}
                     type="button"
                     onMouseEnter={() => canPlaceHere && setHoverCell({ r, c })}
                     onClick={() => canPlaceHere && placeDomino(r, c, activeOrient, true)}
                     className={`w-12 h-12 rounded-lg border-2 font-mono text-xs font-bold transition-colors ${
+                      lastPlacedKeys.has(`${r},${c}`) ? 'animate-ww-domino-snap' : ''
+                    } ${
                       cell === 'X'
                         ? 'bg-transparent border-transparent cursor-default'
                         : cell === 'L'
@@ -555,12 +578,16 @@ export function CakeAndGridPolyEngine({
           </p>
         </div>
       ) : (
-        <div className="panel-subtle p-4 space-y-4">
+        <div className={`panel-subtle p-4 space-y-4 ${loonyShake ? 'animate-ww-shake' : ''}`}>
           <div className="flex flex-wrap justify-center gap-6">
             {cakes.map((cake, cIdx) => {
               const isSquare = cake.w === cake.h;
+              const isFresh = freshCakeIds.has(cake.id);
               return (
-                <div key={cake.id} className="panel-card p-3 space-y-2 text-center">
+                <div
+                  key={isFresh ? `${cake.id}-${animSeq}` : cake.id}
+                  className={`panel-card p-3 space-y-2 text-center ${isFresh ? 'animate-ww-cake-pop' : ''}`}
+                >
                   <div className="text-xs font-mono font-semibold">
                     {cake.w}×{cake.h} Cake{' '}
                     {variant === 'baked-alaska' && isSquare && (

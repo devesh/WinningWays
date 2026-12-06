@@ -90,7 +90,14 @@ export function TakeAndBreakEngine({
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  const [moveFeedback, setMoveFeedback] = useState<{
+    seq: number;
+    heapIdx: number;
+    label: string;
+    isSplit: boolean;
+  } | null>(null);
   const lastDemoRef = useRef(demoTrigger);
+  const fbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetGame = (customHeaps?: number[]) => {
     setHeaps(customHeaps ? [...customHeaps] : defaultHeaps());
@@ -99,6 +106,7 @@ export function TakeAndBreakEngine({
     setHistory([]);
     setMooreSelection({});
     setPokerPocket({ L: 3, R: 3 });
+    setMoveFeedback(null);
   };
 
   useEffect(() => {
@@ -173,6 +181,26 @@ export function TakeAndBreakEngine({
 
   const commitHeaps = (nextHeaps: number[], desc: string, byUser: boolean, isOpt = true) => {
     const cleaned = nextHeaps.filter((h) => h > 0);
+    // Detect which heap changed for visual feedback
+    let changedIdx = 0;
+    for (let i = 0; i < Math.max(heaps.length, nextHeaps.length); i++) {
+      if (heaps[i] !== nextHeaps[i]) {
+        changedIdx = i;
+        break;
+      }
+    }
+    const isSplit = cleaned.length > heaps.filter((h) => h > 0).length;
+    const oldVal = heaps[changedIdx] ?? 0;
+    const newVal = nextHeaps[changedIdx] ?? 0;
+    const badgeLabel = isSplit
+      ? 'Split!'
+      : newVal > oldVal
+        ? `+${newVal - oldVal}`
+        : `-${oldVal - newVal}`;
+    if (fbTimerRef.current) clearTimeout(fbTimerRef.current);
+    setMoveFeedback({ seq: Date.now(), heapIdx: changedIdx, label: badgeLabel, isSplit });
+    fbTimerRef.current = setTimeout(() => setMoveFeedback(null), 550);
+
     setHeaps(cleaned.length > 0 ? cleaned : [0]);
     setHistory((h) => [...h, `P${turn === 'L' ? 1 : 2}: ${desc}`]);
 
@@ -457,8 +485,22 @@ export function TakeAndBreakEngine({
           <div className="space-y-4">
             {heaps.map((h, hIdx) => {
               if (h === 0) return null;
+              const isAnimRow = moveFeedback?.heapIdx === hIdx;
               return (
-                <div key={hIdx} className="panel-card p-3 space-y-2">
+                <div
+                  key={isAnimRow && moveFeedback ? `${hIdx}-${moveFeedback.seq}` : hIdx}
+                  className={`relative panel-card p-3 space-y-2 ${
+                    isAnimRow ? (moveFeedback?.isSplit ? 'animate-ww-cake-pop' : 'animate-ww-heap-pulse') : ''
+                  }`}
+                >
+                  {isAnimRow && moveFeedback && (
+                    <span
+                      key={`fb-pin-${moveFeedback.seq}`}
+                      className="absolute right-3 top-2 text-xs font-mono font-bold text-amber-600 dark:text-amber-400 animate-ww-float-up pointer-events-none"
+                    >
+                      {moveFeedback.label}
+                    </span>
+                  )}
                   <div className="flex items-center justify-between text-xs font-mono">
                     <span>
                       Row #{hIdx + 1} (length {h})
@@ -529,8 +571,23 @@ export function TakeAndBreakEngine({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {heaps.map((h, hIdx) => (
-              <div key={hIdx} className="panel-card p-3 space-y-2.5">
+            {heaps.map((h, hIdx) => {
+              const isAnimHeap = moveFeedback?.heapIdx === hIdx;
+              return (
+              <div
+                key={isAnimHeap && moveFeedback ? `${hIdx}-${moveFeedback.seq}` : hIdx}
+                className={`relative panel-card p-3 space-y-2.5 ${
+                  isAnimHeap ? (moveFeedback?.isSplit ? 'animate-ww-cake-pop' : 'animate-ww-heap-pulse') : ''
+                }`}
+              >
+                {isAnimHeap && moveFeedback && (
+                  <span
+                    key={`fb-h-${moveFeedback.seq}`}
+                    className="absolute right-3 top-2 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 animate-ww-float-up pointer-events-none"
+                  >
+                    {moveFeedback.label}
+                  </span>
+                )}
                 <div className="flex items-center justify-between text-xs font-mono">
                   <span className="font-bold">
                     Heap #{hIdx + 1}: {h}
@@ -707,7 +764,7 @@ export function TakeAndBreakEngine({
                   </div>
                 )}
               </div>
-            ))}
+            );})}
           </div>
         )}
 

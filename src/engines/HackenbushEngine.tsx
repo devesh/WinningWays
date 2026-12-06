@@ -303,8 +303,12 @@ export function HackenbushEngine({
   const [vsAI, setVsAI] = useState(true);
   const [hoverEdgeId, setHoverEdgeId] = useState<string | null>(null);
   const [buildColor, setBuildColor] = useState<HackColor>('B');
+  const [fallingEdges, setFallingEdges] = useState<
+    Array<{ edge: HackEdge; isChopped: boolean; key: string }>
+  >([]);
 
   const lastDemoRef = useRef(demoTrigger);
+  const fallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadFromPreset = (p: { nodes: HackNode[]; edges: HackEdge[]; id?: string }) => {
     setNodes(p.nodes);
@@ -312,6 +316,7 @@ export function HackenbushEngine({
     setHistory([]);
     setTurn('L');
     setHoverEdgeId(null);
+    setFallingEdges([]);
     if (p.id) setPresetId(p.id);
   };
 
@@ -369,6 +374,14 @@ export function HackenbushEngine({
       : chopHackEdge(nodes, edges, edgeId);
     const nextKept = connectedHackEdges(nodes, nextEdges);
     const finalEdges = nextEdges.filter((e) => nextKept.has(e.id));
+    const finalIds = new Set(finalEdges.map((e) => e.id));
+    const dropped = edges
+      .filter((e) => !finalIds.has(e.id))
+      .map((edge) => ({ edge, isChopped: edge.id === edgeId, key: `${edge.id}-${Date.now()}` }));
+
+    if (fallTimerRef.current) clearTimeout(fallTimerRef.current);
+    setFallingEdges(dropped);
+    fallTimerRef.current = setTimeout(() => setFallingEdges([]), 480);
 
     setHistory((h) => [...h, { edges, turn }]);
     setEdges(finalEdges);
@@ -672,6 +685,65 @@ export function HackenbushEngine({
                 stroke="var(--ink)"
                 strokeWidth={2}
               />
+            );
+          })}
+
+          {/* Chopped & Disconnected Falling Edges Overlay */}
+          {fallingEdges.map(({ edge: e, isChopped, key }) => {
+            const nu = nodes.find((n) => n.id === e.u);
+            const nv = nodes.find((n) => n.id === e.v);
+            if (!nu || !nv) return null;
+            const strokeColor =
+              e.color === 'B' ? '#2563eb' : e.color === 'R' ? '#dc2626' : '#059669';
+            if (nu.id === nv.id) {
+              return (
+                <circle
+                  key={key}
+                  cx={nu.x + 24}
+                  cy={nu.y}
+                  r={22}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth={5}
+                  className={
+                    isChopped
+                      ? 'animate-ww-chop-flash pointer-events-none'
+                      : 'animate-ww-fall-away pointer-events-none'
+                  }
+                />
+              );
+            }
+            const mx = (nu.x + nv.x) / 2;
+            const my = (nu.y + nv.y) / 2;
+            const dPath = `M ${nu.x} ${nu.y} Q ${mx} ${my} ${nv.x} ${nv.y}`;
+            return (
+              <g
+                key={key}
+                className={
+                  isChopped
+                    ? 'animate-ww-chop-flash pointer-events-none'
+                    : 'animate-ww-fall-away pointer-events-none'
+                }
+              >
+                <path
+                  d={dPath}
+                  fill="none"
+                  stroke={isChopped ? '#f59e0b' : strokeColor}
+                  strokeWidth={5}
+                  strokeLinecap="round"
+                />
+                {isChopped && (
+                  <line
+                    x1={mx - 11}
+                    y1={my - 8}
+                    x2={mx + 11}
+                    y2={my + 8}
+                    stroke="#ffffff"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                  />
+                )}
+              </g>
             );
           })}
         </svg>

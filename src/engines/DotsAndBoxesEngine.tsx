@@ -25,9 +25,24 @@ export function DotsAndBoxesEngine({
   const [vsAI, setVsAI] = useState(true);
   const [showDual, setShowDual] = useState(isNimstring);
   const [lastScorer, setLastScorer] = useState<'L' | 'R' | null>(null);
+  const [drawnEdges, setDrawnEdges] = useState<Set<string>>(() => new Set());
+  const [claimedBoxes, setClaimedBoxes] = useState<Set<string>>(() => new Set());
+  const [recentBoxes, setRecentBoxes] = useState<Array<{ r: number; c: number; owner: 'L' | 'R'; seq: number }>>([]);
+  const boxSeqRef = useRef(0);
+  const animTimerRef = useRef<number | null>(null);
   const lastDemoRef = useRef(demoTrigger);
 
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
   const initBoard = (n: number, preH?: Array<Array<'L' | 'R' | null>>, preV?: Array<Array<'L' | 'R' | null>>) => {
+    if (animTimerRef.current !== null) {
+      clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
     setSize(n);
     const nh = preH ?? Array.from({ length: n + 1 }, () => Array(n).fill(null));
     const nv = preV ?? Array.from({ length: n }, () => Array(n + 1).fill(null));
@@ -41,6 +56,9 @@ export function DotsAndBoxesEngine({
     setBoxes(nb);
     setTurn('L');
     setLastScorer(null);
+    setDrawnEdges(new Set());
+    setClaimedBoxes(new Set());
+    setRecentBoxes([]);
   };
 
   useEffect(() => {
@@ -71,12 +89,15 @@ export function DotsAndBoxesEngine({
     if (kind === 'h') nh[r][c] = turn;
     else nv[r][c] = turn;
 
+    const newlyScored: Array<{ r: number; c: number; owner: 'L' | 'R'; seq: number }> = [];
     let scored = 0;
     for (let br = 0; br < size; br++) {
       for (let bc = 0; bc < size; bc++) {
         if (!nb[br][bc] && nh[br][bc] && nh[br + 1][bc] && nv[br][bc] && nv[br][bc + 1]) {
           nb[br][bc] = turn;
           scored++;
+          boxSeqRef.current += 1;
+          newlyScored.push({ r: br, c: bc, owner: turn, seq: boxSeqRef.current });
         }
       }
     }
@@ -84,6 +105,21 @@ export function DotsAndBoxesEngine({
     setHEdges(nh);
     setVEdges(nv);
     setBoxes(nb);
+    setDrawnEdges((prev) => {
+      const nextSet = new Set(prev);
+      nextSet.add(`${kind}-${r}-${c}`);
+      return nextSet;
+    });
+    if (newlyScored.length > 0) {
+      setClaimedBoxes((prev) => {
+        const nextSet = new Set(prev);
+        for (const b of newlyScored) nextSet.add(`b-${b.r}-${b.c}`);
+        return nextSet;
+      });
+      setRecentBoxes(newlyScored);
+      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+      animTimerRef.current = window.setTimeout(() => setRecentBoxes([]), 650);
+    }
     if (scored > 0) setLastScorer(turn);
 
     const allDone = nb.every((row) => row.every((x) => x !== null));
@@ -239,8 +275,10 @@ export function DotsAndBoxesEngine({
             row.map((owner, c) => {
               const x = pad + c * step;
               const y = pad + r * step;
+              const boxKey = `b-${r}-${c}`;
+              const recent = recentBoxes.find((b) => b.r === r && b.c === c);
               return (
-                <g key={`b-${r}-${c}`}>
+                <g key={boxKey}>
                   {owner && (
                     <rect
                       x={x + 4}
@@ -250,7 +288,22 @@ export function DotsAndBoxesEngine({
                       rx={6}
                       fill={owner === 'L' ? '#2563eb' : '#dc2626'}
                       opacity={0.22}
+                      className={claimedBoxes.has(boxKey) ? 'animate-ww-box-claim' : undefined}
                     />
+                  )}
+                  {recent && (
+                    <text
+                      key={`score-${recent.seq}`}
+                      x={x + step / 2}
+                      y={y + step / 2 + 5}
+                      textAnchor="middle"
+                      fontSize={16}
+                      fontWeight="bold"
+                      fill={recent.owner === 'L' ? '#1d4ed8' : '#b91c1c'}
+                      className="animate-ww-float-up pointer-events-none select-none"
+                    >
+                      +1
+                    </text>
                   )}
                   {showDual && !owner && (
                     <circle
@@ -272,9 +325,11 @@ export function DotsAndBoxesEngine({
               const x1 = pad + c * step;
               const y1 = pad + r * step;
               const x2 = x1 + step;
+              const edgeKey = `h-${r}-${c}`;
+              const animDraw = Boolean(owner) && drawnEdges.has(edgeKey);
               return (
                 <g
-                  key={`h-${r}-${c}`}
+                  key={edgeKey}
                   onClick={() => !owner && !gameOver && playEdge('h', r, c, true)}
                   className={!owner && !gameOver ? 'cursor-pointer' : ''}
                 >
@@ -284,6 +339,8 @@ export function DotsAndBoxesEngine({
                     y1={y1}
                     x2={x2 - 5}
                     y2={y1}
+                    pathLength={animDraw ? 100 : undefined}
+                    className={animDraw ? 'animate-ww-draw-stroke' : undefined}
                     stroke={
                       owner === 'L'
                         ? '#2563eb'
@@ -306,9 +363,11 @@ export function DotsAndBoxesEngine({
               const x1 = pad + c * step;
               const y1 = pad + r * step;
               const y2 = y1 + step;
+              const edgeKey = `v-${r}-${c}`;
+              const animDraw = Boolean(owner) && drawnEdges.has(edgeKey);
               return (
                 <g
-                  key={`v-${r}-${c}`}
+                  key={edgeKey}
                   onClick={() => !owner && !gameOver && playEdge('v', r, c, true)}
                   className={!owner && !gameOver ? 'cursor-pointer' : ''}
                 >
@@ -318,6 +377,8 @@ export function DotsAndBoxesEngine({
                     y1={y1 + 5}
                     x2={x1}
                     y2={y2 - 5}
+                    pathLength={animDraw ? 100 : undefined}
+                    className={animDraw ? 'animate-ww-draw-stroke' : undefined}
                     stroke={
                       owner === 'L'
                         ? '#2563eb'

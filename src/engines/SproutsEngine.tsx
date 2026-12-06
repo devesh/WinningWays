@@ -42,10 +42,25 @@ export function SproutsEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [initialSpotCount, setInitialSpotCount] = useState(2);
+  const [rippleSpots, setRippleSpots] = useState<{ ids: number[]; color: string; seq: number } | null>(null);
+  const rippleTimerRef = useRef<number | null>(null);
   const lastDemoRef = useRef(demoTrigger);
 
+  useEffect(() => {
+    return () => {
+      if (rippleTimerRef.current !== null) clearTimeout(rippleTimerRef.current);
+    };
+  }, []);
+
   const initGame = (n: number) => {
+    if (rippleTimerRef.current !== null) {
+      clearTimeout(rippleTimerRef.current);
+      rippleTimerRef.current = null;
+    }
     setNSpots(n);
+    setInitialSpotCount(n);
+    setRippleSpots(null);
     const cx = 210;
     const cy = 135;
     const r = n === 1 ? 0 : 72;
@@ -166,6 +181,13 @@ export function SproutsEngine({
     nxtSpots.push({ id: newId, x: Math.round(midPt.x), y: Math.round(midPt.y), deg: 2 });
 
     const color = turn === 'L' ? '#2563eb' : '#dc2626';
+    if (rippleTimerRef.current !== null) clearTimeout(rippleTimerRef.current);
+    setRippleSpots((prev) => ({
+      ids: aId === bId ? [aId] : [aId, bId],
+      color,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+    rippleTimerRef.current = window.setTimeout(() => setRippleSpots(null), 500);
     setSpots(nxtSpots);
     setCurves((cs) => [...cs, { pts, color }]);
     setSelectedStart(null);
@@ -240,9 +262,30 @@ export function SproutsEngine({
                 strokeWidth={3}
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                pathLength={100}
+                className="animate-ww-draw-stroke"
               />
             );
           })}
+
+          {/* Connection endpoint ripples */}
+          {rippleSpots &&
+            rippleSpots.ids.map((id) => {
+              const s = spots.find((sp) => sp.id === id);
+              if (!s) return null;
+              return (
+                <circle
+                  key={`ripple-${id}-${rippleSpots.seq}`}
+                  cx={s.x}
+                  cy={s.y}
+                  r={10}
+                  fill="none"
+                  stroke={rippleSpots.color}
+                  strokeWidth={2}
+                  className="animate-ww-node-ripple pointer-events-none"
+                />
+              );
+            })}
 
           {/* Spots / Crosses */}
           {spots.map((s) => {
@@ -250,6 +293,7 @@ export function SproutsEngine({
             const isSel = selectedStart === s.id;
             const canConnectFromSelected =
               selectedStart !== null && findPlanarArc(selectedStart, s.id) !== null;
+            const isSpawned = s.id >= initialSpotCount;
 
             return (
               <g
@@ -266,28 +310,30 @@ export function SproutsEngine({
                 }}
                 className={alive ? 'cursor-pointer' : 'cursor-not-allowed'}
               >
-                {isBrussels ? (
-                  <g opacity={alive ? 1 : 0.4}>
-                    <line x1={s.x - 8} y1={s.y} x2={s.x + 8} y2={s.y} stroke="var(--ink)" strokeWidth={2.5} />
-                    <line x1={s.x} y1={s.y - 8} x2={s.x} y2={s.y + 8} stroke="var(--ink)" strokeWidth={2.5} />
-                  </g>
-                ) : null}
-                <circle
-                  cx={s.x}
-                  cy={s.y}
-                  r={isBrussels ? 5 : 9}
-                  fill={
-                    isSel
-                      ? '#f59e0b'
-                      : canConnectFromSelected
-                        ? '#10b981'
-                        : alive
-                          ? 'var(--ink)'
-                          : 'var(--ink-muted)'
-                  }
-                  stroke="var(--surface)"
-                  strokeWidth={2}
-                />
+                <g className={isSpawned ? 'animate-ww-spot-pop' : undefined}>
+                  {isBrussels ? (
+                    <g opacity={alive ? 1 : 0.4}>
+                      <line x1={s.x - 8} y1={s.y} x2={s.x + 8} y2={s.y} stroke="var(--ink)" strokeWidth={2.5} />
+                      <line x1={s.x} y1={s.y - 8} x2={s.x} y2={s.y + 8} stroke="var(--ink)" strokeWidth={2.5} />
+                    </g>
+                  ) : null}
+                  <circle
+                    cx={s.x}
+                    cy={s.y}
+                    r={isBrussels ? 5 : 9}
+                    fill={
+                      isSel
+                        ? '#f59e0b'
+                        : canConnectFromSelected
+                          ? '#10b981'
+                          : alive
+                            ? 'var(--ink)'
+                            : 'var(--ink-muted)'
+                    }
+                    stroke="var(--surface)"
+                    strokeWidth={2}
+                  />
+                </g>
                 {showAnalysis && (
                   <text
                     x={s.x + 12}

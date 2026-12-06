@@ -86,10 +86,36 @@ export function PegSolitaireEngine({
   const [targetRow, setTargetRow] = useState(2);
   const [soldiers, setSoldiers] = useState<Set<string>>(new Set());
   const [setupMode, setSetupMode] = useState(false);
+  const [lastJump, setLastJump] = useState<{
+    fr: number;
+    fc: number;
+    tr: number;
+    tc: number;
+    mr: number;
+    mc: number;
+    seq: number;
+  } | null>(null);
 
   const lastDemoRef = useRef(demoTrigger);
+  const jumpSeqRef = useRef(0);
+  const jumpTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (jumpTimerRef.current !== null) clearTimeout(jumpTimerRef.current);
+    };
+  }, []);
+
+  const clearJumpAnim = () => {
+    if (jumpTimerRef.current !== null) {
+      clearTimeout(jumpTimerRef.current);
+      jumpTimerRef.current = null;
+    }
+    setLastJump(null);
+  };
 
   const initSolitaire = (pid = presetId, bt = boardType) => {
+    clearJumpAnim();
     setPresetId(pid);
     setBoardType(bt);
     const s = new Set<string>();
@@ -115,6 +141,7 @@ export function PegSolitaireEngine({
   };
 
   const initSoldiers = (pid = soldierPresetId) => {
+    clearJumpAnim();
     const p = SOLDIER_PRESETS.find((x) => x.id === pid) ?? SOLDIER_PRESETS[0];
     setSoldierPresetId(p.id);
     setTargetRow(p.targetRow);
@@ -190,6 +217,11 @@ export function PegSolitaireEngine({
     nxt.delete(`${fr},${fc}`);
     nxt.delete(`${mr},${mc}`);
     nxt.add(`${tr},${tc}`);
+    jumpSeqRef.current += 1;
+    const seq = jumpSeqRef.current;
+    if (jumpTimerRef.current !== null) clearTimeout(jumpTimerRef.current);
+    setLastJump({ fr, fc, tr, tc, mr, mc, seq });
+    jumpTimerRef.current = window.setTimeout(() => setLastJump(null), 440);
     setUndoStack((st) => [...st, new Set(activeSet)]);
     if (isSoldiers) setSoldiers(nxt);
     else setPegs(nxt);
@@ -264,6 +296,7 @@ export function PegSolitaireEngine({
         onUndo={() => {
           const prev = undoStack[undoStack.length - 1];
           if (!prev) return;
+          clearJumpAnim();
           if (isSoldiers) setSoldiers(prev);
           else setPegs(prev);
           setUndoStack((u) => u.slice(0, -1));
@@ -323,6 +356,9 @@ export function PegSolitaireEngine({
 
                 const a = [2, 1, 1, 0];
                 const cellPagoda = (a[Math.abs(r - 3)] ?? 0) * (a[Math.abs(c - 3)] ?? 0);
+                const isLanding = lastJump !== null && lastJump.tr === r && lastJump.tc === c && hasPeg;
+                const isJumpedMid = lastJump !== null && lastJump.mr === r && lastJump.mc === c && !hasPeg;
+                const isVacatedOrig = lastJump !== null && lastJump.fr === r && lastJump.fc === c && !hasPeg;
 
                 return (
                   <button
@@ -348,7 +384,33 @@ export function PegSolitaireEngine({
                     }`}
                   >
                     <span className="text-[11px] font-bold">
-                      {hasPeg ? '●' : r === 3 && c === 3 ? '◎' : ''}
+                      {hasPeg ? (
+                        <span
+                          key={isLanding ? `sp-${r}-${c}-${lastJump?.seq}` : `sp-${r}-${c}`}
+                          className={isLanding ? 'inline-block animate-ww-hop-arc' : undefined}
+                        >
+                          ●
+                        </span>
+                      ) : isJumpedMid ? (
+                        <span
+                          key={`spm-${r}-${c}-${lastJump?.seq}`}
+                          className="relative inline-flex items-center justify-center"
+                        >
+                          <span className="animate-ww-trail-fade text-blue-500">●</span>
+                          <span className="absolute -inset-1.5 rounded-full border-2 border-amber-500 animate-ww-peg-poof pointer-events-none" />
+                        </span>
+                      ) : isVacatedOrig ? (
+                        <span
+                          key={`spo-${r}-${c}-${lastJump?.seq}`}
+                          className="inline-block animate-ww-trail-fade text-blue-500"
+                        >
+                          ●
+                        </span>
+                      ) : r === 3 && c === 3 ? (
+                        '◎'
+                      ) : (
+                        ''
+                      )}
                     </span>
                     {showAnalysis && (
                       <span className="text-[8px] font-mono opacity-75">{cellPagoda}</span>
@@ -388,6 +450,9 @@ export function PegSolitaireEngine({
                         : undefined;
                       const dist = Math.abs(r - targetRow) + Math.abs(c);
                       const weight = GOLDEN_SIGMA ** dist;
+                      const isLanding = lastJump !== null && lastJump.tr === r && lastJump.tc === c && hasPeg;
+                      const isJumpedMid = lastJump !== null && lastJump.mr === r && lastJump.mc === c && !hasPeg;
+                      const isVacatedOrig = lastJump !== null && lastJump.fr === r && lastJump.fc === c && !hasPeg;
 
                       return (
                         <button
@@ -396,6 +461,7 @@ export function PegSolitaireEngine({
                           onClick={() => {
                             if (setupMode) {
                               if (r > 0) return;
+                              clearJumpAnim();
                               const nxt = new Set(soldiers);
                               if (nxt.has(key)) nxt.delete(key);
                               else nxt.add(key);
@@ -410,7 +476,7 @@ export function PegSolitaireEngine({
                               setSelected(null);
                             }
                           }}
-                          className={`w-9 h-9 rounded border text-[10px] font-mono flex flex-col items-center justify-center ${
+                          className={`w-9 h-9 rounded border text-[10px] font-mono flex flex-col items-center justify-center transition-colors ${
                             isSel
                               ? 'bg-amber-500 text-white border-amber-800'
                               : jumpTgt
@@ -424,7 +490,35 @@ export function PegSolitaireEngine({
                                       : 'bg-[var(--surface-alt)] border-[var(--border)]'
                           }`}
                         >
-                          <span>{hasPeg ? '♟' : isTargetGoal ? '★' : ''}</span>
+                          <span>
+                            {hasPeg ? (
+                              <span
+                                key={isLanding ? `ss-${r}-${c}-${lastJump?.seq}` : `ss-${r}-${c}`}
+                                className={isLanding ? 'inline-block animate-ww-hop-arc' : undefined}
+                              >
+                                ♟
+                              </span>
+                            ) : isJumpedMid ? (
+                              <span
+                                key={`ssm-${r}-${c}-${lastJump?.seq}`}
+                                className="relative inline-flex items-center justify-center"
+                              >
+                                <span className="animate-ww-trail-fade text-blue-500">♟</span>
+                                <span className="absolute -inset-1 rounded-full border-2 border-amber-500 animate-ww-peg-poof pointer-events-none" />
+                              </span>
+                            ) : isVacatedOrig ? (
+                              <span
+                                key={`sso-${r}-${c}-${lastJump?.seq}`}
+                                className="inline-block animate-ww-trail-fade text-blue-500"
+                              >
+                                ♟
+                              </span>
+                            ) : isTargetGoal ? (
+                              '★'
+                            ) : (
+                              ''
+                            )}
+                          </span>
                           {showAnalysis && (
                             <span className="text-[8px] opacity-75">
                               {weight >= 0.01 ? weight.toFixed(2) : '·'}

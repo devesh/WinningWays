@@ -109,9 +109,38 @@ export function LinesAndSquaresEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [lastMnk, setLastMnk] = useState<{ idx: number; layer: number; seq: number } | null>(null);
+  const [lastHex, setLastHex] = useState<{ r: number; c: number; seq: number } | null>(null);
+  const [placedMan, setPlacedMan] = useState<{ r: number; c: number; seq: number } | null>(null);
+  const [phutJumpAnim, setPhutJumpAnim] = useState<{
+    from: { r: number; c: number };
+    to: { r: number; c: number };
+    jumped: string[];
+    seq: number;
+  } | null>(null);
   const lastDemoRef = useRef(demoTrigger);
+  const moveSeqRef = useRef(0);
+  const animTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
+  const clearAnims = () => {
+    if (animTimerRef.current !== null) {
+      clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    setLastMnk(null);
+    setLastHex(null);
+    setPlacedMan(null);
+    setPhutJumpAnim(null);
+  };
 
   const initVariant = (modeOverride?: '3x3' | '4x4' | 'qubic' | 'gomoku') => {
+    clearAnims();
     const m = modeOverride ?? mnkMode;
     setMnkMode(m);
     const sz = m === '3x3' ? 3 : m === '4x4' ? 4 : m === 'gomoku' ? 9 : 3;
@@ -135,6 +164,8 @@ export function LinesAndSquaresEngine({
     if (winner) return;
     if (mnkMode === 'qubic') {
       if (qubicLayers[layer][idx]) return;
+      moveSeqRef.current += 1;
+      setLastMnk({ idx, layer, seq: moveSeqRef.current });
       const nxt = qubicLayers.map((l, li) => (li === layer ? l.map((v, i) => (i === idx ? turn : v)) : l));
       setQubicLayers(nxt);
       // Check 3-in-a-row in any layer or vertical/space diagonal
@@ -152,6 +183,8 @@ export function LinesAndSquaresEngine({
       }
     } else {
       if (mnkBoard[idx]) return;
+      moveSeqRef.current += 1;
+      setLastMnk({ idx, layer: 0, seq: moveSeqRef.current });
       const n = mnkMode === '3x3' ? 3 : mnkMode === '4x4' ? 4 : 9;
       const k = mnkMode === 'gomoku' ? 5 : n;
       const nxt = [...mnkBoard];
@@ -168,6 +201,8 @@ export function LinesAndSquaresEngine({
   // Hex move
   const playHex = (r: number, c: number, byUser: boolean) => {
     if (winner || hexBoard[r]?.[c]) return;
+    moveSeqRef.current += 1;
+    setLastHex({ r, c, seq: moveSeqRef.current });
     const nxt = hexBoard.map((row, ri) => (ri === r ? row.map((v, ci) => (ci === c ? turn : v)) : row));
     setHexBoard(nxt);
     if (checkHexWin(nxt, hexSize, turn)) {
@@ -204,6 +239,16 @@ export function LinesAndSquaresEngine({
   const executePhutJump = (tgt: { r: number; c: number; jumped: string[] }, byUser: boolean) => {
     const nextMen = new Set(men);
     for (const key of tgt.jumped) nextMen.delete(key);
+    moveSeqRef.current += 1;
+    const seq = moveSeqRef.current;
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setPhutJumpAnim({
+      from: { ...ball },
+      to: { r: tgt.r, c: tgt.c },
+      jumped: [...tgt.jumped],
+      seq,
+    });
+    animTimerRef.current = window.setTimeout(() => setPhutJumpAnim(null), 440);
     setBall({ r: tgt.r, c: tgt.c });
     setMen(nextMen);
     setJumping(true);
@@ -249,6 +294,8 @@ export function LinesAndSquaresEngine({
           const nr = Math.min(phutRows - 1, ball.r + 1);
           const key = `${nr},${ball.c}`;
           if (!men.has(key)) {
+            moveSeqRef.current += 1;
+            setPlacedMan({ r: nr, c: ball.c, seq: moveSeqRef.current });
             const nxt = new Set(men);
             nxt.add(key);
             setMen(nxt);
@@ -281,8 +328,12 @@ export function LinesAndSquaresEngine({
           setJumping(false);
           setTurn('R');
         } else {
+          const pr = Math.max(0, ball.r - 1);
+          const pc = ball.c;
+          moveSeqRef.current += 1;
+          setPlacedMan({ r: pr, c: pc, seq: moveSeqRef.current });
           const nxt = new Set(men);
-          nxt.add(`${Math.max(0, ball.r - 1)},${ball.c}`);
+          nxt.add(`${pr},${pc}`);
           setMen(nxt);
           setTurn('R');
           if (onMoveMade) onMoveMade({ action: 'place-man', valid: true, isOptimal: true });
@@ -325,6 +376,7 @@ export function LinesAndSquaresEngine({
         onSelectPreset={(id) => {
           if (variant === 'mnk') initVariant(id as '3x3' | '4x4' | 'qubic' | 'gomoku');
           else {
+            clearAnims();
             const s = Number(id);
             setHexSize(s);
             setHexBoard(Array.from({ length: s }, () => Array(s).fill(null)));
@@ -342,22 +394,34 @@ export function LinesAndSquaresEngine({
                 <div key={lIdx} className="space-y-1 text-center">
                   <div className="text-xs font-mono text-[var(--ink-muted)]">Layer {lIdx + 1}</div>
                   <div className="grid grid-cols-3 gap-1">
-                    {layer.map((v, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => playMnk(idx, lIdx, true)}
-                        className={`w-11 h-11 rounded border font-bold text-base ${
-                          v === 'L'
-                            ? 'bg-blue-600 text-white border-blue-800'
-                            : v === 'R'
-                              ? 'bg-red-600 text-white border-red-800'
-                              : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)]'
-                        }`}
-                      >
-                        {v === 'L' ? 'X' : v === 'R' ? 'O' : ''}
-                      </button>
-                    ))}
+                    {layer.map((v, idx) => {
+                      const isRecent = lastMnk?.layer === lIdx && lastMnk.idx === idx;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => playMnk(idx, lIdx, true)}
+                          className={`w-11 h-11 rounded border font-bold text-base transition-colors ${
+                            v === 'L'
+                              ? 'bg-blue-600 text-white border-blue-800'
+                              : v === 'R'
+                                ? 'bg-red-600 text-white border-red-800'
+                                : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)]'
+                          }`}
+                        >
+                          {v ? (
+                            <span
+                              key={isRecent ? `q-${lIdx}-${idx}-${lastMnk?.seq}` : `q-${lIdx}-${idx}`}
+                              className={isRecent ? 'inline-block animate-ww-stone-place' : undefined}
+                            >
+                              {v === 'L' ? 'X' : 'O'}
+                            </span>
+                          ) : (
+                            ''
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -371,22 +435,34 @@ export function LinesAndSquaresEngine({
                   className="grid gap-1.5"
                   style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
                 >
-                  {mnkBoard.map((v, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => playMnk(idx, 0, true)}
-                      className={`${cellSz} rounded-lg border-2 font-bold flex items-center justify-center transition-colors ${
-                        v === 'L'
-                          ? 'bg-blue-600 text-white border-blue-800'
-                          : v === 'R'
-                            ? 'bg-red-600 text-white border-red-800'
-                            : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer'
-                      }`}
-                    >
-                      {v === 'L' ? 'X' : v === 'R' ? 'O' : ''}
-                    </button>
-                  ))}
+                  {mnkBoard.map((v, idx) => {
+                    const isRecent = lastMnk?.layer === 0 && lastMnk.idx === idx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => playMnk(idx, 0, true)}
+                        className={`${cellSz} rounded-lg border-2 font-bold flex items-center justify-center transition-colors ${
+                          v === 'L'
+                            ? 'bg-blue-600 text-white border-blue-800'
+                            : v === 'R'
+                              ? 'bg-red-600 text-white border-red-800'
+                              : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer'
+                        }`}
+                      >
+                        {v ? (
+                          <span
+                            key={isRecent ? `m-${idx}-${lastMnk?.seq}` : `m-${idx}`}
+                            className={isRecent ? 'inline-block animate-ww-stone-place' : undefined}
+                          >
+                            {v === 'L' ? 'X' : 'O'}
+                          </span>
+                        ) : (
+                          ''
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               );
             })()
@@ -415,9 +491,10 @@ export function LinesAndSquaresEngine({
                   const a = (Math.PI / 3) * k + Math.PI / 6;
                   return `${cx + 16 * Math.cos(a)},${cy + 16 * Math.sin(a)}`;
                 }).join(' ');
+                const isRecentHex = lastHex?.r === r && lastHex?.c === c;
                 return (
                   <polygon
-                    key={`${r}-${c}`}
+                    key={isRecentHex ? `hex-${r}-${c}-${lastHex?.seq}` : `hex-${r}-${c}`}
                     points={pts}
                     onClick={() => playHex(r, c, true)}
                     fill={val === 'L' ? '#2563eb' : val === 'R' ? '#dc2626' : 'var(--surface)'}
@@ -429,7 +506,10 @@ export function LinesAndSquaresEngine({
                           : 'var(--border)'
                     }
                     strokeWidth={2}
-                    className={!val && !winner ? 'cursor-pointer hover:opacity-80' : ''}
+                    style={{ transition: 'fill 180ms ease, opacity 180ms ease' }}
+                    className={`${!val && !winner ? 'cursor-pointer hover:opacity-80' : ''} ${
+                      isRecentHex ? 'animate-ww-node-bloom' : ''
+                    }`}
                   />
                 );
               })
@@ -482,6 +562,20 @@ export function LinesAndSquaresEngine({
                 const jumpTgt = phutJumpTargets.find((t) => t.r === r && t.c === c);
                 const isGoalL = r === 0;
                 const isGoalR = r === phutRows - 1;
+                const isJumpLanding =
+                  phutJumpAnim !== null && phutJumpAnim.to.r === r && phutJumpAnim.to.c === c;
+                const isBallOrigin =
+                  phutJumpAnim !== null &&
+                  phutJumpAnim.from.r === r &&
+                  phutJumpAnim.from.c === c &&
+                  !isBall &&
+                  !hasMan;
+                const isJumpedMan =
+                  phutJumpAnim !== null &&
+                  phutJumpAnim.jumped.includes(`${r},${c}`) &&
+                  !isBall &&
+                  !hasMan;
+                const isNewMan = placedMan !== null && placedMan.r === r && placedMan.c === c;
                 return (
                   <button
                     key={`${r}-${c}`}
@@ -491,6 +585,8 @@ export function LinesAndSquaresEngine({
                       if (phutMode === 'jump' && jumpTgt) {
                         executePhutJump(jumpTgt, true);
                       } else if (phutMode === 'place' && !jumping && !isBall && !hasMan) {
+                        moveSeqRef.current += 1;
+                        setPlacedMan({ r, c, seq: moveSeqRef.current });
                         const nxt = new Set(men);
                         nxt.add(`${r},${c}`);
                         setMen(nxt);
@@ -498,7 +594,7 @@ export function LinesAndSquaresEngine({
                         if (onMoveMade) onMoveMade({ action: 'place-man', valid: true, isOptimal: true });
                       }
                     }}
-                    className={`w-8 h-8 rounded border flex items-center justify-center text-xs font-bold ${
+                    className={`w-8 h-8 rounded border flex items-center justify-center text-xs font-bold transition-colors ${
                       isBall
                         ? 'bg-amber-400 border-amber-800 text-amber-950'
                         : hasMan
@@ -512,7 +608,38 @@ export function LinesAndSquaresEngine({
                                 : 'bg-[var(--surface)] border-[var(--border)]'
                     }`}
                   >
-                    {isBall ? '⚽' : hasMan ? '●' : ''}
+                    {isBall ? (
+                      <span
+                        key={isJumpLanding ? `pb-${phutJumpAnim?.seq}` : 'pb'}
+                        className={isJumpLanding ? 'inline-block animate-ww-hop-arc' : undefined}
+                      >
+                        ⚽
+                      </span>
+                    ) : hasMan ? (
+                      <span
+                        key={isNewMan ? `pm-${r}-${c}-${placedMan?.seq}` : `pm-${r}-${c}`}
+                        className={isNewMan ? 'inline-block animate-ww-stone-place' : undefined}
+                      >
+                        ●
+                      </span>
+                    ) : isBallOrigin ? (
+                      <span
+                        key={`pbo-${phutJumpAnim?.seq}`}
+                        className="inline-block animate-ww-trail-fade opacity-75"
+                      >
+                        ⚽
+                      </span>
+                    ) : isJumpedMan ? (
+                      <span
+                        key={`pmj-${r}-${c}-${phutJumpAnim?.seq}`}
+                        className="relative inline-flex items-center justify-center"
+                      >
+                        <span className="animate-ww-trail-fade text-slate-600">●</span>
+                        <span className="absolute -inset-1 rounded-full border-2 border-amber-500 animate-ww-peg-poof pointer-events-none" />
+                      </span>
+                    ) : (
+                      ''
+                    )}
                   </button>
                 );
               })

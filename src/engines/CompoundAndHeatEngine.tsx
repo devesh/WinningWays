@@ -102,9 +102,31 @@ export function CompoundAndHeatEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [prevQueen, setPrevQueen] = useState<{ r: number; c: number } | null>(null);
+  const [queenSeq, setQueenSeq] = useState(0);
+  const [prevHorses, setPrevHorses] = useState<Array<{ r: number; c: number }>>([]);
+  const [movedHorseSquares, setMovedHorseSquares] = useState<Set<string>>(() => new Set());
+  const [horseSeq, setHorseSeq] = useState(0);
+  const [animHotIndices, setAnimHotIndices] = useState<number[]>([]);
+  const [hotSeq, setHotSeq] = useState(0);
   const lastDemoRef = useRef(demoTrigger);
+  const animTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    };
+  }, []);
 
   const resetAll = () => {
+    if (animTimerRef.current !== null) {
+      clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    setPrevQueen(null);
+    setPrevHorses([]);
+    setMovedHorseSquares(new Set());
+    setAnimHotIndices([]);
     setQueen((tutorialPreset?.queen as { r: number; c: number }) ?? { r: 6, c: 4 });
     setHorses(
       (tutorialPreset?.horses as Array<{ r: number; c: number }>) ?? [
@@ -134,6 +156,10 @@ export function CompoundAndHeatEngine({
 
   const moveQueen = (nr: number, nc: number, byUser: boolean) => {
     if (winner || !isWythoffMove(nr, nc)) return;
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setPrevQueen({ ...queen });
+    setQueenSeq((s) => s + 1);
+    animTimerRef.current = window.setTimeout(() => setPrevQueen(null), 420);
     setQueen({ r: nr, c: nc });
     if (nr === 0 && nc === 0) {
       setWinner(`Player ${turn === 'L' ? 1 : 2} wins at (0, 0)!`);
@@ -164,7 +190,24 @@ export function CompoundAndHeatEngine({
   };
 
   const commitHorses = (targets: Record<number, { r: number; c: number }>, byUser: boolean) => {
-    const nxt = horses.map((h, i) => targets[i] ?? h);
+    const vacated: Array<{ r: number; c: number }> = [];
+    const arrived = new Set<string>();
+    const nxt = horses.map((h, i) => {
+      if (targets[i]) {
+        vacated.push(h);
+        arrived.add(`${targets[i].r}-${targets[i].c}`);
+        return targets[i];
+      }
+      return h;
+    });
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setPrevHorses(vacated);
+    setMovedHorseSquares(arrived);
+    setHorseSeq((s) => s + 1);
+    animTimerRef.current = window.setTimeout(() => {
+      setPrevHorses([]);
+      setMovedHorseSquares(new Set());
+    }, 420);
     setHorses(nxt);
     setPendingTargets({});
     const canContinue =
@@ -207,6 +250,10 @@ export function CompoundAndHeatEngine({
 
   const playHotOption = (cIdx: number, opt: ShortGame, byUser: boolean) => {
     if (winner) return;
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setAnimHotIndices([cIdx]);
+    setHotSeq((s) => s + 1);
+    animTimerRef.current = window.setTimeout(() => setAnimHotIndices([]), 360);
     const nxt = [...compExprs];
     nxt[cIdx] = formatGame(opt);
     setCompExprs(nxt);
@@ -347,6 +394,7 @@ export function CompoundAndHeatEngine({
               const r = 8 - idxR; // row 0 at bottom
               return Array.from({ length: 9 }, (_, c) => {
                 const isQ = queen.r === r && queen.c === c;
+                const isPrevQ = prevQueen?.r === r && prevQueen?.c === c && !isQ;
                 const legal = !winner && isWythoffMove(r, c);
                 const isCold = showAnalysis && coldPairs.has(`${r},${c}`);
                 return (
@@ -366,7 +414,27 @@ export function CompoundAndHeatEngine({
                     }`}
                     title={`(${r}, ${c})`}
                   >
-                    {isQ ? '♕' : isCold ? 'P' : r === 0 && c === 0 ? '0' : ''}
+                    {isQ ? (
+                      <span
+                        key={queenSeq > 0 ? `q-${queenSeq}` : 'q-init'}
+                        className={queenSeq > 0 ? 'inline-block animate-ww-piece-glide' : undefined}
+                      >
+                        ♕
+                      </span>
+                    ) : isPrevQ ? (
+                      <span
+                        key={`q-ghost-${queenSeq}`}
+                        className="inline-block animate-ww-trail-fade text-amber-500 text-base"
+                      >
+                        ♕
+                      </span>
+                    ) : isCold ? (
+                      'P'
+                    ) : r === 0 && c === 0 ? (
+                      '0'
+                    ) : (
+                      ''
+                    )}
                   </button>
                 );
               });
@@ -392,6 +460,11 @@ export function CompoundAndHeatEngine({
                   ([, p]) => p.r === r && p.c === c
                 )?.[0];
                 const rem = remotenessGrid[r]?.[c];
+                const isPrevHorse =
+                  hIdx < 0 &&
+                  pendingIdx === undefined &&
+                  prevHorses.some((ph) => ph.r === r && ph.c === c);
+                const horseLanded = hIdx >= 0 && movedHorseSquares.has(`${r}-${c}`);
                 return (
                   <button
                     key={`${r}-${c}`}
@@ -421,7 +494,27 @@ export function CompoundAndHeatEngine({
                             : 'bg-[var(--surface)] border-[var(--border)]'
                     }`}
                   >
-                    <span>{hIdx >= 0 ? `♞${hIdx + 1}` : pendingIdx !== undefined ? '✓' : ''}</span>
+                    <span>
+                      {hIdx >= 0 ? (
+                        <span
+                          key={horseLanded ? `h-${hIdx}-${horseSeq}` : `h-${hIdx}`}
+                          className={horseLanded ? 'inline-block animate-ww-hop-arc' : undefined}
+                        >
+                          ♞{hIdx + 1}
+                        </span>
+                      ) : pendingIdx !== undefined ? (
+                        '✓'
+                      ) : isPrevHorse ? (
+                        <span
+                          key={`hg-${r}-${c}-${horseSeq}`}
+                          className="inline-block animate-ww-trail-fade text-blue-500"
+                        >
+                          ♞
+                        </span>
+                      ) : (
+                        ''
+                      )}
+                    </span>
                     {showAnalysis && hIdx < 0 && <span className="text-[9px] opacity-60">{rem}</span>}
                   </button>
                 );
@@ -454,7 +547,12 @@ export function CompoundAndHeatEngine({
                       t = {Number(th.temperature.toFixed(2))}
                     </span>
                   </div>
-                  <div className="text-center py-2 panel-card">
+                  <div
+                    key={animHotIndices.includes(idx) ? `hot-${idx}-${hotSeq}` : `hot-${idx}`}
+                    className={`text-center py-2 panel-card ${
+                      animHotIndices.includes(idx) ? 'animate-ww-cake-pop ring-1 ring-amber-500/60' : ''
+                    }`}
+                  >
                     <MathNotation expr={formatGame(g)} className="text-base" />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -502,12 +600,20 @@ export function CompoundAndHeatEngine({
               <button
                 type="button"
                 onClick={() => {
+                  const changed: number[] = [];
                   const nxt = compExprs.map((expr, idx) => {
                     const oIdx = selectedUnion[idx];
                     if (oIdx === undefined) return expr;
                     const opts = turn === 'L' ? parsedComps[idx].L : parsedComps[idx].R;
+                    if (opts[oIdx]) changed.push(idx);
                     return opts[oIdx] ? formatGame(opts[oIdx]) : expr;
                   });
+                  if (changed.length > 0) {
+                    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                    setAnimHotIndices(changed);
+                    setHotSeq((s) => s + 1);
+                    animTimerRef.current = window.setTimeout(() => setAnimHotIndices([]), 360);
+                  }
                   setCompExprs(nxt);
                   setSelectedUnion({});
                   setTurn((t) => (t === 'L' ? 'R' : 'L'));

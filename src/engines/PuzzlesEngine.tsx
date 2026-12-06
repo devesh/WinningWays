@@ -135,10 +135,35 @@ export function PuzzlesEngine({
   const [selPeg, setSelPeg] = useState<number | null>(null);
   const [rings, setRings] = useState<boolean[]>([true, true, true, true, true]);
   const [movesCount, setMovesCount] = useState(0);
+  const [lastSlide, setLastSlide] = useState<{ idx: number; dirClass: string } | null>(null);
+  const [changedStickers, setChangedStickers] = useState<Set<string>>(() => new Set());
+  const [lastSomaCells, setLastSomaCells] = useState<Set<string>>(() => new Set());
+  const [lastHanoiDisk, setLastHanoiDisk] = useState<{ peg: number; disk: number } | null>(null);
+  const [lastRingIdx, setLastRingIdx] = useState<number | null>(null);
 
   const lastDemoRef = useRef(demoTrigger);
+  const animTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    };
+  }, []);
+
+  const clearAnims = () => {
+    if (animTimerRef.current !== null) {
+      clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    setLastSlide(null);
+    setChangedStickers(new Set());
+    setLastSomaCells(new Set());
+    setLastHanoiDisk(null);
+    setLastRingIdx(null);
+  };
 
   const resetAll = () => {
+    clearAnims();
     if (variant === 'fifteen') {
       const sz = (tutorialPreset?.size as number) ?? 4;
       setFifteenSize(sz);
@@ -184,12 +209,49 @@ export function PuzzlesEngine({
     if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
     const nxt = [...tiles];
     [nxt[idx], nxt[blank]] = [nxt[blank], nxt[idx]];
+    const dirClass =
+      r1 < r2
+        ? 'animate-ww-slide-in-down'
+        : r1 > r2
+          ? 'animate-ww-slide-in-up'
+          : c1 < c2
+            ? 'animate-ww-slide-in-right'
+            : 'animate-ww-slide-in-left';
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setLastSlide({ idx: blank, dirClass });
+    animTimerRef.current = window.setTimeout(() => setLastSlide(null), 260);
     setTiles(nxt);
     setMovesCount((m) => m + 1);
     if (byUser && onMoveMade) {
       const done = nxt.slice(0, -1).every((v, i) => v === i + 1);
       onMoveMade({ action: done ? 'win' : 'slide', valid: true, isOptimal: true });
     }
+  };
+
+  // Soma rotation helper
+  const runCubeSeq = (seq: string, moveLabel?: string, actionName = 'turn') => {
+    const nextCube = applyMoveSeq(cube, seq);
+    const turnedFaces = new Set(
+      seq
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((tok) => tok[0] as FaceKey)
+    );
+    const diff = new Set<string>();
+    (['U', 'D', 'F', 'B', 'L', 'R'] as FaceKey[]).forEach((fk) => {
+      for (let i = 0; i < 9; i++) {
+        if (nextCube[fk][i] !== cube[fk][i] || (turnedFaces.has(fk) && i === 4)) {
+          diff.add(`${fk}-${i}`);
+        }
+      }
+    });
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setChangedStickers(diff);
+    animTimerRef.current = window.setTimeout(() => setChangedStickers(new Set()), 280);
+    setCube(nextCube);
+    setCubeMoves((ms) => [...ms, moveLabel ?? seq]);
+    if (onMoveMade) onMoveMade({ action: actionName, valid: true, isOptimal: true });
   };
 
   // Soma rotation helper
@@ -244,15 +306,16 @@ export function PuzzlesEngine({
         );
         if (cand !== undefined) slideTile(cand, true);
       } else if (variant === 'rubiks') {
-        setCube((c) => applyMoveSeq(c, 'R'));
-        setCubeMoves((m) => [...m, 'R']);
-        if (onMoveMade) onMoveMade({ action: 'turn', valid: true, isOptimal: true });
+        runCubeSeq('R', 'R', 'turn');
       } else if (variant === 'hanoi-rings') {
         if (hanoiMode === 'rings') {
           const k = rings.findIndex((_, i) => canToggleRing(i));
           if (k >= 0) {
             const nxt = [...rings];
             nxt[k] = !nxt[k];
+            if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+            setLastRingIdx(k);
+            animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
             setRings(nxt);
             setMovesCount((m) => m + 1);
             if (onMoveMade) onMoveMade({ action: 'toggle-ring', valid: true, isOptimal: true });
@@ -269,6 +332,9 @@ export function PuzzlesEngine({
                 const nxt = pegs.map((p) => [...p]);
                 nxt[f].pop();
                 nxt[t].push(d);
+                if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                setLastHanoiDisk({ peg: t, disk: d });
+                animTimerRef.current = window.setTimeout(() => setLastHanoiDisk(null), 340);
                 setPegs(nxt);
                 setMovesCount((m) => m + 1);
                 if (onMoveMade) onMoveMade({ action: 'hanoi-move', valid: true, isOptimal: true });
@@ -313,6 +379,7 @@ export function PuzzlesEngine({
               <button
                 type="button"
                 onClick={() => {
+                  clearAnims();
                   setFifteenSize(4);
                   setTiles([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 14, 0]);
                   setMovesCount(0);
@@ -324,6 +391,7 @@ export function PuzzlesEngine({
               <button
                 type="button"
                 onClick={() => {
+                  clearAnims();
                   setFifteenSize(4);
                   setTiles([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0, 15]);
                   setMovesCount(0);
@@ -363,13 +431,13 @@ export function PuzzlesEngine({
                 type="button"
                 disabled={t === 0}
                 onClick={() => slideTile(idx, true)}
-                className={`w-14 h-14 rounded-lg border-2 font-mono text-lg font-bold flex items-center justify-center transition-all ${
+                className={`w-14 h-14 rounded-lg border-2 font-mono text-lg font-bold flex items-center justify-center transition-colors ${
                   t === 0
                     ? 'bg-transparent border-dashed border-[var(--border)] cursor-default'
                     : t === idx + 1
                       ? 'bg-emerald-100 border-emerald-500 text-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-200 cursor-pointer'
                       : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer'
-                }`}
+                } ${t !== 0 && lastSlide?.idx === idx ? lastSlide.dirClass : ''}`}
               >
                 {t || ''}
               </button>
@@ -391,7 +459,9 @@ export function PuzzlesEngine({
                         {cube[fk].map((col, idx) => (
                           <div
                             key={idx}
-                            className="w-6 h-6 rounded-sm border border-black/30"
+                            className={`w-6 h-6 rounded-sm border border-black/30 transition-colors duration-150 ${
+                              changedStickers.has(`${fk}-${idx}`) ? 'animate-ww-cube-turn' : ''
+                            }`}
                             style={{ backgroundColor: FACE_COLORS[col] }}
                           />
                         ))}
@@ -405,7 +475,9 @@ export function PuzzlesEngine({
                   {cube[band].map((col, idx) => (
                     <div
                       key={idx}
-                      className="w-6 h-6 rounded-sm border border-black/30"
+                      className={`w-6 h-6 rounded-sm border border-black/30 transition-colors duration-150 ${
+                        changedStickers.has(`${band}-${idx}`) ? 'animate-ww-cube-turn' : ''
+                      }`}
                       style={{ backgroundColor: FACE_COLORS[col] }}
                     />
                   ))}
@@ -422,11 +494,7 @@ export function PuzzlesEngine({
               <button
                 key={mv}
                 type="button"
-                onClick={() => {
-                  setCube((c) => applyMoveSeq(c, mv));
-                  setCubeMoves((ms) => [...ms, mv]);
-                  if (onMoveMade) onMoveMade({ action: 'turn', valid: true, isOptimal: true });
-                }}
+                onClick={() => runCubeSeq(mv, mv, 'turn')}
                 className="btn-secondary font-mono text-xs px-2.5 py-1"
               >
                 {mv}
@@ -443,11 +511,7 @@ export function PuzzlesEngine({
               <button
                 key={mac.label}
                 type="button"
-                onClick={() => {
-                  setCube((c) => applyMoveSeq(c, mac.seq));
-                  setCubeMoves((ms) => [...ms, mac.label]);
-                  if (onMoveMade) onMoveMade({ action: 'macro', valid: true, isOptimal: true });
-                }}
+                onClick={() => runCubeSeq(mac.seq, mac.label, 'macro')}
                 className="text-xs px-2.5 py-1 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-300 dark:border-amber-800"
               >
                 {mac.label}
@@ -531,14 +595,21 @@ export function PuzzlesEngine({
                               );
                             } else if (!placedPieces.has(activeP.id) && canPlace) {
                               const nxt = somaGrid.map((l) => l.map((r) => [...r]));
+                              const placed = new Set<string>();
                               for (const [dx, dy, dz] of pieceShape) {
                                 nxt[z + dz][y + dy][x + dx] = activeP.id;
+                                placed.add(`${x + dx}-${y + dy}-${z + dz}`);
                               }
+                              if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                              setLastSomaCells(placed);
+                              animTimerRef.current = window.setTimeout(() => setLastSomaCells(new Set()), 320);
                               setSomaGrid(nxt);
                               if (onMoveMade) onMoveMade({ action: 'place-soma', valid: true, isOptimal: true });
                             }
                           }}
-                          className="w-11 h-11 rounded border border-[var(--border)] text-xs font-bold flex items-center justify-center"
+                          className={`w-11 h-11 rounded border border-[var(--border)] text-xs font-bold flex items-center justify-center transition-colors ${
+                            lastSomaCells.has(`${x}-${y}-${z}`) ? 'animate-ww-domino-snap' : ''
+                          }`}
                           style={{
                             backgroundColor: pColor ?? 'var(--surface)',
                             color: pColor ? '#ffffff' : 'var(--ink-muted)',
@@ -576,6 +647,9 @@ export function PuzzlesEngine({
                         const nxt = pegs.map((p) => [...p]);
                         nxt[selPeg].pop();
                         nxt[pIdx].push(d);
+                        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                        setLastHanoiDisk({ peg: pIdx, disk: d });
+                        animTimerRef.current = window.setTimeout(() => setLastHanoiDisk(null), 340);
                         setPegs(nxt);
                         setSelPeg(null);
                         setMovesCount((m) => m + 1);
@@ -593,7 +667,9 @@ export function PuzzlesEngine({
                   {peg.map((disk) => (
                     <div
                       key={disk}
-                      className="h-5 rounded-full bg-blue-600 text-white text-[10px] font-mono flex items-center justify-center"
+                      className={`h-5 rounded-full bg-blue-600 text-white text-[10px] font-mono flex items-center justify-center ${
+                        lastHanoiDisk?.peg === pIdx && lastHanoiDisk.disk === disk ? 'animate-ww-disk-drop' : ''
+                      }`}
                       style={{ width: `${disk * 24 + 16}px` }}
                     >
                       {disk}
@@ -615,6 +691,9 @@ export function PuzzlesEngine({
                       onClick={() => {
                         const nxt = [...rings];
                         nxt[idx] = !nxt[idx];
+                        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+                        setLastRingIdx(idx);
+                        animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
                         setRings(nxt);
                         setMovesCount((m) => m + 1);
                         if (onMoveMade) onMoveMade({ action: 'toggle-ring', valid: true, isOptimal: true });
@@ -623,7 +702,9 @@ export function PuzzlesEngine({
                         on
                           ? 'bg-amber-100 border-amber-500 text-amber-950 dark:bg-amber-950/60 dark:text-amber-200'
                           : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)]'
-                      } ${legal ? 'ring-2 ring-emerald-500 cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+                      } ${legal ? 'ring-2 ring-emerald-500 cursor-pointer' : 'opacity-50 cursor-not-allowed'} ${
+                        lastRingIdx === idx ? 'animate-ww-ring-swing' : ''
+                      }`}
                     >
                       <span className="text-xs font-mono">Ring {idx + 1}</span>
                       <span className="text-sm font-bold">{on ? 'ON' : 'OFF'}</span>

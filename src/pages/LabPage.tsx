@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GAME_ZERO,
   addGames,
@@ -74,8 +74,40 @@ export function LabPage() {
   const [nimHeap, setNimHeap] = useState<number>(3);
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [arenaLog, setArenaLog] = useState<string[]>(['Disjunctive sum started: Hackenbush + Toads&Frogs + Nim']);
+  const [fallingStalk, setFallingStalk] = useState<{
+    items: Array<{ idx: number; color: 'B' | 'R'; chopped: boolean }>;
+    seq: number;
+  } | null>(null);
+  const [tfAnim, setTfAnim] = useState<{
+    from: number;
+    to: number;
+    glyph: 'T→' | '←F';
+    isJump: boolean;
+    dir: 'right' | 'left';
+    seq: number;
+  } | null>(null);
+  const [nimDelta, setNimDelta] = useState<{ taken: number; seq: number } | null>(null);
+  const arenaSeqRef = useRef(0);
+  const arenaTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (arenaTimerRef.current !== null) clearTimeout(arenaTimerRef.current);
+    };
+  }, []);
+
+  const clearArenaAnims = () => {
+    if (arenaTimerRef.current !== null) {
+      clearTimeout(arenaTimerRef.current);
+      arenaTimerRef.current = null;
+    }
+    setFallingStalk(null);
+    setTfAnim(null);
+    setNimDelta(null);
+  };
 
   const resetArena = () => {
+    clearArenaAnims();
     setHackStr(['B', 'R', 'B']);
     setToadStrip(['T', '.', 'F', '.']);
     setNimHeap(3);
@@ -137,6 +169,17 @@ export function LabPage() {
   const chopHack = (idx: number) => {
     const c = hackStr[idx];
     if ((turn === 'L' && c !== 'B') || (turn === 'R' && c !== 'R')) return;
+    const dropped = hackStr.slice(idx).map((color, offset) => ({
+      idx: idx + offset,
+      color,
+      chopped: offset === 0,
+    }));
+    arenaSeqRef.current += 1;
+    const seq = arenaSeqRef.current;
+    clearArenaAnims();
+    setFallingStalk({ items: dropped, seq });
+    arenaTimerRef.current = window.setTimeout(() => setFallingStalk(null), 460);
+
     const next = hackStr.slice(0, idx);
     setHackStr(next);
     setArenaLog((l) => [...l, `${turn} chopped Hackenbush edge #${idx + 1} (${c})`]);
@@ -147,25 +190,43 @@ export function LabPage() {
     const ch = toadStrip[idx];
     if (turn === 'L' && ch === 'T') {
       const nxt = [...toadStrip];
+      let to = -1;
+      let isJump = false;
       if (idx + 1 < nxt.length && nxt[idx + 1] === '.') {
         nxt[idx] = '.';
         nxt[idx + 1] = 'T';
+        to = idx + 1;
       } else if (idx + 2 < nxt.length && nxt[idx + 1] === 'F' && nxt[idx + 2] === '.') {
         nxt[idx] = '.';
         nxt[idx + 2] = 'T';
+        to = idx + 2;
+        isJump = true;
       } else return;
+      arenaSeqRef.current += 1;
+      clearArenaAnims();
+      setTfAnim({ from: idx, to, glyph: 'T→', isJump, dir: 'right', seq: arenaSeqRef.current });
+      arenaTimerRef.current = window.setTimeout(() => setTfAnim(null), 380);
       setToadStrip(nxt);
       setArenaLog((l) => [...l, `Left moved Toad at ${idx}`]);
       setTurn('R');
     } else if (turn === 'R' && ch === 'F') {
       const nxt = [...toadStrip];
+      let to = -1;
+      let isJump = false;
       if (idx - 1 >= 0 && nxt[idx - 1] === '.') {
         nxt[idx] = '.';
         nxt[idx - 1] = 'F';
+        to = idx - 1;
       } else if (idx - 2 >= 0 && nxt[idx - 1] === 'T' && nxt[idx - 2] === '.') {
         nxt[idx] = '.';
         nxt[idx - 2] = 'F';
+        to = idx - 2;
+        isJump = true;
       } else return;
+      arenaSeqRef.current += 1;
+      clearArenaAnims();
+      setTfAnim({ from: idx, to, glyph: '←F', isJump, dir: 'left', seq: arenaSeqRef.current });
+      arenaTimerRef.current = window.setTimeout(() => setTfAnim(null), 380);
       setToadStrip(nxt);
       setArenaLog((l) => [...l, `Right moved Frog at ${idx}`]);
       setTurn('L');
@@ -174,6 +235,11 @@ export function LabPage() {
 
   const takeNim = (newSize: number) => {
     if (newSize >= nimHeap || newSize < 0) return;
+    const taken = nimHeap - newSize;
+    arenaSeqRef.current += 1;
+    clearArenaAnims();
+    setNimDelta({ taken, seq: arenaSeqRef.current });
+    arenaTimerRef.current = window.setTimeout(() => setNimDelta(null), 600);
     setNimHeap(newSize);
     setArenaLog((l) => [...l, `${turn} reduced Nim heap to ${newSize}`]);
     setTurn(turn === 'L' ? 'R' : 'L');
@@ -491,24 +557,34 @@ export function LabPage() {
               </div>
               <div className="flex flex-col-reverse items-center gap-1.5 py-2">
                 <div className="w-28 h-2 rounded bg-[var(--ink)] opacity-40" />
-                {hackStr.length === 0 ? (
+                {hackStr.length === 0 && !fallingStalk ? (
                   <span className="text-xs text-[var(--ink-muted)] py-4">Empty (= 0)</span>
                 ) : (
-                  hackStr.map((c, idx) => {
-                    const canChop = (turn === 'L' && c === 'B') || (turn === 'R' && c === 'R');
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        disabled={!canChop}
-                        onClick={() => chopHack(idx)}
-                        className={`w-4 h-9 rounded-full transition-transform ${
-                          c === 'B' ? 'bg-blue-600' : 'bg-red-600'
-                        } ${canChop ? 'hover:scale-110 cursor-pointer ring-2 ring-amber-400/50' : 'opacity-65 cursor-not-allowed'}`}
-                        title={`Chop edge #${idx + 1} (${c})`}
+                  <>
+                    {hackStr.map((c, idx) => {
+                      const canChop = (turn === 'L' && c === 'B') || (turn === 'R' && c === 'R');
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={!canChop}
+                          onClick={() => chopHack(idx)}
+                          className={`w-4 h-9 rounded-full transition-transform ${
+                            c === 'B' ? 'bg-blue-600' : 'bg-red-600'
+                          } ${canChop ? 'hover:scale-110 cursor-pointer ring-2 ring-amber-400/50' : 'opacity-65 cursor-not-allowed'}`}
+                          title={`Chop edge #${idx + 1} (${c})`}
+                        />
+                      );
+                    })}
+                    {fallingStalk?.items.map((item) => (
+                      <div
+                        key={`fall-${item.idx}-${fallingStalk.seq}`}
+                        className={`w-4 h-9 rounded-full pointer-events-none ${
+                          item.color === 'B' ? 'bg-blue-600' : 'bg-red-600'
+                        } ${item.chopped ? 'animate-ww-chop-flash' : 'animate-ww-fall-away'}`}
                       />
-                    );
-                  })
+                    ))}
+                  </>
                 )}
               </div>
             </div>
@@ -522,33 +598,74 @@ export function LabPage() {
                 </span>
               </div>
               <div className="flex items-center justify-center gap-2 py-6">
-                {toadStrip.map((cell, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => moveTF(idx)}
-                    className={`w-12 h-12 rounded-lg border-2 font-bold text-sm flex items-center justify-center transition-colors ${
-                      cell === 'T'
-                        ? 'bg-blue-100 border-blue-500 text-blue-800 dark:bg-blue-950 dark:text-blue-200'
-                        : cell === 'F'
-                          ? 'bg-red-100 border-red-500 text-red-800 dark:bg-red-950 dark:text-red-200'
-                          : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)]'
-                    }`}
-                  >
-                    {cell === 'T' ? 'T→' : cell === 'F' ? '←F' : '·'}
-                  </button>
-                ))}
+                {toadStrip.map((cell, idx) => {
+                  const isLanding = tfAnim?.to === idx && cell !== '.';
+                  const isVacated = tfAnim?.from === idx && cell === '.';
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => moveTF(idx)}
+                      className={`w-12 h-12 rounded-lg border-2 font-bold text-sm flex items-center justify-center transition-colors ${
+                        cell === 'T'
+                          ? 'bg-blue-100 border-blue-500 text-blue-800 dark:bg-blue-950 dark:text-blue-200'
+                          : cell === 'F'
+                            ? 'bg-red-100 border-red-500 text-red-800 dark:bg-red-950 dark:text-red-200'
+                            : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)]'
+                      }`}
+                    >
+                      {cell !== '.' ? (
+                        <span
+                          key={isLanding ? `tf-${idx}-${tfAnim?.seq}` : `tf-${idx}`}
+                          className={
+                            isLanding
+                              ? tfAnim?.isJump
+                                ? 'inline-block animate-ww-hop-arc'
+                                : tfAnim?.dir === 'right'
+                                  ? 'inline-block animate-ww-slide-in-right'
+                                  : 'inline-block animate-ww-slide-in-left'
+                              : undefined
+                          }
+                        >
+                          {cell === 'T' ? 'T→' : '←F'}
+                        </span>
+                      ) : isVacated && tfAnim ? (
+                        <span
+                          key={`tfv-${idx}-${tfAnim.seq}`}
+                          className={`inline-block animate-ww-trail-fade ${
+                            tfAnim.glyph === 'T→' ? 'text-blue-500' : 'text-red-500'
+                          }`}
+                        >
+                          {tfAnim.glyph}
+                        </span>
+                      ) : (
+                        '·'
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* Component 3: Nim Heap */}
-            <div className="panel-subtle p-4 space-y-3">
+            <div
+              key={nimDelta ? `nim-card-${nimDelta.seq}` : 'nim-card'}
+              className={`panel-subtle p-4 space-y-3 relative ${nimDelta ? 'animate-ww-heap-pulse' : ''}`}
+            >
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-sm">3. Nim Heap</span>
                 <span className="font-mono text-xs px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)]">
                   Val = {arenaSummary.nimVal}
                 </span>
               </div>
+              {nimDelta && (
+                <span
+                  key={`nim-d-${nimDelta.seq}`}
+                  className="absolute right-4 top-11 font-mono text-xs font-bold text-red-500 animate-ww-float-up pointer-events-none"
+                >
+                  −{nimDelta.taken}
+                </span>
+              )}
               <div className="flex items-center justify-center gap-1.5 py-4 min-h-[72px]">
                 {nimHeap === 0 ? (
                   <span className="text-xs text-[var(--ink-muted)]">Heap empty (= 0)</span>

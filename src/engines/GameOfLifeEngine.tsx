@@ -98,8 +98,13 @@ export function GameOfLifeEngine({
   const [activePatternId, setActivePatternId] = useState('gun');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastDemoRef = useRef(demoTrigger);
+  const trailRef = useRef<Float32Array>(new Float32Array(ROWS * COLS));
+  const birthRef = useRef<Uint8Array>(new Uint8Array(ROWS * COLS));
+  const prevGridRef = useRef<Uint8Array>(grid);
+  const clearVisualRef = useRef(false);
 
   const loadPattern = (pid: string) => {
+    clearVisualRef.current = true;
     const pat = PATTERNS.find((p) => p.id === pid) ?? PATTERNS[0];
     setActivePatternId(pat.id);
     setRunning(false);
@@ -166,6 +171,31 @@ export function GameOfLifeEngine({
     const ctx = cvs.getContext('2d');
     if (!ctx) return;
 
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (clearVisualRef.current || reduceMotion) {
+      trailRef.current.fill(0);
+      birthRef.current.fill(0);
+      clearVisualRef.current = false;
+    } else {
+      const prev = prevGridRef.current;
+      for (let i = 0; i < ROWS * COLS; i++) {
+        const was = prev[i] === 1;
+        const now = grid[i] === 1;
+        birthRef.current[i] = now && !was ? 1 : 0;
+        if (was && !now) {
+          trailRef.current[i] = 0.72;
+        } else if (!now) {
+          trailRef.current[i] = Math.max(0, trailRef.current[i] - 0.2);
+        } else {
+          trailRef.current[i] = 0;
+        }
+      }
+    }
+    prevGridRef.current = grid;
+
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
 
@@ -184,11 +214,20 @@ export function GameOfLifeEngine({
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#38bdf8';
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (grid[r * COLS + c]) {
-          ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+        const idx = r * COLS + c;
+        if (grid[idx]) {
+          if (birthRef.current[idx] && !reduceMotion) {
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillRect(c * CELL + 0.5, r * CELL + 0.5, CELL - 1, CELL - 1);
+          } else {
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+          }
+        } else if (!reduceMotion && trailRef.current[idx] > 0.02) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${(trailRef.current[idx] * 0.42).toFixed(2)})`;
+          ctx.fillRect(c * CELL + 2, r * CELL + 2, CELL - 4, CELL - 4);
         }
       }
     }
@@ -255,6 +294,7 @@ export function GameOfLifeEngine({
           <button
             type="button"
             onClick={() => {
+              clearVisualRef.current = true;
               setRunning(false);
               setGeneration(0);
               setGrid(makeEmptyGrid());

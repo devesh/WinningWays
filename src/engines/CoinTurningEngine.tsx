@@ -63,9 +63,25 @@ export function CoinTurningEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [flipped1D, setFlipped1D] = useState<number[]>([]);
+  const [flipped2D, setFlipped2D] = useState<string[]>([]);
+  const [flipRev, setFlipRev] = useState<Record<string, number>>({});
   const lastDemoRef = useRef(demoTrigger);
+  const flipTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flipTimerRef.current !== null) clearTimeout(flipTimerRef.current);
+    };
+  }, []);
 
   const reset = () => {
+    if (flipTimerRef.current !== null) {
+      clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+    setFlipped1D([]);
+    setFlipped2D([]);
     if (isTartan) {
       const g = (tutorialPreset?.grid as Coin[][]) ?? DEFAULT_TARTAN_GRID;
       setGrid(g.map((r) => [...r]));
@@ -121,10 +137,19 @@ export function CoinTurningEngine({
   }, [selected2D, grid]);
 
   const commit1DFlip = (indices: number[], byUser: boolean) => {
+    const sorted = [...indices].sort((a, b) => a - b);
     const nxt = [...coins];
-    for (const idx of indices) nxt[idx] = nxt[idx] === 'H' ? 'T' : 'H';
+    for (const idx of sorted) nxt[idx] = nxt[idx] === 'H' ? 'T' : 'H';
+    if (flipTimerRef.current !== null) clearTimeout(flipTimerRef.current);
     setCoins(nxt);
     setSelected1D([]);
+    setFlipped1D(sorted);
+    setFlipRev((prev) => {
+      const nextRev = { ...prev };
+      for (const idx of sorted) nextRev[`1d-${idx}`] = (nextRev[`1d-${idx}`] ?? 0) + 1;
+      return nextRev;
+    });
+    flipTimerRef.current = window.setTimeout(() => setFlipped1D([]), 460);
     const done = nxt.every((c) => c === 'T') || (variant === 'twins' && nxt.slice(1).every((c) => c === 'T'));
     if (done) setWinner(`Player ${turn === 'L' ? 1 : 2} wins!`);
     else setTurn((t) => (t === 'L' ? 'R' : 'L'));
@@ -136,8 +161,17 @@ export function CoinTurningEngine({
   const commit2DFlip = (pts: Array<{ r: number; c: number }>, byUser: boolean) => {
     const nxt = grid.map((r) => [...r]);
     for (const p of pts) nxt[p.r][p.c] = nxt[p.r][p.c] === 'H' ? 'T' : 'H';
+    const keys = pts.map((p) => `${p.r}-${p.c}`);
+    if (flipTimerRef.current !== null) clearTimeout(flipTimerRef.current);
     setGrid(nxt);
     setSelected2D([]);
+    setFlipped2D(keys);
+    setFlipRev((prev) => {
+      const nextRev = { ...prev };
+      for (const k of keys) nextRev[`2d-${k}`] = (nextRev[`2d-${k}`] ?? 0) + 1;
+      return nextRev;
+    });
+    flipTimerRef.current = window.setTimeout(() => setFlipped2D([]), 460);
     const hasMoves = nxt.some((row, r) => row.some((v, c) => v === 'H' && r > 0 && c > 0));
     if (!hasMoves) setWinner(`Player ${turn === 'L' ? 1 : 2} wins!`);
     else setTurn((t) => (t === 'L' ? 'R' : 'L'));
@@ -247,9 +281,10 @@ export function CoinTurningEngine({
             {grid.map((row, r) =>
               row.map((cell, c) => {
                 const sel = selected2D.some((p) => p.r === r && p.c === c);
+                const flipPos = flipped2D.indexOf(`${r}-${c}`);
                 return (
                   <button
-                    key={`${r}-${c}`}
+                    key={`2d-${r}-${c}-${flipRev[`2d-${r}-${c}`] ?? 0}`}
                     type="button"
                     onClick={() => {
                       if (winner) return;
@@ -261,11 +296,14 @@ export function CoinTurningEngine({
                             : prev
                       );
                     }}
+                    style={flipPos >= 0 ? { animationDelay: `${flipPos * 35}ms` } : undefined}
                     className={`w-11 h-11 rounded-full border-2 font-mono text-xs font-bold flex flex-col items-center justify-center transition-transform ${
                       cell === 'H'
                         ? 'bg-amber-400 border-amber-700 text-amber-950'
                         : 'bg-slate-200 dark:bg-slate-700 border-slate-400 text-[var(--ink)]'
-                    } ${sel ? 'ring-3 ring-blue-500 scale-105' : ''}`}
+                    } ${sel ? 'ring-3 ring-blue-500 scale-105' : ''} ${
+                      flipPos >= 0 ? 'animate-ww-coin-flip ring-2 ring-amber-500/80' : ''
+                    }`}
                   >
                     <span>{cell}</span>
                     {showAnalysis && (
@@ -299,6 +337,7 @@ export function CoinTurningEngine({
           <div className="flex flex-wrap justify-center gap-2.5">
             {coins.map((c, idx) => {
               const sel = selected1D.includes(idx);
+              const flipPos = flipped1D.indexOf(idx);
               return (
                 <button
                   key={idx}
@@ -312,11 +351,15 @@ export function CoinTurningEngine({
                   className="flex flex-col items-center gap-1"
                 >
                   <div
+                    key={`1d-${idx}-${flipRev[`1d-${idx}`] ?? 0}`}
+                    style={flipPos >= 0 ? { animationDelay: `${flipPos * 35}ms` } : undefined}
                     className={`w-12 h-12 rounded-full border-2 font-bold text-sm flex items-center justify-center transition-all ${
                       c === 'H'
                         ? 'bg-amber-400 border-amber-700 text-amber-950 shadow-sm'
                         : 'bg-slate-200 dark:bg-slate-700 border-slate-400 text-[var(--ink)]'
-                    } ${sel ? 'ring-3 ring-blue-500 scale-110' : ''}`}
+                    } ${sel ? 'ring-3 ring-blue-500 scale-110' : ''} ${
+                      flipPos >= 0 ? 'animate-ww-coin-flip ring-2 ring-amber-500/80' : ''
+                    }`}
                   >
                     {c}
                   </div>
