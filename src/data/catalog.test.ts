@@ -70,7 +70,7 @@ describe('Winning Ways Catalog & Tutorial Completeness', () => {
           totalMainMulti++;
           mainCorrectCounts[soc.correctIndex!] = (mainCorrectCounts[soc.correctIndex!] ?? 0) + 1;
         } else {
-          expect(Boolean(step.taskPrompt)).toBe(true);
+          expect(Boolean(step.taskPrompt || soc.numeric || soc.text)).toBe(true);
         }
       }
 

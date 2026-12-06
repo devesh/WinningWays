@@ -25,6 +25,14 @@ const HB_HALF_PRESET = {
   ],
 };
 
+const HB_SINGLE_BLUE_PRESET = {
+  nodes: [
+    { id: 'g', x: 210, y: 230, grounded: true },
+    { id: 'a', x: 210, y: 150 },
+  ],
+  edges: [{ id: 'e1', u: 'g', v: 'a', color: 'B' }],
+};
+
 export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
   'hackenbush-br': [
     {
@@ -59,8 +67,41 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'hb-notation',
+      title: '2. Describing a Position in `{ ℒ | ℛ }` Form',
+      body: 'The board shows one grounded Blue edge. Left can chop it; Right cannot chop anything. Describe this position using the full game notation.',
+      preset: HB_SINGLE_BLUE_PRESET,
+      socratic: {
+        question: 'Type the position in `{ ℒ | ℛ }` form (for example `{0 | 0}`).',
+        text: {
+          accepted: ['{0 | }', '{0|}'],
+          placeholder: '{ … | … }',
+          hint: 'Chopping the Blue edge leaves the empty board `0`, and Right has no options at all.',
+        },
+        correctExplanation:
+          '`{0 | }` records Left’s only option (`0`) and Right’s empty option list. It equals `+1`, but it is NOT the zero game: `0` itself is `{ | }`, with no options for either player.',
+        followUp: {
+          prompt: 'After Left chops the only Blue edge, what remains, and what can Right do?',
+          options: [
+            'The empty board `0`; Right has no move',
+            'A grounded Red edge; Right can move',
+            'The same Blue edge; Right can chop it',
+          ],
+          correctIndex: 0,
+          correctFeedback:
+            'Exactly: Left’s move leads to `0`, so the original position is `{0 | }` — Left has an option, Right has none.',
+          wrongFeedback:
+            'Chopping a Blue edge removes it and everything above it. What is left on the ground?',
+        },
+        directExplanation:
+          'In `{ ℒ | ℛ }`, here `ℒ = {0}` and `ℛ = ∅`, so the position is `{0 | } = +1`. The zero game is `{ | }`, where both sides are empty.',
+        discoveredTakeaway:
+          '`{0 | } = +1` is NOT `0 = { | }`: having an option to `0` is different from having no options!',
+      },
+    },
+    {
       id: 'hb-s2',
-      title: '2. Discovering Half a Move',
+      title: '3. Discovering Half a Move',
       body: 'Examine the single grounded stalk with Blue at the base and Red stacked on top of it (B–R). Chopping Blue drops Red along with it, whereas Right can chop only the Red top.',
       preset: HB_HALF_PRESET,
       socratic: {
@@ -87,7 +128,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     },
     {
       id: 'hb-s3',
-      title: '3. Extending to Quarter Moves',
+      title: '4. Extending to Quarter Moves',
       body: 'Now imagine stacking one more Red edge atop B–R to form B–R–R. Let us deduce its surreal value directly from Left and Right’s options.',
       preset: HB_HALF_PRESET,
       socratic: {
@@ -109,7 +150,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     },
     {
       id: 'hb-s4',
-      title: '4. Find the Winning Chop',
+      title: '5. Find the Winning Chop',
       body: 'Here stand three Bamboo stalks totaling (+1/2) + (+1/4) + (−1/2) = +1/4. Left moves first, and two of Left’s three legal chops actually lose!',
       preset: { presetId: 'bamboo' },
       requireOptimalMove: true,

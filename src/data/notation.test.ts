@@ -110,4 +110,14 @@ describe('numeric entries and post-checks', () => {
     const postChecks = allSteps().filter((s) => s.socratic?.postCheck);
     expect(postChecks.length).toBeGreaterThanOrEqual(3);
   });
+
+  test('typed answers are well-formed', () => {
+    const textSteps = allSteps().filter((s) => s.socratic?.text);
+    expect(textSteps.length).toBeGreaterThanOrEqual(1);
+    for (const step of textSteps) {
+      const accepted = step.socratic!.text!.accepted;
+      expect(accepted.length).toBeGreaterThan(0);
+      for (const answer of accepted) expect(answer.trim().length).toBeGreaterThan(0);
+    }
+  });
 });

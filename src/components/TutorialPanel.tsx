@@ -15,6 +15,7 @@ import { GAME_BY_ID } from '../data/catalog';
 import { findTheoremOrigins } from '../data/theoremOrigins';
 import { findNotationOrigins, tutorialStepText } from '../data/notationOrigins';
 import { NumericEntry } from './NumericEntry';
+import { TextEntry } from './TextEntry';
 import { TutorialCheck } from './TutorialCheck';
 import { MathText } from './MathText';
 
@@ -93,7 +94,7 @@ export function TutorialPanel({
       if (acceptable) {
         setTaskPassed(true);
         setWrongMoveNote(null);
-        if (!curStep.socratic.options || curStep.socratic.numeric) {
+        if (!curStep.socratic.options || curStep.socratic.numeric || curStep.socratic.text) {
           setPhase('solved');
         }
       } else if (curStep.requireOptimalMove) {
@@ -171,7 +172,7 @@ export function TutorialPanel({
     }
   };
 
-  const handleNumericResult = (correct: boolean) => {
+  const handleTypedResult = (correct: boolean) => {
     if (!socratic) return;
     if (correct) {
       setPhase('solved');
@@ -193,7 +194,7 @@ export function TutorialPanel({
     if (idx === activeFollowUp.correctIndex) {
       setFollowUpBridge(activeFollowUp.correctFeedback);
       setPhase('retry');
-      if (step.taskPrompt && !socratic.options && !socratic.numeric) {
+      if (step.taskPrompt && !socratic.options && !socratic.numeric && !socratic.text) {
         resetBoardRef.current?.();
       }
     } else {
@@ -388,7 +389,7 @@ export function TutorialPanel({
             {followUpBridge && phase === 'retry' && (
               <div className="rounded-md p-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
                 <strong>Insight:</strong> <MathText text={followUpBridge} />{' '}
-                {socratic.options || socratic.numeric
+                {socratic.options || socratic.numeric || socratic.text
                   ? 'Now try the main question again!'
                   : 'Use this on the freshly reset board above!'}
               </div>
@@ -398,11 +399,19 @@ export function TutorialPanel({
               <NumericEntry
                 key={`${step.id}-${phase}`}
                 numeric={socratic.numeric}
-                onResult={handleNumericResult}
+                onResult={handleTypedResult}
               />
             )}
 
-            {!socratic.numeric && socratic.options && socratic.options.length > 0 && (
+            {socratic.text && (phase === 'inquiry' || phase === 'retry') && (
+              <TextEntry
+                key={`${step.id}-${phase}`}
+                text={socratic.text}
+                onResult={handleTypedResult}
+              />
+            )}
+
+            {!socratic.numeric && !socratic.text && socratic.options && socratic.options.length > 0 && (
               <div className="space-y-1.5">
                 {socratic.options.map((opt, idx) => {
                   const isCorrect = idx === socratic.correctIndex;

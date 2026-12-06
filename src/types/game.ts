@@ -74,6 +74,14 @@ export interface NumericAnswer {
   placeholder?: string;
 }
 
+export interface TextAnswer {
+  /** Accepted answers, compared after normalizing whitespace, backticks, and minus signs. */
+  accepted: string[];
+  placeholder?: string;
+  /** Shown after an incorrect attempt. */
+  hint?: string;
+}
+
 export interface TutorialQuiz {
   prompt: string;
   options?: string[];
@@ -97,6 +105,8 @@ export interface SocraticPrompt {
   correctIndex?: number;
   /** When present, the main question takes a short numeric answer instead of options. */
   numeric?: NumericAnswer;
+  /** When present, the main question takes a short typed answer instead of options. */
+  text?: TextAnswer;
   correctExplanation: string;
   followUp: SocraticFollowUp;
   followUpsByOption?: Record<number, SocraticFollowUp>;
