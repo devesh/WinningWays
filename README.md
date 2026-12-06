@@ -18,6 +18,27 @@ An interactive web companion for playing, learning, and mathematically analyzing
 - **CGT Workbench Lab (`#/lab`):** Standalone Surreal & Thermograph Calculator, Octal & Nim-Arithmetic Lab ($\oplus$ and $\otimes$), and Live Disjunctive Sum Arena.
 - **Installable Offline Web App (PWA):** Includes a web app manifest, app icons, in-app install button, and automatic offline service worker caching for desktop and mobile installation.
 
+## Teaching Methodology
+
+The site is built around **learning by playing with the board in front of you**, not by reading a textbook. Every game has two guided tracks, and both stay synchronized with the live position.
+
+**1. How to Play (procedural fluency).** Short steps introduce the rules, the board controls, and the goal, then ask you to make a legal move. Moves are validated against the actual engine, and "Demonstrate Move" is available once a step is resolved. The point is to make the mechanics concrete before any theory appears.
+
+**2. How to Analyze (Socratic inquiry).** Each analysis step poses a question about the position and follows a deliberate loop:
+
+- **Predict before reveal.** You commit to an answer *before* the mathematical explanation appears.
+- **Correct answer → confirmation.** The site explains *why* the answer works, then unlocks the step's takeaway card (the theorem or discovery in Winning Ways notation).
+- **Wrong answer → a simpler question.** The wrong option is eliminated and a follow-up question isolates the missing idea. Follow-ups can be tailored to the specific misconception behind the option you chose. A correct follow-up returns you to the main question to try again.
+- **Direct explanation as a last resort.** A second miss, a missed follow-up, or the explicit "Still stuck? Explain directly" link reveals the full explanation instead of looping forever.
+
+**3. Board-connected challenges.** Many analysis steps ask for an *optimal move*, not just an answer. The engine checks optimality; a legal-but-suboptimal move sends you into the same Socratic follow-up instead of silently passing. You can reset the step's board and try again, and hints are opt-in.
+
+**4. Scaffolded knowledge.** Notation and theorems are explained where they first appear. When a later game reuses them, the step shows a "first used in" link back to the origin game's analysis track, so the chain of ideas is always recoverable. Each game also ends with related-game links, and takeaway cards summarize the result in standard CGT notation.
+
+**5. Free exploration.** The CGT Workbench Lab provides a surreal/thermograph calculator, nim arithmetic and octal-game tools, and a disjunctive-sum arena for testing conjectures outside any guided track. Game Makers let you construct or randomize starting positions for games with many possible setups.
+
+Progress (games played, won, and guides completed) is stored locally on the device, and the installable PWA keeps every guide and game available offline.
+
 ## Local Development
 
 ```bash
