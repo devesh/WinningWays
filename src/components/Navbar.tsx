@@ -19,9 +19,43 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
         <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-red-600 flex items-center justify-center text-white font-mono text-xs font-bold shadow-sm">
-            {'{L|R}'}
-          </div>
+          <svg
+            viewBox="0 0 64 64"
+            className="w-8 h-8 shrink-0 rounded-lg shadow-sm"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="navBrandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#2563eb" />
+                <stop offset="100%" stopColor="#dc2626" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="14" fill="url(#navBrandGrad)" />
+            <rect
+              x="3.5"
+              y="3.5"
+              width="57"
+              height="57"
+              rx="11"
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity="0.22"
+              strokeWidth="1.5"
+            />
+            <text
+              x="32"
+              y="32"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#ffffff"
+              fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+              fontWeight="700"
+              fontSize="17"
+              letterSpacing="-0.5"
+            >
+              {'{L|R}'}
+            </text>
+          </svg>
           <div>
             <span className="font-serif-title font-bold text-lg tracking-tight text-[var(--ink)] group-hover:text-[var(--left)] transition-colors">
               Winning Ways
