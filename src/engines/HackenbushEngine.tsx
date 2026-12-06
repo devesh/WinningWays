@@ -15,6 +15,7 @@ import { formatDyadic, formatGame, outcomeClass } from '../math/cgt';
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { chooseChildPosition, isEdgePlacementClear } from './hackenbushLayout';
 
 interface HackPreset {
   id: string;
@@ -548,6 +549,9 @@ export function HackenbushEngine({
     customStartRef.current = { nodes: cleanNodes, edges: nextEdges };
   };
 
+  const groundX = (i: number, count: number) =>
+    count === 1 ? 210 : Math.round(60 + (i * 300) / (count - 1));
+
   const handleRandomizeHack = () => {
     const gCount = Math.max(1, Math.min(4, groundCount));
     const eGoal = Math.max(1, Math.min(14, targetEdges));
@@ -560,7 +564,7 @@ export function HackenbushEngine({
 
     const newNodes: HackNode[] = Array.from({ length: gCount }, (_, i) => ({
       id: `mg-${i + 1}`,
-      x: Math.round(70 + ((i + 0.5) / gCount) * 280),
+      x: groundX(i, gCount),
       y: 230,
       grounded: true,
     }));
@@ -579,8 +583,8 @@ export function HackenbushEngine({
           const ang = -Math.PI / 2 + (p - (petals - 1) / 2) * 0.72;
           const petal: HackNode = {
             id: `mn-${++edgeIdx}`,
-            x: Math.round(tip.x + 56 * Math.cos(ang)),
-            y: Math.max(36, Math.round(tip.y + 56 * Math.sin(ang))),
+            x: Math.round(tip.x + 46 * Math.cos(ang)),
+            y: Math.max(36, Math.round(tip.y + 46 * Math.sin(ang))),
           };
           newNodes.push(petal);
           newEdges.push({ id: `me-${edgeIdx}`, u: tip.id, v: petal.id, color: 'G' });
@@ -604,7 +608,13 @@ export function HackenbushEngine({
         }
         const a = newNodes[Math.floor(Math.random() * newNodes.length)];
         const b = newNodes[Math.floor(Math.random() * newNodes.length)];
-        if (a && b && a.id !== b.id && !(a.grounded && b.grounded)) {
+        if (
+          a &&
+          b &&
+          a.id !== b.id &&
+          !(a.grounded && b.grounded) &&
+          isEdgePlacementClear(a, b, newNodes, newEdges)
+        ) {
           newEdges.push({ id: `me-${i + 1}`, u: a.id, v: b.id, color: pickColor() });
           continue;
         }
@@ -613,12 +623,11 @@ export function HackenbushEngine({
         i < gCount
           ? newNodes[i]
           : newNodes[Math.floor(Math.random() * newNodes.length)];
-      const dx = Math.round((Math.random() - 0.5) * 66);
-      const dy = -(34 + Math.round(Math.random() * 26));
+      const pos = chooseChildPosition(parent, newNodes, newEdges);
       const nextNode: HackNode = {
         id: `mn-${i + 1}`,
-        x: Math.max(36, Math.min(384, parent.x + dx)),
-        y: Math.max(32, Math.min(200, parent.y + dy)),
+        x: pos.x,
+        y: pos.y,
       };
       newNodes.push(nextNode);
       newEdges.push({ id: `me-${i + 1}`, u: parent.id, v: nextNode.id, color: pickColor() });
@@ -631,7 +640,7 @@ export function HackenbushEngine({
     const g = Math.max(1, Math.min(4, groundCount));
     const bareGrounds: HackNode[] = Array.from({ length: g }, (_, i) => ({
       id: `mg-${i + 1}`,
-      x: Math.round(70 + ((i + 0.5) / g) * 280),
+      x: groundX(i, g),
       y: 230,
       grounded: true,
     }));
