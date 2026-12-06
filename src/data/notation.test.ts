@@ -86,3 +86,28 @@ describe('theorem origins point at the analysis that introduces them', () => {
     }
   });
 });
+
+describe('numeric entries and post-checks', () => {
+  const allSteps = () => CATALOG.flatMap((g) => ALL_TUTORIALS[g.id].howToAnalyze);
+
+  test('every numeric answer and post-check is well-formed', () => {
+    for (const step of allSteps()) {
+      const soc = step.socratic;
+      if (soc?.numeric) expect(Number.isFinite(soc.numeric.answer)).toBe(true);
+      if (soc?.postCheck) {
+        const check = soc.postCheck;
+        const wellFormed = check.numeric
+          ? Number.isFinite(check.numeric.answer)
+          : Boolean(check.options?.length) && check.correctIndex !== undefined;
+        expect(`${step.id}: ${wellFormed}`).toBe(`${step.id}: true`);
+      }
+    }
+  });
+
+  test('the atlas keeps a meaningful number of numeric entries', () => {
+    const numericSteps = allSteps().filter((s) => s.socratic?.numeric);
+    expect(numericSteps.length).toBeGreaterThanOrEqual(8);
+    const postChecks = allSteps().filter((s) => s.socratic?.postCheck);
+    expect(postChecks.length).toBeGreaterThanOrEqual(3);
+  });
+});

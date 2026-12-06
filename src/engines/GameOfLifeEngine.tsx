@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, Play, SkipForward, Trash2 } from 'lucide-react';
+import { Pause, Play, SkipForward, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { GameEngineProps } from '../types/game';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 
 const COLS = 64;
 const ROWS = 42;
@@ -96,6 +97,8 @@ export function GameOfLifeEngine({
   const [generation, setGeneration] = useState(0);
   const [speedMs, setSpeedMs] = useState(110);
   const [activePatternId, setActivePatternId] = useState('gun');
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [density, setDensity] = useState(0.18);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastDemoRef = useRef(demoTrigger);
   const trailRef = useRef<Float32Array>(new Float32Array(ROWS * COLS));
@@ -303,8 +306,61 @@ export function GameOfLifeEngine({
           >
             <Trash2 className="w-3.5 h-3.5" /> Clear
           </button>
+          <button
+            type="button"
+            onClick={() => setMakerOpen((m) => !m)}
+            aria-pressed={makerOpen}
+            className={`text-xs px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-medium transition-colors ${
+              makerOpen
+                ? 'bg-amber-600 text-white border-amber-700 hover:bg-amber-700'
+                : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--ink)] hover:border-amber-500'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" /> Game Maker
+          </button>
         </div>
       </div>
+
+      {makerOpen && (
+        <GameMakerPanel
+          title="Life Position Maker"
+          hint="Draw on the grid, stamp a library pattern, or roll a random soup."
+          onRandomize={() => {
+            clearVisualRef.current = true;
+            setRunning(false);
+            setGeneration(0);
+            const next = new Uint8Array(ROWS * COLS);
+            for (let i = 0; i < next.length; i++) {
+              if (Math.random() < density) next[i] = 1;
+            }
+            setGrid(next);
+          }}
+          onClear={() => {
+            clearVisualRef.current = true;
+            setRunning(false);
+            setGeneration(0);
+            setGrid(makeEmptyGrid());
+          }}
+          onDone={() => setMakerOpen(false)}
+        >
+          <label className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">Random soup density:</span>
+            <input
+              type="range"
+              min={0.02}
+              max={0.5}
+              step={0.01}
+              value={density}
+              onChange={(e) => setDensity(Number(e.target.value))}
+            />
+            <span className="font-mono">{Math.round(density * 100)}% alive</span>
+          </label>
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            Grid size is {COLS}×{ROWS}. Click cells on the board to toggle them, or stamp a pattern
+            from the library below.
+          </p>
+        </GameMakerPanel>
+      )}
 
       {/* Pattern Library */}
       <div className="flex flex-wrap items-center gap-1.5">

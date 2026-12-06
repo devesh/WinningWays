@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import {
+  decodeProgress,
+  encodeProgress,
+  mergeProgress,
+} from './progressSync';
+import type { GameProgress } from './progressSync';
 
-export interface GameProgress {
-  played: boolean;
-  won: boolean;
-  learnDone: boolean;
-  analyzeDone: boolean;
-}
+export type { GameProgress } from './progressSync';
 
 interface ProgressState {
   games: Record<string, GameProgress>;
@@ -17,6 +18,10 @@ interface ProgressContextValue {
   markLearnDone: (gameId: string) => void;
   markAnalyzeDone: (gameId: string) => void;
   resetProgress: () => void;
+  exportProgressCode: () => string;
+  importProgressCode: (code: string) =>
+    | { ok: true; mergedGames: number; totalGames: number; code: string }
+    | { ok: false; error: string };
 }
 
 const STORAGE_KEY = 'winning-ways-progress-v1';
@@ -34,6 +39,8 @@ const ProgressContext = createContext<ProgressContextValue>({
   markLearnDone: () => {},
   markAnalyzeDone: () => {},
   resetProgress: () => {},
+  exportProgressCode: () => '',
+  importProgressCode: () => ({ ok: false, error: 'Progress sync is unavailable.' }),
 });
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
@@ -97,9 +104,32 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
 
   const resetProgress = () => setProgress({ games: {} });
 
+  const exportProgressCode = () => encodeProgress(progress);
+
+  const importProgressCode = (code: string) => {
+    const decoded = decodeProgress(code);
+    if (!decoded.ok) return { ok: false as const, error: decoded.error };
+    const merged = mergeProgress(progress, decoded.progress);
+    setProgress(merged);
+    return {
+      ok: true as const,
+      mergedGames: Object.keys(decoded.progress.games).length,
+      totalGames: Object.keys(merged.games).length,
+      code: encodeProgress(merged),
+    };
+  };
+
   return (
     <ProgressContext.Provider
-      value={{ progress, markPlayed, markLearnDone, markAnalyzeDone, resetProgress }}
+      value={{
+        progress,
+        markPlayed,
+        markLearnDone,
+        markAnalyzeDone,
+        resetProgress,
+        exportProgressCode,
+        importProgressCode,
+      }}
     >
       {children}
     </ProgressContext.Provider>

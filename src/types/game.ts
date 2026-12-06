@@ -64,10 +64,22 @@ export interface TutorialMoveEvent {
   payload?: Record<string, unknown>;
 }
 
+export interface NumericAnswer {
+  /** Correct value. */
+  answer: number;
+  /** Acceptable absolute error (defaults to exact). */
+  tolerance?: number;
+  /** Unit or short label shown beside the input, e.g. "moves". */
+  unit?: string;
+  placeholder?: string;
+}
+
 export interface TutorialQuiz {
   prompt: string;
-  options: string[];
-  correctIndex: number;
+  options?: string[];
+  correctIndex?: number;
+  /** When present, the quiz takes a short numeric answer instead of options. */
+  numeric?: NumericAnswer;
   explanation: string;
 }
 
@@ -83,10 +95,14 @@ export interface SocraticPrompt {
   question: string;
   options?: string[];
   correctIndex?: number;
+  /** When present, the main question takes a short numeric answer instead of options. */
+  numeric?: NumericAnswer;
   correctExplanation: string;
   followUp: SocraticFollowUp;
   followUpsByOption?: Record<number, SocraticFollowUp>;
   directExplanation: string;
+  /** Optional final question asked after the direct explanation is shown. */
+  postCheck?: TutorialQuiz;
   discoveredTakeaway?: string;
 }
 

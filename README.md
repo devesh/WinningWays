@@ -16,6 +16,7 @@ An interactive web companion for playing, learning, and mathematically analyzing
   2. **How to Play (Guided Interactive Tutorials):** Step-by-step walkthroughs right on the live board with visual cues, live move verification, and "Demonstrate Move".
   3. **How to Analyze (Guided CGT Masterclasses):** Deep interactive mathematical lessons teaching Conway's surreal numbers, Simplicity Rule, Sprague-Grundy nimbers, octal periodicity, thermography, nim-multiplication, Long-Chain Rule, and Pagoda invariants—with live overlays, quiz checkpoints, and optimal-move tactical challenges.
 - **CGT Workbench Lab (`#/lab`):** Standalone Surreal & Thermograph Calculator, Octal & Nim-Arithmetic Lab ($\oplus$ and $\otimes$), and Live Disjunctive Sum Arena.
+- **Portable Progress Sync:** Move progress between devices with a copy-paste sync code (merge-only, no account or backend required).
 - **Installable Offline Web App (PWA):** Includes a web app manifest, app icons, in-app install button, and automatic offline service worker caching for desktop and mobile installation.
 
 ## Teaching Methodology

@@ -81,6 +81,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         },
         directExplanation:
           'On B–R, Left moves to 0 and Right moves to +1. Two copies of {0 | 1} exactly balance one −1 stalk, making B–R = +1/2.',
+        postCheck: { prompt: 'What is {0 | 1}?', numeric: { answer: 0.5, tolerance: 0.001 }, explanation: 'The simplest number strictly between 0 and 1 is 1/2.' },
         discoveredTakeaway: 'B–R = {0 | 1} = +1/2;   after the first color change, higher edges contribute ±1/2^k.',
       },
     },
@@ -378,6 +379,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         },
         directExplanation:
           'On 2×2, Left’s move leaves a spare 2×1 (+1) and Right’s leaves a spare 1×2 (−1), so 2×2 = {1 | −1}. In switch notation `±n = {n | −n}` this is `±1`: its mean value is 0 (the average) and its temperature is 1 (the bonus the first player gains by moving).',
+        postCheck: { prompt: 'What is the temperature of the switch {3 | −1}?', numeric: { answer: 2, unit: 'points' }, explanation: 'Temperature is half the spread: (3 − (−1)) / 2 = 2.' },
         discoveredTakeaway: '2×2 Domineering = {1 | −1} = ±1 (Temperature 1 — huge incentive to claim first!).',
       },
     },
@@ -467,6 +469,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Test a 2×2 cake first: Left cuts 1×2 + 1×2 (−1 + −1 = −2), while Right cuts 2×1 + 2×1 (+1 + +1 = +2). By Conway’s Simplicity Rule, what is {−2 | +2}?',
         options: ['+1/2', '0 (never a hot switch or fraction!)', '±2'],
         correctIndex: 1,
+        numeric: { answer: 0, unit: 'value' },
         correctExplanation:
           'Since Left’s option (−2) < Right’s option (+2), the game is cold: the simplest integer strictly between −2 and +2 is 0!',
         followUp: {
@@ -1249,6 +1252,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           '1 move (`+1`): sweep all 3 inward at once',
         ],
         correctIndex: 1,
+        numeric: { answer: 3, unit: 'moves' },
         correctExplanation:
           'Knocking inward wastes multiple dominoes in one fell swoop, whereas knocking the end domino outward nibbles just 1 per turn (= +3)!',
         followUp: {
@@ -1418,6 +1422,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         },
         directExplanation:
           'Twin heaps `[k, k]` cancel completely (`k ⊕ k = 0`), forming the atomic building block of Bouton’s Nim-sum.',
+        postCheck: { prompt: 'What is 4 ⊕ 4?', numeric: { answer: 0, unit: 'Nim-sum' }, explanation: 'Equal heaps cancel: 4 ⊕ 4 = 0.' },
         discoveredTakeaway: 'Bouton’s XOR rule works because equal powers of 2 pair off cleanly (`2^j ⊕ 2^j = 0`).',
       },
     },
@@ -1430,6 +1435,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Pair off matching powers of 2 across `[3 (2+1), 4 (4), 5 (4+1)]`: the two `4`s cancel, and the two `1`s cancel! Which single unpaired power of 2 remains (the Nim-sum)?',
         options: ['0 (balanced)', '6', '2 (`010₂`, from heap 3!)', '4'],
         correctIndex: 2,
+        numeric: { answer: 2, unit: 'Nim-sum' },
         correctExplanation:
           '`3 ⊕ 4 ⊕ 5 = 011 ⊕ 100 ⊕ 101 = 010₂ = 2`! Because only one `2`-coin is unpaired, toggling the 2-bit on heap 3 (`3 → 3 ⊕ 2 = 1`) pairs everything off!',
         followUp: {
@@ -2142,6 +2148,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'With `g(3) = *4` and `g(4) = *3` in Lasker’s Nim, what is the total Nim-sum of `[3, 4]`?',
         options: ['`3 ⊕ 4 = *1`', '`0` (equal swaps cancel)', '`4 ⊕ 3 = *7 ≠ 0` (still an N-position, NOT `*0`!)'],
         correctIndex: 2,
+        numeric: { answer: 7, unit: 'Nim-sum' },
         correctExplanation:
           'Heap 3 acts as `*4` and Heap 4 acts as `*3` — their XOR is STILL `*7 ≠ 0`, so Player 1 has a winning move!',
         followUp: {
@@ -2372,6 +2379,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           '`1×7` (`g(9) = 3`)',
         ],
         correctIndex: 0,
+        numeric: { answer: 6, unit: 'squares' },
         correctExplanation:
           'On `1×6`, every move leaves one remaining safe segment of length `3` (from corner `0`), `2` (from `1`), or `1` (from `2`) — all having Grundy value `*1` (`g_.007(3..5) = 1`), so Player 2 wins every reply!',
         followUp: {
@@ -3191,6 +3199,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'What is the canonical value of `(1 Blue stem + 4 Green petals)` + `(1 Red stem + 4 Green petals)`?',
         options: ['`*`', '`↑`', '`0` (exact mirror negatives — AND `4` even → `(+1) + (−1) = 0`!)'],
         correctIndex: 2,
+        numeric: { answer: 0, unit: 'value' },
         correctExplanation:
           'Both `(1 Blue + even G) = +1` and `(1 Red + even G) = −1`, summing directly to `0` — regardless of mirror symmetry too (`4 + 4 = 8` even)!',
         followUp: {

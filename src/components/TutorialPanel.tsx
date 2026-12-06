@@ -14,8 +14,10 @@ import { SocraticFollowUp, TutorialMoveEvent, TutorialStep } from '../types/game
 import { GAME_BY_ID } from '../data/catalog';
 import { findTheoremOrigins } from '../data/theoremOrigins';
 import { findNotationOrigins, tutorialStepText } from '../data/notationOrigins';
+import { NumericEntry } from './NumericEntry';
+import { TutorialCheck } from './TutorialCheck';
 
-type SocraticPhase = 'inquiry' | 'followup' | 'retry' | 'solved' | 'explained';
+type SocraticPhase = 'inquiry' | 'followup' | 'retry' | 'solved' | 'explained' | 'consolidated';
 
 interface TutorialPanelProps {
   mode: 'learn' | 'analyze';
@@ -57,6 +59,8 @@ export function TutorialPanel({
   const [followUpPicked, setFollowUpPicked] = useState<number | null>(null);
   const [followUpBridge, setFollowUpBridge] = useState<string | null>(null);
   const [wrongMoveNote, setWrongMoveNote] = useState<string | null>(null);
+  const [consolidationNote, setConsolidationNote] = useState('');
+  const [quizNumericSolved, setQuizNumericSolved] = useState(false);
 
   const phaseRef = useRef<SocraticPhase>(phase);
   phaseRef.current = phase;
@@ -75,6 +79,8 @@ export function TutorialPanel({
     setFollowUpPicked(null);
     setFollowUpBridge(null);
     setWrongMoveNote(null);
+    setConsolidationNote('');
+    setQuizNumericSolved(false);
     onStepResolved?.(false);
   }, [currentStepIdx, mode, step?.id, onStepResolved]);
 
@@ -86,7 +92,7 @@ export function TutorialPanel({
       if (acceptable) {
         setTaskPassed(true);
         setWrongMoveNote(null);
-        if (!curStep.socratic.options) {
+        if (!curStep.socratic.options || curStep.socratic.numeric) {
           setPhase('solved');
         }
       } else if (curStep.requireOptimalMove) {
@@ -112,14 +118,18 @@ export function TutorialPanel({
 
   const isLast = currentStepIdx === steps.length - 1;
   const socratic = step?.socratic;
-  const socraticDone = socratic ? phase === 'solved' || phase === 'explained' : true;
+  const socraticDone = socratic ? phase === 'solved' || phase === 'consolidated' : true;
   const resolved = socratic
-    ? phase === 'explained' || (phase === 'solved' && (!step?.taskPrompt || taskPassed))
+    ? phase === 'consolidated' || (phase === 'solved' && (!step?.taskPrompt || taskPassed))
     : false;
-  const quizSolved = step?.quiz ? selectedQuizIdx === step.quiz.correctIndex : true;
+  const quizSolved = step?.quiz
+    ? step.quiz.numeric
+      ? quizNumericSolved
+      : selectedQuizIdx === step.quiz.correctIndex
+    : true;
   const stepComplete = step
     ? socratic
-      ? socraticDone && (!step.taskPrompt || taskPassed || phase === 'explained')
+      ? socraticDone && (!step.taskPrompt || taskPassed || phase === 'consolidated')
       : (!step.taskPrompt || taskPassed) && quizSolved
     : false;
 
@@ -136,9 +146,11 @@ export function TutorialPanel({
   if (!step) return null;
 
   const canAnswerMainOption = phase === 'inquiry' || phase === 'retry';
-  const showConceptTakeaway = !socratic || phase === 'solved' || phase === 'explained';
+  const showConceptTakeaway =
+    !socratic || phase === 'solved' || phase === 'explained' || phase === 'consolidated';
   const takeawayText = socratic?.discoveredTakeaway ?? step.mathNote;
-  const canDemonstrate = !socratic || phase === 'solved' || phase === 'explained';
+  const canDemonstrate =
+    !socratic || phase === 'solved' || phase === 'explained' || phase === 'consolidated';
 
   const handleMainOptionPick = (idx: number) => {
     if (!socratic || !canAnswerMainOption || eliminatedOptions.includes(idx)) return;
@@ -158,13 +170,29 @@ export function TutorialPanel({
     }
   };
 
+  const handleNumericResult = (correct: boolean) => {
+    if (!socratic) return;
+    if (correct) {
+      setPhase('solved');
+      return;
+    }
+    if (phase === 'inquiry') {
+      setActiveFollowUp(socratic.followUp);
+      setFollowUpPicked(null);
+      setFollowUpBridge(null);
+      setPhase('followup');
+    } else if (phase === 'retry') {
+      setPhase('explained');
+    }
+  };
+
   const handleFollowUpPick = (idx: number) => {
     if (!socratic || !activeFollowUp || followUpPicked !== null) return;
     setFollowUpPicked(idx);
     if (idx === activeFollowUp.correctIndex) {
       setFollowUpBridge(activeFollowUp.correctFeedback);
       setPhase('retry');
-      if (step.taskPrompt && !socratic.options) {
+      if (step.taskPrompt && !socratic.options && !socratic.numeric) {
         resetBoardRef.current?.();
       }
     } else {
@@ -359,13 +387,21 @@ export function TutorialPanel({
             {followUpBridge && phase === 'retry' && (
               <div className="rounded-md p-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
                 <strong>Insight:</strong> {followUpBridge}{' '}
-                {socratic.options
+                {socratic.options || socratic.numeric
                   ? 'Now try the main question again!'
                   : 'Use this on the freshly reset board above!'}
               </div>
             )}
 
-            {socratic.options && socratic.options.length > 0 && (
+            {socratic.numeric && (phase === 'inquiry' || phase === 'retry') && (
+              <NumericEntry
+                key={`${step.id}-${phase}`}
+                numeric={socratic.numeric}
+                onResult={handleNumericResult}
+              />
+            )}
+
+            {!socratic.numeric && socratic.options && socratic.options.length > 0 && (
               <div className="space-y-1.5">
                 {socratic.options.map((opt, idx) => {
                   const isCorrect = idx === socratic.correctIndex;
@@ -451,6 +487,47 @@ export function TutorialPanel({
                   )}
                 <div className="font-semibold">Direct Explanation:</div>
                 <p>{socratic.directExplanation}</p>
+                <div className="pt-2 mt-1 border-t border-amber-300/60 dark:border-amber-700/60 space-y-2">
+                  <div className="font-semibold">Lock it in:</div>
+                  {socratic.postCheck ? (
+                    <>
+                      <p>{socratic.postCheck.prompt}</p>
+                      <TutorialCheck
+                        check={socratic.postCheck}
+                        onSolved={() => setPhase('consolidated')}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <p>Explain in your own words why the correct answer works.</p>
+                      <textarea
+                        value={consolidationNote}
+                        onChange={(e) => setConsolidationNote(e.target.value)}
+                        rows={2}
+                        placeholder="The key idea is…"
+                        className="w-full px-2.5 py-1.5 rounded-md border border-amber-300 dark:border-amber-700 bg-[var(--surface)] text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={consolidationNote.trim().length < 12}
+                        onClick={() => setPhase('consolidated')}
+                        className="btn-primary text-xs px-3 py-1.5 disabled:opacity-50"
+                      >
+                        Save my explanation
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {phase === 'consolidated' && (
+              <div className="rounded-lg p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 dark:bg-emerald-950/50 dark:border-emerald-700 dark:text-emerald-200 text-xs leading-relaxed flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>
+                  <strong>Locked in.</strong> You&rsquo;ve closed the loop on this step &mdash; continue
+                  when you&rsquo;re ready.
+                </span>
               </div>
             )}
           </div>
@@ -463,36 +540,46 @@ export function TutorialPanel({
               <span>Analysis Checkpoint</span>
             </div>
             <p className="text-xs font-medium text-[var(--ink)]">{step.quiz.prompt}</p>
-            <div className="space-y-1.5">
-              {step.quiz.options.map((opt, idx) => {
-                const picked = selectedQuizIdx === idx;
-                const correct = idx === step.quiz!.correctIndex;
-                let cls =
-                  'w-full text-left text-xs px-3 py-2 rounded-md border transition-colors ';
-                if (selectedQuizIdx === null) {
-                  cls += 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)]';
-                } else if (correct) {
-                  cls +=
-                    'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-200';
-                } else if (picked) {
-                  cls +=
-                    'bg-red-50 border-red-400 text-red-900 dark:bg-red-950/60 dark:border-red-700 dark:text-red-200';
-                } else {
-                  cls += 'bg-[var(--surface)] border-[var(--border)] opacity-60';
-                }
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setSelectedQuizIdx(idx)}
-                    className={cls}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-            {selectedQuizIdx !== null && (
+            {step.quiz.numeric ? (
+              <NumericEntry
+                key={`${step.id}-quiz`}
+                numeric={step.quiz.numeric}
+                onResult={(ok) => {
+                  if (ok) setQuizNumericSolved(true);
+                }}
+              />
+            ) : (
+              <div className="space-y-1.5">
+                {(step.quiz.options ?? []).map((opt, idx) => {
+                  const picked = selectedQuizIdx === idx;
+                  const correct = idx === step.quiz!.correctIndex;
+                  let cls =
+                    'w-full text-left text-xs px-3 py-2 rounded-md border transition-colors ';
+                  if (selectedQuizIdx === null) {
+                    cls += 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)]';
+                  } else if (correct) {
+                    cls +=
+                      'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-200';
+                  } else if (picked) {
+                    cls +=
+                      'bg-red-50 border-red-400 text-red-900 dark:bg-red-950/60 dark:border-red-700 dark:text-red-200';
+                  } else {
+                    cls += 'bg-[var(--surface)] border-[var(--border)] opacity-60';
+                  }
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setSelectedQuizIdx(idx)}
+                      className={cls}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {(selectedQuizIdx !== null || quizNumericSolved) && (
               <p className="text-xs text-[var(--ink-muted)] leading-relaxed pt-1 border-t border-[var(--border)]">
                 {step.quiz.explanation}
               </p>

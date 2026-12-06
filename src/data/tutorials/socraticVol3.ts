@@ -138,13 +138,14 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
       body: 'Notice EVERY odious number (`1, 2, 4, 7, 8, 11, 13, 14`) has ODD binary weight (`popcount ≡ 1 mod 2`). Look at `[H, H, H, H]` (4 Heads at positions `0, 1, 2, 3`: weights `1, 2, 4, 7`).',
       preset: { coins: ['H', 'H', 'H', 'H'] },
       socratic: {
-        question: 'In `[H, H, H, H]`, compute the Mock Turtles Nim-sum `1 ⊕ 2 ⊕ 4 ⊕ 7`! Why can NO odd number of Heads EVER be a P-position in Mock Turtles?',
+        question: 'In `[H, H, H, H]`, compute the Mock Turtles Nim-sum `1 ⊕ 2 ⊕ 4 ⊕ 7`.',
         options: [
           '`1 ⊕ 2 ⊕ 4 ⊕ 7 = 0`! Because EVERY odious number has an ODD popcount, XORing an ODD number of them ALWAYS gives an odd popcount (`≠ 0`)!',
           'Odd numbers of Heads can XOR to `0` at positions `0, 1, 5`',
           '`1 ⊕ 2 ⊕ 4 ⊕ 7 = 14`',
         ],
         correctIndex: 0,
+        numeric: { answer: 0, unit: 'Nim-sum' },
         correctExplanation:
           'Parity conservation (`popcount(a ⊕ b) ≡ popcount(a) + popcount(b) mod 2`) proves a Mock Turtles P-position (`XOR = 0`) MUST have an **EVEN number of Heads**, matching the Extended Binary Hamming Code!',
         followUp: {
@@ -268,13 +269,14 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
       body: 'Check the default 8-coin row `[T, H, T, H, H, T, H, T]` using Twins’ shifted weights (`0`-indexed `[1, 3, 4, 6]`).',
       preset: { coins: ['T', 'H', 'T', 'H', 'H', 'T', 'H', 'T'] },
       socratic: {
-        question: 'With Heads at 1-indexed `#2, #4, #5, #7` (`0`-indexed weights `[1, 3, 4, 6]`), what is `1 ⊕ 3 ⊕ 4 ⊕ 6` — and WHO wins `[T, H, T, H, H, T, H, T]`?',
+        question: 'With Heads at 1-indexed `#2, #4, #5, #7` (`0`-indexed weights `[1, 3, 4, 6]`), what is `1 ⊕ 3 ⊕ 4 ⊕ 6`?',
         options: [
           '`1 ⊕ 3 ⊕ 4 ⊕ 6 = 2 ⊕ 2 = *0` — SECOND player wins (it is ALREADY a P-position in Twins)!',
           'Nim-sum = `1` (Player 1 wins)',
           '`2 ⊕ 4 ⊕ 5 ⊕ 7 = *4`',
         ],
         correctIndex: 0,
+        numeric: { answer: 0, unit: 'Nim-sum' },
         correctExplanation:
           'Look how easily naive 1-indexing misleads: `2⊕4⊕5⊕7 = 4`, YET Twins’ 0-indexed weights `[1, 3, 4, 6]` cancel cleanly (`1⊕3=2` and `4⊕6=2`, `2⊕2=0`)!',
         followUp: {
@@ -1648,6 +1650,7 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
         question: 'Before your opening move on `2`-spot Sprouts, total remaining lives equal `6`. Immediately after your opening curve places Spot `#2`, what MUST total lives ♥ equal?',
         options: ['`5` lives (`−2 + 1 = −1` per move, regardless of loop vs segment!)', '`4` lives', '`7` lives'],
         correctIndex: 0,
+        numeric: { answer: 5, unit: 'lives' },
         correctExplanation:
           'Total lives ALWAYS starts at `3n = 6` and decrements by `1` to `5`, then `4, 3, 2, 1` — whether you draw a segment or a self-loop!',
         followUp: {
