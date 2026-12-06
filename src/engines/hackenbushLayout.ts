@@ -5,6 +5,7 @@ export interface LayoutPoint {
 
 export interface LayoutNode extends LayoutPoint {
   id: string;
+  grounded?: boolean;
 }
 
 export interface LayoutEdge {
@@ -19,8 +20,16 @@ export interface LayoutBounds {
   maxY: number;
 }
 
-/** Minimum comfortable distance between two drawn vertices. */
-export const HACK_MIN_NODE_DISTANCE = 34;
+export interface SpreadOptions {
+  /** Preferred minimum distance between two vertices. */
+  minDistance?: number;
+  /** Preferred edge length. */
+  edgeLength?: number;
+  iterations?: number;
+  bounds?: LayoutBounds;
+  /** Fixed y coordinate for grounded vertices. */
+  groundY?: number;
+}
 
 const DEFAULT_BOUNDS: LayoutBounds = { minX: 36, maxX: 384, minY: 32, maxY: 205 };
 
@@ -28,104 +37,104 @@ function clamp(value: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, value));
 }
 
-/** Shortest distance from a point to a line segment. */
-export function pointSegmentDistance(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number
-): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const len2 = dx * dx + dy * dy;
-  if (len2 === 0) return Math.hypot(px - ax, py - ay);
-  const t = clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0, 1);
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
-
 /**
- * Picks a position for a new child of `parent` that stays far from existing
- * vertices and existing edges. Candidates fan out upward from the parent and
- * the best-scoring one wins, so generated trees stay readable instead of
- * stacking nodes on top of each other.
+ * Relaxes a constructed graph so vertices stop overlapping. Grounded vertices
+ * stay pinned to the baseline; every other vertex is pushed apart by pairwise
+ * repulsion while edges act as weak springs that keep connected vertices from
+ * drifting away. Runs after construction, so the graph itself is untouched.
  */
-export function chooseChildPosition(
-  parent: LayoutNode,
+export function spreadLayout(
   nodes: LayoutNode[],
   edges: LayoutEdge[],
-  rand: () => number = Math.random,
-  bounds: LayoutBounds = DEFAULT_BOUNDS
-): LayoutPoint {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  let best: LayoutPoint = {
-    x: clamp(parent.x, bounds.minX, bounds.maxX),
-    y: clamp(parent.y - 50, bounds.minY, bounds.maxY),
-  };
-  let bestScore = -Infinity;
+  options: SpreadOptions = {}
+): LayoutNode[] {
+  const minDistance = options.minDistance ?? 42;
+  const edgeLength = options.edgeLength ?? 60;
+  const iterations = options.iterations ?? 320;
+  const bounds = options.bounds ?? DEFAULT_BOUNDS;
+  const groundY = options.groundY ?? 230;
 
-  for (const radius of [44, 56, 68, 80, 92, 104]) {
-    for (let a = 0; a < 25; a++) {
-      const angle = -Math.PI + (a / 24) * Math.PI;
-      const x = clamp(Math.round(parent.x + Math.cos(angle) * radius), bounds.minX, bounds.maxX);
-      const y = clamp(Math.round(parent.y + Math.sin(angle) * radius), bounds.minY, bounds.maxY);
-      if (x === parent.x && y === parent.y) continue;
+  const pos = nodes.map((n) => ({ ...n }));
+  const byId = new Map(pos.map((n) => [n.id, n]));
+  const pinned = new Map(
+    pos.filter((n) => n.grounded).map((n) => [n.id, { x: n.x, y: groundY }] as const)
+  );
 
-      let minNode = Infinity;
-      for (const node of nodes) {
-        minNode = Math.min(minNode, Math.hypot(x - node.x, y - node.y));
-      }
-
-      let minEdge = Infinity;
-      for (const edge of edges) {
-        const u = byId.get(edge.u);
-        const v = byId.get(edge.v);
-        if (!u || !v) continue;
-        minEdge = Math.min(minEdge, pointSegmentDistance(x, y, u.x, u.y, v.x, v.y));
-      }
-
-      let minNodeOnNewEdge = Infinity;
-      for (const node of nodes) {
-        if (node.id === parent.id) continue;
-        minNodeOnNewEdge = Math.min(
-          minNodeOnNewEdge,
-          pointSegmentDistance(node.x, node.y, parent.x, parent.y, x, y)
-        );
-      }
-
-      const score =
-        Math.min(minNode, minEdge * 1.2, minNodeOnNewEdge * 1.2) + rand() * 0.01;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { x, y };
-      }
-      if (bestScore >= HACK_MIN_NODE_DISTANCE * 1.5) return best;
+  for (const n of pos) {
+    if (pinned.has(n.id)) {
+      n.x = pinned.get(n.id)!.x;
+      n.y = groundY;
     }
   }
 
-  return best;
-}
+  for (let iter = 0; iter < iterations; iter++) {
+    const cooling = 1 - iter / iterations;
+    const disp = new Map(pos.map((n) => [n.id, { x: 0, y: 0 }]));
+    const add = (id: string, dx: number, dy: number) => {
+      const d = disp.get(id);
+      if (d) {
+        d.x += dx;
+        d.y += dy;
+      }
+    };
 
-/**
- * Whether a proposed edge between two existing nodes crosses an unrelated
- * vertex or duplicates an existing connection.
- */
-export function isEdgePlacementClear(
-  a: LayoutNode,
-  b: LayoutNode,
-  nodes: LayoutNode[],
-  edges: LayoutEdge[],
-  clearance = 14
-): boolean {
-  const duplicate = edges.some(
-    (e) => (e.u === a.id && e.v === b.id) || (e.u === b.id && e.v === a.id)
-  );
-  if (duplicate) return false;
-  return nodes.every(
-    (n) =>
-      n.id === a.id ||
-      n.id === b.id ||
-      pointSegmentDistance(n.x, n.y, a.x, a.y, b.x, b.y) >= clearance
-  );
+    // Pairwise repulsion: overlapping vertices push each other apart.
+    for (let i = 0; i < pos.length; i++) {
+      for (let j = i + 1; j < pos.length; j++) {
+        const a = pos[i];
+        const b = pos[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        if (d < 0.001) {
+          dx = i % 2 === 0 ? 1 : -1;
+          dy = j % 2 === 0 ? 1 : -1;
+          d = Math.hypot(dx, dy);
+        }
+        if (d >= minDistance) continue;
+        const push = ((minDistance - d) / d) * 0.5;
+        const aFixed = pinned.has(a.id);
+        const bFixed = pinned.has(b.id);
+        if (!aFixed) {
+          add(a.id, -dx * push, -dy * push);
+        }
+        if (!bFixed) {
+          add(b.id, dx * push, dy * push);
+        }
+        if (aFixed && !bFixed) add(b.id, -dx * push, -dy * push);
+        if (bFixed && !aFixed) add(a.id, dx * push, dy * push);
+      }
+    }
+
+    // Edge springs: pull long edges in, gently push very short ones apart.
+    for (const e of edges) {
+      if (e.u === e.v) continue;
+      const a = byId.get(e.u);
+      const b = byId.get(e.v);
+      if (!a || !b) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy) || 0.001;
+      const force = (d - edgeLength) * 0.02;
+      const ux = dx / d;
+      const uy = dy / d;
+      const aFixed = pinned.has(a.id);
+      const bFixed = pinned.has(b.id);
+      if (!aFixed) add(a.id, ux * force, uy * force);
+      if (!bFixed) add(b.id, -ux * force, -uy * force);
+    }
+
+    for (const n of pos) {
+      if (pinned.has(n.id)) continue;
+      const d = disp.get(n.id)!;
+      n.x = clamp(n.x + d.x * cooling, bounds.minX, bounds.maxX);
+      n.y = clamp(n.y + d.y * cooling, bounds.minY, bounds.maxY);
+    }
+  }
+
+  return pos.map((n) => ({
+    ...n,
+    x: Math.round(n.x),
+    y: Math.round(n.y),
+  }));
 }
