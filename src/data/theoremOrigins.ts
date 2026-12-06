@@ -20,7 +20,7 @@ export interface TheoremOrigin {
 export const THEOREM_ORIGINS: TheoremOrigin[] = [
   {
     theorem: 'The Sprague–Grundy Theorem',
-    gameId: 'nim',
+    gameId: 'subtraction-games',
     pattern: /Sprague\s*[–-]\s*Grundy/i,
   },
   {
@@ -60,7 +60,7 @@ export const THEOREM_ORIGINS: TheoremOrigin[] = [
   },
   {
     theorem: 'The Jordan Curve Theorem',
-    gameId: 'dots-and-boxes',
+    gameId: 'rims-and-rayles',
     pattern: /Jordan Curve/i,
   },
   {

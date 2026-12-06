@@ -30,6 +30,10 @@ export function GameStudio({
   const activeSteps =
     mode === 'learn' ? tutorials.howToPlay : mode === 'analyze' ? tutorials.howToAnalyze : [];
   const activeStep = activeSteps[stepIdx];
+  const allGameSteps = useMemo(
+    () => [...tutorials.howToPlay, ...tutorials.howToAnalyze],
+    [tutorials]
+  );
   const isSocraticStep = mode === 'analyze' && Boolean(activeStep?.socratic);
 
   useReportContext(
@@ -205,6 +209,7 @@ export function GameStudio({
             <TutorialPanel
               mode={mode}
               gameId={game.id}
+              allGameSteps={allGameSteps}
               steps={activeSteps}
               currentStepIdx={stepIdx}
               onStepChange={(idx) => {

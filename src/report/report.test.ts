@@ -58,13 +58,13 @@ describe('theorem origins', () => {
       'By the Sprague–Grundy Theorem, every impartial game is a Nim heap.',
       'kayles'
     );
-    expect(found.map((o) => o.gameId)).toContain('nim');
+    expect(found.map((o) => o.gameId)).toContain('subtraction-games');
   });
 
   test('does not link a game to itself', () => {
     const found = findTheoremOrigins(
       'By the Sprague–Grundy Theorem, every impartial game is a Nim heap.',
-      'nim'
+      'subtraction-games'
     );
     expect(found).toHaveLength(0);
   });

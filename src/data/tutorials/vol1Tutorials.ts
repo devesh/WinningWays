@@ -1924,7 +1924,7 @@ export const VOL1_TUTORIALS: Record<string, GameTutorials> = {
       {
         id: 'hh-3',
         title: '3. Green Flowers on Colored Stems',
-        body: 'Green petals atop a Blue stem give Left an advantage (worth ↑ or +1/2!), while Green petals atop Red favor Right.',
+        body: 'Green petals atop a Blue stem give Left a small advantage (about +1/2 or less!), while Green petals atop Red favor Right.',
         preset: { presetId: 'jungle' },
         taskPrompt: 'Continue playing out the Hotchpotch Jungle.',
       },

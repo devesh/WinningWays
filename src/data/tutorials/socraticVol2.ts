@@ -433,7 +433,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
     {
       id: 'ih-s1',
       title: '1. Understanding `ON`, `OFF`, and `OVER` (`loopy-stalk`)',
-      body: 'Look at the Carousel (`loopy-stalk`): Left has a grounded Blue stalk (`g1–a`) topped by a **RED SELF-LOOP** (`a → a`), PLUS a spare grounded Blue–Red stalk (`g2–c–d`)!',
+      body: 'Look at the Carousel (`loopy-stalk`): Left has a grounded Blue stalk (`g1–a`) topped by a **RED SELF-LOOP** (`a → a`), PLUS a spare grounded Blue–Red stalk (`g2–c–d`)!\n\nLoopy values: `ON = {ON | }` (+∞) means Left can move forever, `OFF = { | OFF}` (−∞) means Right can move forever, and `OVER = {0 | OVER}` is a positive infinitesimal.',
       preset: { presetId: 'loopy-stalk' },
       socratic: {
         question: 'Consider the grounded Blue stalk `g1–a` supporting a Red self-loop at node `a`: Right could chop that Red self-loop back to the same position forever. How does Left terminate the infinite Red loop?',
@@ -453,7 +453,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         },
         directExplanation:
           'Because the Red loop at `a` rests strictly on Left’s Blue stem `g1–a`, Left controls the off-switch (`{0 | …}`) and can sever the loop anytime.',
-        discoveredTakeaway: 'Support beats height: even an `∞`-valued loop falls instantly if its ground bridge is enemy-chopped!',
+        discoveredTakeaway: 'Support beats height: even an endlessly looping position falls instantly if its ground bridge is enemy-chopped!',
       },
     },
     {
@@ -913,7 +913,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
     {
       id: 'mis-s3',
       title: '3. Checkpoint: Conway’s Genus `g^{g₀ g₁ …}` (Tame vs. Wild)',
-      body: 'Conway’s Ch. 13 shows why Nim stays easy in Misère ("tame") while games like Kayles or Dawson’s behave "wildly" in Misère sums!',
+      body: 'Conway’s Ch. 13 shows why Nim stays easy in Misère ("tame") while games like Kayles or Dawson’s behave "wildly" in Misère sums!\n\nThe genus of a game is written `g^{g₀ g₁ …}`: the base `g` is its normal-play Grundy value, and `g₀, g₁, …` are the Grundy values after adding `0, 1, …` extra Nim heaps of size 1. A game is “tame” when this sequence settles into a short repeating pattern; otherwise it is “wild”.',
       preset: { heaps: [3, 4, 5] },
       socratic: {
         question: 'Look at `[3, 4, 5]`’s Genus `2^{23}` vs `[3, 1, 1]`’s Genus `3^{32}` in Conway notation. Why is Misère Nim easy while Misère Kayles is famously complicated?',

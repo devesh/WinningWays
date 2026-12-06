@@ -30,7 +30,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'hb-s1',
       title: '1. Balancing Opposite Edges',
-      body: 'Here stand two single grounded stalks: one Blue (moves only for Left) and one Red (moves only for Right). Test what happens whoever moves first.',
+      body: 'Here stand two single grounded stalks: one Blue (moves only for Left) and one Red (moves only for Right). Test what happens whoever moves first.\n\nNotation used throughout the atlas: a game is written `{ ℒ | ℛ }`, where `ℒ` lists Left’s options (also written `G^L`) and `ℛ` lists Right’s options (`G^R`). An empty side means that player has no move, so `{0 | } = +1` and `{ | 0} = −1`. The star `* = {0 | 0}` is a first-player win, and `G + H` is the sum of two games played side by side. A `P-position` is a previous-player win (whoever must move loses); an `N-position` is a next-player win.',
       preset: HB_PAIR_PRESET,
       socratic: {
         question: 'In Blue + Red, who wins under best play regardless of who goes first?',
@@ -377,7 +377,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           correctFeedback: 'Right! Column 1 is a 2×1 strip playable only by Left (+1).',
         },
         directExplanation:
-          'On 2×2, Left’s move leaves a spare 2×1 (+1) and Right’s leaves a spare 1×2 (−1), so 2×2 = {1 | −1} = ±1 (Mean 0, Temperature 1).',
+          'On 2×2, Left’s move leaves a spare 2×1 (+1) and Right’s leaves a spare 1×2 (−1), so 2×2 = {1 | −1}. In switch notation `±n = {n | −n}` this is `±1`: its mean value is 0 (the average) and its temperature is 1 (the bonus the first player gains by moving).',
         discoveredTakeaway: '2×2 Domineering = {1 | −1} = ±1 (Temperature 1 — huge incentive to claim first!).',
       },
     },
@@ -587,10 +587,10 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'aw-s2',
       title: '2. Evaluating Parallel Red & Green Stalks',
-      body: 'Inspect the three stalks on the board (`up-vs-star`): `(B–G)`, `(B–G)`, and `(R || G)` anchored at `g3–e`.',
+      body: 'Inspect the three stalks on the board (`up-vs-star`): `(B–G)`, `(B–G)`, and `(R ∥ G)` anchored at `g3–e`.',
       preset: { presetId: 'up-vs-star' },
       socratic: {
-        question: 'First evaluate the parallel loop `R || G`: Left chopping G leaves `R (−1)`. Right can chop R (leaving `G = *`) OR chop G (leaving `R = −1 < *`). So `R || G = {−1 | −1} = −1 + *`. Add `(1+*) + (1+*) + (−1+*)`!',
+        question: 'First evaluate the parallel loop `R ∥ G`: Left chopping G leaves `R (−1)`. Right can chop R (leaving `G = *`) OR chop G (leaving `R = −1 < *`). So `R ∥ G = {−1 | −1} = −1 + *`. Add `(1+*) + (1+*) + (−1+*)`!',
         options: [
           '`−1`',
           '`1 + *`! (The two `1+*` stalks give `2`, leaving `2 + (−1 + *) = 1 + * > 0`!)',
@@ -598,16 +598,16 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         ],
         correctIndex: 1,
         correctExplanation:
-          'Because `(1+*) + (1+*) = 2` and parallel `R||G = −1+*`, the entire board simplifies cleanly to `1 + *`, strictly positive!',
+          'Because `(1+*) + (1+*) = 2` and parallel `R ∥ G = −1+*`, the entire board simplifies cleanly to `1 + *`, strictly positive!',
         followUp: {
-          prompt: 'Which option on `R || G` is better for Right: leaving `G = *` or leaving `R = −1`?',
+          prompt: 'Which option on `R ∥ G` is better for Right: leaving `G = *` or leaving `R = −1`?',
           options: ['`−1` is better (more negative!) for Right than `*`', '`*` is better for Right'],
           correctIndex: 0,
-          correctFeedback: 'Chopping G to leave R = −1 dominates chopping R, making `R||G = {−1 | −1} = −1 + *`!',
+          correctFeedback: 'Chopping G to leave R = −1 dominates chopping R, making `R ∥ G = {−1 | −1} = −1 + *`!',
         },
         directExplanation:
           'Summing (1+*) + (1+*) + (−1+*) yields 1 + *, strictly favoring Left.',
-        discoveredTakeaway: 'Parallel edges G || R = {−1 | −1} = −1 + *; two * terms cancel (`1+* + 1+* = 2`).',
+        discoveredTakeaway: 'Parallel edges G ∥ R = {−1 | −1} = −1 + *; two * terms cancel (`1+* + 1+* = 2`).',
       },
     },
     {
@@ -1398,7 +1398,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'nim-s1',
       title: '1. Why Equal Twin Heaps Cancel',
-      body: 'Start with Bouton’s simplest case: imagine TWO equal Nim heaps `[4, 4]` and a third heap `[3, 4, 4]`.',
+      body: 'Start with Bouton’s simplest case: imagine TWO equal Nim heaps `[4, 4]` and a third heap `[3, 4, 4]`. We write `*n` for a Nim heap of size `n` (a nimber), so `*0 = 0`, `*1 = *`, and heaps combine by `⊕`.',
       preset: { heaps: [3, 4, 5] },
       socratic: {
         question: 'Suppose you face `[3, 4, 5]`. Why does removing ONE heap to leave `[4, 4]` guarantee you win, and in binary what do equal pairs do under XOR (`⊕`)?',
@@ -1602,7 +1602,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'sub-s1',
       title: '1. Discovering Periodicity Under `{1, 2, 3}`',
-      body: 'When moves are restricted to removing `{1, 2, 3}` counters per turn, compute `g(n)` using the Mex Rule from small heaps up.',
+      body: 'When moves are restricted to removing `{1, 2, 3}` counters per turn, compute `g(n)` using the Mex Rule from small heaps up. The Grundy value `g(n)` is the `mex` (minimum excluded value): the smallest nonnegative integer NOT reachable in one move, and a position is a loss exactly when `g(n) = 0`.',
       preset: { heaps: [10, 7], subSet: [1, 2, 3] },
       socratic: {
         question: 'For single heap subtraction `{1, 2, 3}`: `g(0)=0, g(1)=1, g(2)=2, g(3)=3`. From heap 4 you reach `3, 2, 1` (`*3, *2, *1`). What is `g(4)` and `g(n)` in general?',
@@ -1650,7 +1650,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'sub-s3',
       title: '3. Checkpoint: Multi-Heap Sprague–Grundy XOR',
-      body: 'Combine two independent subtraction heaps using Sprague–Grundy!',
+      body: 'Combine two independent subtraction heaps using Sprague–Grundy! The Sprague–Grundy Theorem says every impartial game equals a Nim heap `*n`, where `n = g(position)`, and sums combine by XOR (`⊕`).',
       preset: { heaps: [10, 7], subSet: [1, 2, 3] },
       socratic: {
         question: 'Why does `[10, 7]` under `{1, 2, 3}` reduce cleanly to two standard Nim heaps `[2, 3]`?',
@@ -2748,7 +2748,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'hh-s2',
       title: '2. Now Evaluate the Center Green-Rooted Fork!',
-      body: 'Focus on the middle stalk (`g2–c` Green base, branching into `c–d` Blue and `c–e` Red). Remember `j1+j2` and `j6+j7` already canceled to `0`!',
+      body: 'Focus on the middle stalk (`g2–c` Green base, branching into `c–d` Blue and `c–e` Red). Remember `j1+j2` and `j6+j7` already canceled to `0`!\n\nRecall the infinitesimal notation `↑ = {0 | *}` (“up”: a Left advantage smaller than every positive number) and `↓ = −↑ = {* | 0}` (“down”, its mirror for Right).',
       preset: { presetId: 'jungle' },
       socratic: {
         question: 'Consider the middle `G`-base topped by Blue (`c–d`) and Red (`c–e`). When Left chops `G` (`→ 0`) vs Blue (`→ G–R`), and Right chops `G` (`→ 0`) vs Red (`→ G–B`), what happens to the branch cuts?',

@@ -13,12 +13,14 @@ import {
 import { SocraticFollowUp, TutorialMoveEvent, TutorialStep } from '../types/game';
 import { GAME_BY_ID } from '../data/catalog';
 import { findTheoremOrigins } from '../data/theoremOrigins';
+import { findNotationOrigins, tutorialStepText } from '../data/notationOrigins';
 
 type SocraticPhase = 'inquiry' | 'followup' | 'retry' | 'solved' | 'explained';
 
 interface TutorialPanelProps {
   mode: 'learn' | 'analyze';
   gameId?: string;
+  allGameSteps?: TutorialStep[];
   steps: TutorialStep[];
   currentStepIdx: number;
   onStepChange: (idx: number) => void;
@@ -33,6 +35,7 @@ interface TutorialPanelProps {
 export function TutorialPanel({
   mode,
   gameId,
+  allGameSteps = [],
   steps,
   currentStepIdx,
   onStepChange,
@@ -211,19 +214,7 @@ export function TutorialPanel({
         <p className="text-sm text-[var(--ink)] leading-relaxed whitespace-pre-line">{step.body}</p>
 
         {(() => {
-          const prose = [
-            step.title,
-            step.body,
-            step.mathNote,
-            step.socratic?.question,
-            step.socratic?.correctExplanation,
-            step.socratic?.directExplanation,
-            step.socratic?.discoveredTakeaway,
-            step.quiz?.prompt,
-            step.quiz?.explanation,
-          ]
-            .filter(Boolean)
-            .join('\n');
+          const prose = tutorialStepText(step);
           const origins = findTheoremOrigins(prose, gameId);
           if (origins.length === 0) return null;
           return (
@@ -239,6 +230,29 @@ export function TutorialPanel({
                     className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors"
                   >
                     {game?.title ?? origin.gameId} · {origin.theorem}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {(() => {
+          const origins = findNotationOrigins(step, gameId, allGameSteps);
+          if (origins.length === 0) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[var(--ink-muted)]">Notation first used in:</span>
+              {origins.map((origin) => {
+                const game = GAME_BY_ID[origin.gameId];
+                return (
+                  <Link
+                    key={origin.id}
+                    to={`/game/${origin.gameId}?tab=analyze`}
+                    title={`${origin.name} (${origin.notation}) is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
+                    className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors font-mono"
+                  >
+                    {origin.notation} · {game?.title ?? origin.gameId}
                   </Link>
                 );
               })}
