@@ -300,8 +300,34 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'mn-nim1-vs-nim2',
+      title: '4. Why Normal Nim Zero `[1, 2, 3]` Breaks Under `Nim_2`',
+      body: 'Every ordinary Nim P-position satisfies `XOR = 0`. Does an ordinary Nim zero automatically stay a loss when players can touch `k = 2` heaps? Test `[1, 2, 3]` (`01, 10, 11` in binary).',
+      preset: { heaps: [1, 2, 3], mooreK: 2 },
+      socratic: {
+        question: 'For `[1, 2, 3]`, `1 ⊕ 2 ⊕ 3 = 0` (`Nim_1` P-position). What happens under Moore’s `Nim_2` (`k = 2`)?',
+        options: [
+          'Still a P-position because `1 ⊕ 2 ⊕ 3 = 0`',
+          'P1 wins via `[1, 1, 1]`',
+          'P1 must empty both `2` and `3` to win',
+        ],
+        correctIndex: 1,
+        correctExplanation:
+          'In `[1, 2, 3]`, binary columns sum to `(2, 2)`, which is NOT `≡ (0, 0) (mod 3)`! Because `k = 2` lets Player 1 shrink BOTH `2 → 1` and `3 → 1` on one turn, Player 1 reaches `[1, 1, 1]` (`1`-bit sum `3 ≡ 0 mod 3`) and guarantees the win!',
+        followUp: {
+          prompt: 'Which two-heap move in `Nim_2` reduces `[1, 2, 3]` (`1`s sum `2`, `2`s sum `2`) to bit columns divisible by `3`?',
+          options: ['`[1, 1, 1]`', 'Only `[1, 2, 1]` works'],
+          correctIndex: 0,
+          correctFeedback: 'Reducing both `2 → 1` and `3 → 1` drops the `2`s column to `0` and boosts the `1`s column to `3` (`≡ 0 mod 3`)!',
+        },
+        directExplanation:
+          '`[1, 2, 3]` is a `Nim_1` P-position (`2`s and `1`s sums are `2 ≡ 0 mod 2`), yet an `N`-position in `Nim_2` because `2 ≢ 0 (mod 3)`: reducing both `2` and `3` to `1` reaches `[1, 1, 1]` (`0 mod 3`).',
+        discoveredTakeaway: 'Equal bit pairs (`count = 2`) cancel in `Nim_1`, whereas `Nim_2` needs triples (`count ≡ 0 mod 3`)!',
+      },
+    },
+    {
       id: 'mn-s4',
-      title: '4. Find the Unique `k = 2` Move on `[3, 5, 6, 4]`',
+      title: '5. Find the Unique `k = 2` Move on `[3, 5, 6, 4]`',
       body: 'From `[3, 5, 6, 4]` (bit sums `[0, 2, 2] mod 3`), you may change AT MOST 2 HEAPS to hit `[0, 0, 0] mod 3`!',
       preset: { heaps: [3, 5, 6, 4], mooreK: 2 },
       requireOptimalMove: true,
@@ -838,8 +864,29 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'ba-4x2-check',
+      title: '4. Why `4×2` Drops From `+1` to `0` Under Forbidden Squares',
+      body: 'In ordinary Cutcake, `4×2 = +1` because Left cuts symmetrically down the middle `(2 | 2) → 2×2 + 2×2 = 0`. In Baked Alaska, `2×2` IS A SQUARE (`☽`) and therefore forbidden!\n\nWithout `(2 | 2)`, Left’s only safe vertical cut is `(1 | 3) → 1×2 (0) + 3×2 (−1) = −1`, while Right cuts horizontally `(1 | 1) → 4×1 (+1) + 4×1 (+1) = +2`.',
+      preset: { cakes: [{ id: 'c1', w: 4, h: 2 }] },
+      socratic: {
+        question: 'With `(2 | 2)` banned as `☽`, Left’s safe cut gives `−1` and Right’s gives `+2`. What is `4×2 = {−1 | +2}` in Baked Alaska?',
+        numeric: { answer: 0, unit: 'value' },
+        correctExplanation:
+          'Even though `4×2` is `+1` in normal Cutcake, banning the halving cut `(2 | 2)` pushes Left down from `0` to `−1`, lowering `{−1 | +2}` cleanly to `0` (`second-player win`)!',
+        followUp: {
+          prompt: 'When Left makes the safe cut `(1 | 3)` on `4×2` (`1×2 = 0` and `3×2 = −1`), what is Left’s option `G^L`?',
+          options: ['`+1` (`1×2 + 3×2` is positive)', '`−1` (`1×2 + 3×2`)'],
+          correctIndex: 1,
+          correctFeedback: 'Because `G^L = −1 < 0` and `G^R = +2 > 0`, Conway’s Simplicity Rule drops `4×2` from `+1` down to `0`!',
+        },
+        directExplanation:
+          'Banning `(2 | 2)` removes Left’s best Cutcake cut, leaving `4×2 = {−1 | +2} = 0` — losing all `+1` advantage.',
+        discoveredTakeaway: 'Loony square bans shrink values whenever the symmetric midpoint split creates an `h × h` square (`4×2: +1 → 0`)!',
+      },
+    },
+    {
       id: 'ba-s4',
-      title: '4. Execute the Sole Safe Cut on `4×3`',
+      title: '5. Execute the Sole Safe Cut on `4×3`',
       body: 'Face the `4 × 3` Baked Alaska cake. Two of Left’s three vertical cuts trigger instant defeat (`☽!`); ONLY one survives and keeps playing!',
       preset: { cakes: [{ id: 'c1', w: 4, h: 3 }] },
       requireOptimalMove: true,
@@ -947,8 +994,34 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'mis-genus-compare',
+      title: '4. Same Normal Value, Different Genera: `[2, 2]` vs. `[1, 1]`',
+      body: 'Two positions can share the exact same normal-play Grundy value `*0` yet have opposite winners under Misère play — which is precisely why Conway’s **genus** adds superscripts!\n\nCompare `[2, 2]` (has heaps `≥ 2`, normal `0`) with `[1, 1]` (all heaps `≤ 1`, normal `0`).',
+      preset: { heaps: [2, 2] },
+      socratic: {
+        question: 'Both `[2, 2]` and `[1, 1]` have normal Grundy value `g = 0`. Compare their Conway genera `0^{g₀ g₁…}` and Misère winners!',
+        options: [
+          'Both are Misère P-positions because `2⊕2 = 1⊕1 = 0`',
+          '`[1, 1]` loses for Player 1 while `[2, 2]` wins',
+          '`[2, 2]` (`0^{02}`) P; `[1, 1]` (`0^{120}`) N',
+        ],
+        correctIndex: 2,
+        correctExplanation:
+          'In `[2, 2]` (`genus 0^{02}`), at least two heaps are `≥ 2`, so normal mirroring wins cleanly for the second player (`g₀ = 0`, Misère P-position). In `[1, 1]` (`genus 0^{120}`), ONLY heaps of `1` remain, flipping Misère parity to a first-player win (`g₀ = 1`, Misère N-position)!',
+        followUp: {
+          prompt: 'Which of `[2, 2]` and `[1, 1]` (`both normal XOR = 0`) is ALREADY an all-`1`s Misère N-position where Player 1 wins by taking one counter?',
+          options: ['`[1, 1]` (`N`, all `≤ 1`)', '`[2, 2]` (even count of size-2 heaps)'],
+          correctIndex: 0,
+          correctFeedback: 'On `[1, 1]`, taking one `1` hands `[1]` to Opponent (P-position); on `[2, 2]`, second player always mirrors to victory!',
+        },
+        directExplanation:
+          'Normal value `*0` splits into tame genera `0^{02}` (`[2, 2]`, P) and `0^{120}` (`[1, 1]`, N) once `≤ 1` endgame parity differs.',
+        discoveredTakeaway: 'Never ignore superscripts in `g^{g₀ g₁…}`: `[2, 2]` is `P` (`0^{02}`), while `[1, 1]` is `N` (`0^{120}`)!',
+      },
+    },
+    {
       id: 'mis-s4',
-      title: '4. Execute the Misère Pivot on `[3, 1, 1]`',
+      title: '5. Execute the Misère Pivot on `[3, 1, 1]`',
       body: 'Face `[3, 1, 1]`! Under Normal Nim you would drop `3 → 0` (`[1, 1]`, `1⊕1=0`). Under Misère Nim, that loses! Play the exact winning Misère move.',
       preset: { heaps: [3, 1, 1] },
       requireOptimalMove: true,

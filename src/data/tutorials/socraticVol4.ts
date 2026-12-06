@@ -101,8 +101,34 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'peg-pagoda-design',
+      title: '4. Testing Which Weights Form a Valid Pagoda',
+      body: 'Not just any grid weighting proves impossibility — a triple `(A, B, C)` along a jump `A → over B → C` MUST obey `w(A) + w(B) ≥ w(C)` (so `Δ = w(C) − w(A) − w(B) ≤ 0`), in BOTH jump directions along the line!',
+      preset: { presetId: 'plus' },
+      socratic: {
+        question: 'Test candidate weights `(w(A), w(B), w(C))` along a line: why does `(1, 1, 2)` pass the Pagoda condition (`1 + 1 ≥ 2`), while `(1, 1, 3)` fails (`jumping A over B into C`)?',
+        options: [
+          'Any triple `(w(A), w(B), w(C))` with `w(C) > w(A) + w(B)` is valid',
+          '`(1, 1, 2)` is valid (`Δ ≤ 0`), `(1, 1, 3)` breaks it',
+          'Only negative weights can ever satisfy `w(A) + w(B) ≥ w(C)`',
+        ],
+        correctIndex: 1,
+        correctExplanation:
+          'Under `(1, 1, 2)`, jumping `A → over B → C` gives `Δ = 2 − 1 − 1 = 0 ≤ 0` (and backward `C → over B → A` gives `1 − 1 − 2 = −2 ≤ 0`)! Under `(1, 1, 3)`, jumping into `C` gives `Δ = 3 − 1 − 1 = +1 > 0`, letting `Σ w` INCREASE and breaking the invariant (`1, 1, 2, 3, 5…` Fibonacci sequences fail too!).',
+        followUp: {
+          prompt: 'If weights along three consecutive holes `(A, B, C)` are `(1, 1, 3)` and a peg at `A` jumps over `B` into `C`, what is the change `Δ = w(C) − w(A) − w(B)`?',
+          options: ['`Δ = +1` (rises, invalid)', '`Δ = 0` (so `(1, 1, 3)` is a valid Pagoda triple)'],
+          correctIndex: 0,
+          correctFeedback: 'Total Pagoda weight would rise (`+1`), violating non-increase! Every line triple must satisfy `w(A) + w(B) ≥ w(C)` in both directions.',
+        },
+        directExplanation:
+          '`(1, 1, 2)` obeys `w(A) + w(B) ≥ w(C)` in both directions (`Δ = 0` and `−2`), whereas `(1, 1, 3)` gains `+1` when jumping onto `C`, violating the Pagoda monovariant.',
+        discoveredTakeaway: 'Verify EVERY collinear triple `(A, B, C)` in BOTH directions (`w(A)+w(B) ≥ w(C)` AND `w(C)+w(B) ≥ w(A)`) before claiming a Pagoda bound!',
+      },
+    },
+    {
       id: 'peg-s4',
-      title: '4. Jump Center Outward on Plus While Watching Pagoda ≥ 4',
+      title: '5. Jump Center Outward on Plus While Watching Pagoda ≥ 4',
       body: 'Face the 5-peg **Plus** puzzle! First verify how total Pagoda (`12`) transitions on move 1 (`jumping center (3,3)`), then perform an opening jump on the board!',
       preset: { presetId: 'plus' },
       acceptAnyValidMove: true,
@@ -224,8 +250,37 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'cs-jump-directions',
+      title: '4. Which Jump Directions Waste Zero Pagoda Weight?',
+      body: 'Conway’s distance `d(r, c) = (targetRow − r) + |c − targetCol|` assigns weight `σ^d`. Every jump either steps TOWARD the target (`d+2, d+1 → d`), AWAY from it (`d, d+1 → d+2`), or symmetrically across the target axis (`|c|` moves `1 → 0 → 1`).',
+      preset: {
+        targetRow: 2,
+        soldiers: ['0,0', '-1,0', '0,-1', '0,-2'],
+      },
+      socratic: {
+        question: 'In Row 2 (`[(0,0), (−1,0), (0,−1), (0,−2)]` targeting `(2, 0)`), why are BOTH forward Northward jumps AND inward horizontal jumps `(0,−2) → (0,0)` lossless (`Δ = 0`), while jumping backward or outward loses potential?',
+        options: [
+          'Forward and inward jumps keep `Δ = 0`',
+          'Only straight vertical jumps forward keep `Δ = 0`',
+          'Jumping sideways outward preserves total Pagoda weight',
+        ],
+        correctIndex: 0,
+        correctExplanation:
+          'ANY jump stepping closer (`distances d+2, d+1 → d`, whether upward vertically OR sideways inward toward `c = 0` like `(0,−2)→(0,0)`) has change `σ^d − σ^{d+1} − σ^{d+2} = σ^d(1 − σ − σ²) = 0`! Jumping away (`d, d+1 → d+2`) changes weight by `σ^{d+2} − σ^{d+1} − σ^d < 0`, wasting weight irreversibly!',
+        followUp: {
+          prompt: 'When `(0, −2)` (distance `4` from `(2, 0)`, weight `σ⁴`) jumps horizontally INWARD over `(0, −1)` (`σ³`) onto `(0, 0)` (`σ²`), what is `σ² − σ³ − σ⁴`?',
+          options: ['`σ⁴ + σ³ − σ² = +1` (strictly increases)', '`0` (since `σ² = σ³ + σ⁴`)'],
+          correctIndex: 1,
+          correctFeedback: 'Golden identity `σ² + σ = 1` holds along EVERY step decreasing `d` (`North` OR inward `East/West`!), while outward/backward jumps strictly lose weight!',
+        },
+        directExplanation:
+          'Any jump strictly decreasing Manhattan distance `d` by 2 (`distances d+2, d+1 → d`) gives `Δ = σ^d(1 − σ − σ²) = 0`; outward or backward jumps decrease total weight.',
+        discoveredTakeaway: 'Lossless (`Δ = 0`) jumps must step strictly closer to target `(targetRow, targetCol)`: North OR horizontally inward!',
+      },
+    },
+    {
       id: 'cs-s4',
-      title: '4. Climb Onto Row +1 Without Wasting Pagoda Weight',
+      title: '5. Climb Onto Row +1 Without Wasting Pagoda Weight',
       body: 'Start with the exact 4-soldier Row-2 L-formation (`[(0,0), (-1,0), (0,-1), (0,-2)]`, `Pagoda = 1.0000`). Pick the first step onto Row `+1` that preserves `1.0000` (`so (0,-2)→(0,0)→(2,0)` finishes!), then jump it on the board!',
       preset: {
         targetRow: 2,

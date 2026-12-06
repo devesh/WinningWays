@@ -84,6 +84,139 @@ const HB_TWO_HALVES_VS_RED_PRESET = {
   ],
 };
 
+const HB_QUARTER_PRESET = {
+  nodes: [
+    { id: 'g', x: 210, y: 230, grounded: true },
+    { id: 'a', x: 210, y: 170 },
+    { id: 'b', x: 210, y: 110 },
+    { id: 'c', x: 210, y: 55 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g', v: 'a', color: 'B' },
+    { id: 'e2', u: 'a', v: 'b', color: 'R' },
+    { id: 'e3', u: 'b', v: 'c', color: 'R' },
+  ],
+};
+
+const HB_BRB_PRESET = {
+  nodes: [
+    { id: 'g', x: 210, y: 230, grounded: true },
+    { id: 'a', x: 210, y: 170 },
+    { id: 'b', x: 210, y: 110 },
+    { id: 'c', x: 210, y: 55 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g', v: 'a', color: 'B' },
+    { id: 'e2', u: 'a', v: 'b', color: 'R' },
+    { id: 'e3', u: 'b', v: 'c', color: 'B' },
+  ],
+};
+
+const HB_BRB_BALANCED_PRESET = {
+  nodes: [
+    { id: 'g1', x: 115, y: 230, grounded: true },
+    { id: 'a1', x: 115, y: 170 },
+    { id: 'b1', x: 115, y: 110 },
+    { id: 'c1', x: 115, y: 55 },
+    { id: 'g2', x: 210, y: 230, grounded: true },
+    { id: 'a2', x: 210, y: 170 },
+    { id: 'b2', x: 210, y: 110 },
+    { id: 'c2', x: 210, y: 55 },
+    { id: 'g3', x: 305, y: 230, grounded: true },
+    { id: 'a3', x: 305, y: 150 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g1', v: 'a1', color: 'B' },
+    { id: 'e2', u: 'a1', v: 'b1', color: 'R' },
+    { id: 'e3', u: 'b1', v: 'c1', color: 'B' },
+    { id: 'e4', u: 'g2', v: 'a2', color: 'B' },
+    { id: 'e5', u: 'a2', v: 'b2', color: 'R' },
+    { id: 'e6', u: 'b2', v: 'c2', color: 'R' },
+    { id: 'e7', u: 'g3', v: 'a3', color: 'R' },
+  ],
+};
+
+const HB_FORK_RR_PRESET = {
+  nodes: [
+    { id: 'g', x: 210, y: 230, grounded: true },
+    { id: 'a', x: 210, y: 150 },
+    { id: 'b1', x: 160, y: 85 },
+    { id: 'b2', x: 260, y: 85 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g', v: 'a', color: 'B' },
+    { id: 'e2', u: 'a', v: 'b1', color: 'R' },
+    { id: 'e3', u: 'a', v: 'b2', color: 'R' },
+  ],
+};
+
+const HB_FORK_RR_BALANCED_PRESET = {
+  nodes: [
+    { id: 'g1', x: 145, y: 230, grounded: true },
+    { id: 'a1', x: 145, y: 150 },
+    { id: 'b1', x: 105, y: 85 },
+    { id: 'b2', x: 185, y: 85 },
+    { id: 'g2', x: 280, y: 230, grounded: true },
+    { id: 'a2', x: 280, y: 170 },
+    { id: 'b3', x: 280, y: 110 },
+    { id: 'c2', x: 280, y: 55 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g1', v: 'a1', color: 'B' },
+    { id: 'e2', u: 'a1', v: 'b1', color: 'R' },
+    { id: 'e3', u: 'a1', v: 'b2', color: 'R' },
+    { id: 'e4', u: 'g2', v: 'a2', color: 'R' },
+    { id: 'e5', u: 'a2', v: 'b3', color: 'B' },
+    { id: 'e6', u: 'b3', v: 'c2', color: 'B' },
+  ],
+};
+
+const HB_FORK_BR_PRESET = {
+  nodes: [
+    { id: 'g', x: 210, y: 230, grounded: true },
+    { id: 'a', x: 210, y: 150 },
+    { id: 'b1', x: 160, y: 85 },
+    { id: 'b2', x: 260, y: 85 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g', v: 'a', color: 'B' },
+    { id: 'e2', u: 'a', v: 'b1', color: 'B' },
+    { id: 'e3', u: 'a', v: 'b2', color: 'R' },
+  ],
+};
+
+const HB_FORK_BR_BALANCED_PRESET = {
+  nodes: [
+    { id: 'g1', x: 145, y: 230, grounded: true },
+    { id: 'a1', x: 145, y: 150 },
+    { id: 'b1', x: 105, y: 85 },
+    { id: 'b2', x: 185, y: 85 },
+    { id: 'g2', x: 280, y: 230, grounded: true },
+    { id: 'c1', x: 280, y: 150 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g1', v: 'a1', color: 'B' },
+    { id: 'e2', u: 'a1', v: 'b1', color: 'B' },
+    { id: 'e3', u: 'a1', v: 'b2', color: 'R' },
+    { id: 'e4', u: 'g2', v: 'c1', color: 'R' },
+  ],
+};
+
+const GH_LOLLIPOP_ODD_PRESET = {
+  nodes: [
+    { id: 'g', x: 210, y: 230, grounded: true },
+    { id: 'a', x: 210, y: 160 },
+    { id: 'b', x: 165, y: 95 },
+    { id: 'c', x: 255, y: 95 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g', v: 'a', color: 'G' },
+    { id: 'e2', u: 'a', v: 'b', color: 'G' },
+    { id: 'e3', u: 'b', v: 'c', color: 'G' },
+    { id: 'e4', u: 'c', v: 'a', color: 'G' },
+  ],
+};
+
 export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
   'hackenbush-br': [
     {
@@ -245,7 +378,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       id: 'hb-s3',
       title: '5. Extending to Quarter Moves',
       body: 'Now imagine stacking one more Red edge atop B–R to form B–R–R. Let us deduce its surreal value directly from Left and Right’s options.',
-      preset: HB_HALF_PRESET,
+      preset: HB_QUARTER_PRESET,
       socratic: {
         question: 'In B–R–R, Left chopping the base leaves 0, while Right’s sharpest cut (top Red) leaves B–R (+1/2). What is {0 | 1/2}?',
         options: ['+1/4', '+3/4', '−1/4', '+1/2'],
@@ -264,8 +397,119 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'hb-brb',
+      title: '6. Blue on Top of Red (B–R–B)',
+      body: 'Adding a Red edge atop `B–R` halved the value to `+1/4`, because Right gained a new move. Now place a **Blue** edge atop `B–R` instead (`B–R–B` from ground to tip).\n\nLeft can chop the bottom Blue (`→ 0`) or the top Blue (`→ B–R = +1/2`), while Right chops the middle Red (dropping the top Blue with it to leave `B = +1`).',
+      preset: HB_BRB_PRESET,
+      socratic: {
+        question: 'With Left’s best option at `+1/2` (`B–R`) and Right’s option at `+1` (`B`), what value does `B–R–B` carry?',
+        options: [
+          '+1/4 (every upper edge halves the value)',
+          '+3/4',
+          '+1/2 (Blue and Red on top cancel each other)',
+        ],
+        correctIndex: 1,
+        explainedPreset: HB_BRB_BALANCED_PRESET,
+        correctExplanation:
+          'Because Left can play to `+1/2` (`{0, 1/2 | 1} = {1/2 | 1}`), the simplest number strictly between `+1/2` and `+1` is `+3/4` (`+1 − 1/2 + 1/4 = +3/4`)! Look at the board now: `(B–R–B) + (B–R–R) + R` (`3/4 + 1/4 − 1 = 0`) is completely balanced.',
+        followUp: {
+          prompt: 'When Left chops ONLY the top Blue edge of `B–R–B`, what stalk remains for Left’s better option?',
+          options: ['`B–R` (`+1/2`)', 'Nothing left on the ground (`0`)'],
+          correctIndex: 0,
+          correctFeedback: 'Left already holds a move to `+1/2`, so `B–R–B` must sit strictly between `+1/2` and `+1` (`= +3/4`)!',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'Look at the top Blue edge of `B–R–B`: Left can chop it to leave `B–R` (`+1/2`). Can a position where Left can move directly to `+1/2` be worth `+1/4`?',
+            options: ['Yes — adding an edge shrinks the total to +1/4', 'No — it must exceed +1/2'],
+            correctIndex: 1,
+            correctFeedback: 'Since Left has an option equal to `+1/2` and Right’s option is `+1`, `B–R–B = {1/2 | 1} = +3/4`!',
+          },
+          2: {
+            prompt: 'When Right chops the middle Red edge of `B–R–B` (dropping the top Blue edge with it), what remains on the ground?',
+            options: ['One Blue edge (`+1`)', 'Empty ground (`0` for both players)'],
+            correctIndex: 0,
+            correctFeedback: 'Because Right’s option is `+1` while Left’s sharper option is `+1/2`, `{1/2 | 1}` lies strictly above `+1/2` at `+3/4`!',
+          },
+        },
+        directExplanation:
+          '`B–R–B = {0, 1/2 | 1} = {1/2 | 1} = +3/4`: an upper Blue edge adds `+1/4` (`+1 − 1/2 + 1/4`). The live board confirms `(+3/4) + (+1/4) + (−1) = 0`.',
+        discoveredTakeaway: 'After the first sign flip, Blue tips ADD `+1/2^k` and Red tips SUBTRACT `−1/2^k`: `B–R–B = +3/4`.',
+      },
+    },
+    {
+      id: 'hb-parallel-red',
+      title: '7. Parallel Red Branches on a Blue Stalk',
+      body: 'Stacking `B–R–R` vertically gave `+1/4`. What happens if we branch instead — attaching **two parallel Red twigs** side by side directly onto the top of the grounded Blue base (`B–(R, R)`)?',
+      preset: HB_FORK_RR_PRESET,
+      socratic: {
+        question: 'In `B–(R, R)`, chopping the grounded Blue drops BOTH Red twigs (`→ 0`), while Right chopping either Red twig leaves one Red twig on Blue (`→ B–R = +1/2`). What value does this fork carry?',
+        options: [
+          '0 (two Red edges cancel one Blue edge)',
+          '+1/2 (parallel Red edges do not stack)',
+          '+1/4',
+          '−1 (Right holds one extra Red edge)',
+        ],
+        correctIndex: 2,
+        explainedPreset: HB_FORK_RR_BALANCED_PRESET,
+        correctExplanation:
+          'Left’s sole move is `0`, and either Red chop by Right leaves one `B–R` (`+1/2`), giving `{0 | 1/2} = +1/4`! Attaching `k` Red twigs in parallel on Blue halves the value each time (`1/2, 1/4, 1/8…`), just like vertical `B–R–R`. Check the live board: `B–(R, R)` (`+1/4`) balances vertical `R–B–B` (`−1/4`) to `0`!',
+        followUp: {
+          prompt: 'On `B–(R, R)`, Right chops one Red branch (leaving the other Red branch on top of Blue). What value remains?',
+          options: ['`+1` (a single grounded Blue edge)', '`B–R` (`+1/2`)'],
+          correctIndex: 1,
+          correctFeedback: 'Right leaves `B–R = +1/2`, so `B–(R, R) = {0 | 1/2} = +1/4`!',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'On `B–(R, R)` alone, Left chopping Blue leaves `0` (winning) and Right chopping one Red twig leaves `B–R = +1/2` (so Left still wins). Is `B–(R, R)` balanced (`0`)?',
+            options: ['Balanced (`0`, second player wins)', 'No — Left always wins'],
+            correctIndex: 1,
+            correctFeedback: 'Because Left wins going 1st or 2nd, `B–(R, R) > 0`: `{0 | 1/2} = +1/4`!',
+          },
+          1: {
+            prompt: 'When Right chops ONE Red branch off `B–(R, R)`, the OTHER Red branch stays attached to Blue. What is `{0 | 1/2}`?',
+            options: ['`+1/4`', '`+1/2` (no smaller value fits)'],
+            correctIndex: 0,
+            correctFeedback: 'Both parallel Red branches must be chopped individually, pinning `B–(R, R) = {0 | 1/2} = +1/4`!',
+          },
+          3: {
+            prompt: 'Why can’t Right win first on `B–(R, R)` by chopping the bottom Blue edge?',
+            options: ['Red branches stay floating on their own', 'Only Left chops Blue'],
+            correctIndex: 1,
+            correctFeedback: 'Only Left can chop Blue (`→ 0`), and Right’s moves still leave positive `B–R = +1/2`, so `B–(R, R) = +1/4 > 0`!',
+          },
+        },
+        directExplanation:
+          'Right has two symmetric moves on `B–(R, R)`, both leaving `B–R = +1/2`. Thus `{0 | 1/2} = +1/4`, balancing vertical `R–B–B` (`−1/4`) to `0` on the board now.',
+        discoveredTakeaway: 'Adding `k` parallel Red branches atop Blue creates `{0 | 1/2^{k−1}} = +1/2^k`, matching a chain of `k` stacked Reds.',
+      },
+    },
+    {
+      id: 'hb-fork-br',
+      title: '8. Mixed Branches & Conway’s Simplicity Rule',
+      body: 'Now attach one **Blue** branch and one **Red** branch atop a grounded Blue base (`B–(B, R)`). Notice Berlekamp’s vertical-chain rule no longer covers a Y-fork directly — instead we compute options `{ ℒ | ℛ }`!\n\nOn `B–(B, R)`, Left chops the upper Blue branch leaving `B–R = +1/2` (dominating chopping the base `→ 0`), while Right chops the Red branch leaving `B–B = +2`.',
+      preset: HB_FORK_BR_PRESET,
+      socratic: {
+        question: 'By Conway’s Simplicity Rule, what is the simplest number strictly between `1/2` and `2`, giving the exact value of `{1/2 | 2}` (`B–(B, R)`)?',
+        numeric: { answer: 1, unit: 'value' },
+        explainedPreset: HB_FORK_BR_BALANCED_PRESET,
+        correctExplanation:
+          'Even though `B–(B, R)` has two Blue edges and one Red edge in a fork, the simplest number strictly inside `(1/2, 2)` is the integer `+1` — NOT `(1/2 + 2)/2 = 5/4`! Look at the live board now: `B–(B, R)` alongside a single grounded Red stalk (`−1`) is balanced (`0`)!',
+        followUp: {
+          prompt: 'Conway’s Simplicity Rule picks the earliest-born number strictly between `1/2` and `2`: an **integer** always beats any fraction! Which integer sits strictly between `1/2` and `2`?',
+          options: ['`+1`', '`+5/4` (average of `1/2` and `2`)'],
+          correctIndex: 0,
+          correctFeedback: 'Yes: `+1` is the unique integer inside `(1/2, 2)`, so `{1/2 | 2} = +1`!',
+        },
+        directExplanation:
+          'On `B–(B, R)`, Left moves to `B–R = 1/2` and Right moves to `B–B = 2`. Since `+1` is the simplest integer strictly between `1/2` and `2`, `B–(B, R) = +1`, balancing one Red stalk (`−1`) to `0` on the board now.',
+        discoveredTakeaway: 'Integers always out-simplify fractions: `{1/2 | 2} = +1` (Simplicity picks the simplest value between `ℒ` and `ℛ`, never the midpoint).',
+      },
+    },
+    {
       id: 'hb-s4',
-      title: '6. Find the Winning Chop',
+      title: '9. Find the Winning Chop',
       body: 'Here stand three Bamboo stalks totaling (+1/2) + (+1/4) + (−1/2) = +1/4. Left moves first, and two of Left’s three legal chops actually lose!',
       preset: { presetId: 'bamboo' },
       requireOptimalMove: true,
@@ -488,8 +732,34 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'tf-star-sum',
+      title: '4. Combining Stars: `* + *` vs. `* + 1`',
+      body: 'Now test how the fuzzy game `* = {0 | 0}` behaves when added to other positions. Imagine two separate `[L, ·, R]` lanes (`* + *`) versus one `[L, ·, R]` lane alongside an extra free Toad move (`* + 1`).',
+      preset: { cells: ['L', '.', 'R'] },
+      socratic: {
+        question: 'Compare `* + *` (two identical stars) with `* + 1` (`*` plus `+1`). Who wins each game under optimal play?',
+        options: [
+          'Both `* + *` and `* + 1` equal `0` because `*` flips winners',
+          '`* + * = 0`, while `* + 1 > 0`',
+          'Both favor the next player to move first',
+        ],
+        correctIndex: 1,
+        correctExplanation:
+          'On `* + *`, whichever player takes one `*` leaves `*` for the opponent to finish (`* + * = 0`, P-position). On `* + 1`, Left always wins: moving 1st turns `* + 1 → 0 + 1 = +1`; moving 2nd after Right clears `*` leaves `+1`, or after Right passes doesn’t exist since Right only clears `*`!',
+        followUp: {
+          prompt: 'Suppose you play `* + *` and Player 1 resolves the first `*` (`→ 0`). Player 2 immediately takes the second `*` (`→ 0`). What is `* + *` equal to?',
+          options: ['`0` (twin `*`s cancel)', 'Player 1 still wins in two moves'],
+          correctIndex: 0,
+          correctFeedback: 'Two copies of `*` cancel (`* + * = 0`), whereas `*` cannot cancel `+1` (`* + 1 > 0`)!',
+        },
+        directExplanation:
+          '`*` is its own negative (`* + * = 0`), while adding any positive number (`* + 1`) lets Left force a win whether moving first or second.',
+        discoveredTakeaway: '`* + * = 0` (second player wins), while `* + 1 > 0` (Left always wins because `+1` outweighs `*`).',
+      },
+    },
+    {
       id: 'tf-s4',
-      title: '4. Find the Winning Half-Move on [L, ·, R, ·, L]',
+      title: '5. Find the Winning Half-Move on [L, ·, R, ·, L]',
       body: 'Now face [L, ·, R, ·, L] (value +1/2!). Notice L at index 4 sits against the right wall, while L at index 0 controls the center.',
       preset: { cells: ['L', '.', 'R', '.', 'L'] },
       requireOptimalMove: true,
@@ -608,8 +878,34 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'dom-hot-compare',
+      title: '4. Asymmetric Switches: Mean & Temperature of `{5 | 1}`',
+      body: 'Not every hot switch is symmetric around `0`! Compare `{5 | 1}` (Left leaves `+5`, Right leaves `+1`) against cold `{1 | 5} = +2` (where `1 < 5`, so Conway’s Simplicity Rule applies directly).',
+      preset: { rows: 2, cols: 2 },
+      socratic: {
+        question: 'Is `{5 | 1}` hot or cold, and what are its Mean value `m` and Temperature `t`?',
+        options: [
+          'Cold number `+3`, because `{5 | 1}` averages `5` and `1`',
+          'Hot switch with mean `m = 2` and temperature `t = 3`',
+          'Hot switch `3 + ±2` (`m = 3, t = 2`)',
+        ],
+        correctIndex: 2,
+        correctExplanation:
+          'Because `5 > 1`, `{5 | 1}` is still a hot switch! Shifting its midpoint `m = (5 + 1)/2 = 3` out from `0` leaves symmetric `±2`, so `{5 | 1} = 3 + ±2` (`m = 3`, `t = (5 − 1)/2 = 2`). Contrast cold `{1 | 5} = 2`.',
+        followUp: {
+          prompt: 'For `{5 | 1}`, what is the midpoint `(5 + 1)/2` (`Mean`) and half-spread `(5 − 1)/2` (`Temperature`)?',
+          options: ['Mean `2`, Temperature `3`', 'Mean `3`, Temp `2`'],
+          correctIndex: 1,
+          correctFeedback: 'Even with both options positive, `5 > 1` creates a hot `2`-point urgency around mean `+3`!',
+        },
+        directExplanation:
+          'Since `5 > 1`, `{5 | 1}` stays hot with Mean `(5 + 1)/2 = 3` and Temperature `(5 − 1)/2 = 2` (`= 3 + ±2`), whereas reversed `{1 | 5} = 2` is a cold number.',
+        discoveredTakeaway: 'Check `L vs R` order carefully: `L > R` is hot (`m ± t`), while `L < R` simplifies to a cold number!',
+      },
+    },
+    {
       id: 'dom-s4',
-      title: '4. Claim the Winning Opening on 3×3',
+      title: '5. Claim the Winning Opening on 3×3',
       body: 'Face a clean 3×3 Domineering board (Left moves first). Placing vertically along an edge column vs. the center column changes everything!',
       preset: { rows: 3, cols: 3 },
       requireOptimalMove: true,
@@ -710,8 +1006,29 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'cc-asymmetric',
+      title: '4. Why `3×2` Still Equals `0`',
+      body: 'A `2×2` Cutcake square is symmetric (`= 0`). Does giving Left wider width (`3×2`) automatically make `3×2 > 0`?\n\nCompute both sides: Left’s vertical cut `(1 | 2)` leaves `1×2 (−1) + 2×2 (0) = −1`, while Right’s horizontal cut leaves `3×1 (+2) + 3×1 (+2) = +4`.',
+      preset: { cakes: [{ id: 'c1', w: 3, h: 2 }] },
+      socratic: {
+        question: 'Using `G^L = −1` and `G^R = +4`, what is the exact value of `3×2 = {−1 | +4}` by Conway’s Simplicity Rule?',
+        numeric: { answer: 0, unit: 'value' },
+        correctExplanation:
+          'Even though `3×2` is wider than tall and Right’s `+4` looks generous, `-1 < 0 < 4` puts `0` strictly between them, forcing `{−1 | +4} = 0` (`3×2` is a 2nd-player win)!',
+        followUp: {
+          prompt: 'When Left slices `3×2` vertically into `1×2 + 2×2`, remember `1×2 = −1` and `2×2 = 0`. What is Left’s option `G^L`?',
+          options: ['`−1` (`1×2 + 2×2`)', '`+1` because Left still has `2` squares'],
+          correctIndex: 0,
+          correctFeedback: 'Because `G^L = −1 < 0` and `G^R = +4 > 0`, `0` sits strictly in `(-1, 4)` so `3×2 = 0`!',
+        },
+        directExplanation:
+          'Since Left’s sole distinct cut gives `1×2 + 2×2 = −1 < 0` and Right’s cut gives `+4 > 0`, the simplest integer strictly inside `(−1, 4)` is `0`.',
+        discoveredTakeaway: 'Shape asymmetry does not guarantee a nonzero value: whenever `max(G^L) < 0 < min(G^R)`, the game equals `0`!',
+      },
+    },
+    {
       id: 'cc-s4',
-      title: '4. Slice the 3×2 Cake',
+      title: '5. Slice the 3×2 Cake',
       body: 'Evaluate 3×2 on the live board. Left cuts vertically `(1 | 2)` → `1×2 (−1) + 2×2 (0) = −1`, while Right cuts horizontally → `3×1 + 3×1 = +4`.',
       preset: { cakes: [{ id: 'c1', w: 3, h: 2 }] },
       requireOptimalMove: true,
@@ -817,8 +1134,34 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'aw-sum-check',
+      title: '4. Adding Atomic Weights: When Do Ups Beat Star?',
+      body: 'Atomic weight is additive (`aw(G + H) = aw(G) + aw(H)`), with `aw(↑) = +1`, `aw(↓) = −1`, and `aw(*) = 0`. Compare **fuzzy** games (`G || 0`, meaning incomparable with `0` so whoever moves first wins) against strictly positive combinations (`G > 0`).',
+      preset: { presetId: 'up-vs-star' },
+      socratic: {
+        question: 'Evaluate `↑ + ↑ + ↓ + *` vs. `↑ + ↑ + ↑ + ↓ + *`. Which sum is fuzzy (`|| 0`), and which is strictly `> 0`?',
+        options: [
+          'Only `↑ + ↑ + ↑ + ↓ + *` is fuzzy (`|| 0`), while `↑ + ↑ + ↓ + * > 0`',
+          '`↑ + ↑ + ↓ + * = ↑ + *` (`|| 0`), while `2↑ + * > 0`',
+          'Both sums are strictly positive (`> 0`) because `↑ > *`',
+        ],
+        correctIndex: 1,
+        correctExplanation:
+          'Canceling `↑ + ↓ = 0` reduces `↑ + ↑ + ↓ + *` to `↑ + *` (`aw = +1`), which is fuzzy with `0` (`|| 0`, Right plays `↑ → *` leaving `* + * = 0`). Meanwhile `↑ + ↑ + ↑ + ↓ + *` reduces to `2↑ + *` (`aw = +2 > 1`), guaranteeing Left wins even going second (`> 0`)!',
+        followUp: {
+          prompt: 'Since `↓ = −↑`, what does one pair `↑ + ↓` simplify to inside an All-Small sum?',
+          options: ['They cancel (`↑ + ↓ = 0`)', 'They double together (`2↑`)'],
+          correctIndex: 0,
+          correctFeedback: 'Subtracting `aw(↓) = −1` cancels one `↑`, leaving `↑ + *` (fuzzy `|| 0`) vs `2↑ + *` (`> 0`)!',
+        },
+        directExplanation:
+          'Using `↑ + ↓ = 0`, `↑ + ↑ + ↓ + * = ↑ + * || 0` (`aw = +1`, fuzzy/Next wins) while `↑ + ↑ + ↑ + ↓ + * = 2↑ + * > 0` (`aw = +2`, Left always wins).',
+        discoveredTakeaway: 'Atomic weights add (`aw(↑ + ↓) = 0`): you need net `aw ≥ 2` to overpower a stray `*` cloud.',
+      },
+    },
+    {
       id: 'aw-s4',
-      title: '4. Find Left’s Clean Winning Chop',
+      title: '5. Find Left’s Clean Winning Chop',
       body: 'Unlike **fuzzy** games (`↑ + * || 0`, written `G || H` when incomparable with 0 so the next player wins), here stands `1 + *` (`(1+*) + (1+*) + (−1+*)`). Play Left’s optimal chop leaving the highest positive control without losing!',
       preset: { presetId: 'up-vs-star' },
       requireOptimalMove: true,
@@ -1680,8 +2023,34 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'nim-bit-trap',
+      title: '4. Why You Can’t Pick Just Any Heap on `[5, 4, 2]`',
+      body: 'In Nim you may ONLY reduce a heap, never grow one! Test Bouton’s formula on `[5, 4, 2]`: here `5 ⊕ 4 ⊕ 2 = 101₂ ⊕ 100₂ ⊕ 010₂ = 011₂ = 3` (`highest set bit = 2`).',
+      preset: { heaps: [5, 4, 2] },
+      socratic: {
+        question: 'On `[5, 4, 2]` (`Nim-sum S = 3`), why is shrinking Heap `2` the ONLY legal move reaching `*0`?',
+        options: [
+          'Shrink Heap 2 (`2 → 1`) since `5 ⊕ 3 = 6 > 5`',
+          'Raise Heap 5 to `6` or Heap 4 to `7` so every bit column pairs up evenly',
+          'Clear Heap 2 (`2 → 0`) to leave twin-free `[5, 4]`',
+        ],
+        correctIndex: 0,
+        correctExplanation:
+          'Toggling `S = 3` in Heaps `5` or `4` would require increasing them (`5 ⊕ 3 = 6 > 5`, `4 ⊕ 3 = 7 > 4` — illegal!). Because Heap `2` (`010₂`) holds the highest bit `2` of `S`, `2 ⊕ 3 = 1 < 2` is guaranteed smaller, leaving `[5, 4, 1]` (`5 ⊕ 4 ⊕ 1 = 0`)!',
+        followUp: {
+          prompt: 'Which heap in `[5 (101₂), 4 (100₂), 2 (010₂)]` contains the `2`s bit (the highest set bit of `S = 3 = 011₂`)?',
+          options: ['Heap `5` (`101₂`) has the `2`s bit', 'Only Heap `2` (`2 ⊕ 3 = 1 < 2`)'],
+          correctIndex: 1,
+          correctFeedback: 'Always pick a heap whose binary form has a `1` at the highest bit of `S` — that guarantees `(h ⊕ S) < h`!',
+        },
+        directExplanation:
+          '`5 ⊕ 3 = 6` and `4 ⊕ 3 = 7` both exceed their heaps; only Heap `2` carries the leading `2`s bit of `S = 3`, giving `2 → 2 ⊕ 3 = 1` (`[5, 4, 1]`, XOR `0`).',
+        discoveredTakeaway: 'Never ignore `(h ⊕ S) < h`: only heaps holding the leading `1`-bit of `S` shrink validly.',
+      },
+    },
+    {
       id: 'nim-s4',
-      title: '4. Zero the Nim-Sum on `[3, 4, 5]`',
+      title: '5. Zero the Nim-Sum on `[3, 4, 5]`',
       body: 'Put Bouton’s Theorem into action on the classic `[3, 4, 5]` position!',
       preset: { heaps: [3, 4, 5] },
       requireOptimalMove: true,
@@ -1898,8 +2267,29 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'sub-mex-edge',
+      title: '4. Testing `mex` With Gaps & Drops Under `{1, 3, 4}`',
+      body: 'Grundy sequences do NOT always go `0, 1, 2, 3, 4…` upward — a heap can jump DOWN in value when a gap excludes an earlier number!\n\nContinue `{1, 3, 4}` past Step 2: `g(0)=0, g(1)=1, g(2)=0, g(3)=1, g(4)=2, g(5)=3`. Now check heap `6` (`take 1 → 5`, `take 3 → 3`, `take 4 → 2`).',
+      preset: { heaps: [6], subSet: [1, 3, 4] },
+      socratic: {
+        question: 'Under `{1, 3, 4}`, heap `6` moves to `5` (`g=3`), `3` (`g=1`), and `2` (`g=0`). Compute `g(6) = mex{g(5), g(3), g(2)}`!',
+        numeric: { answer: 2, unit: 'Grundy value' },
+        correctExplanation:
+          'Because `4` is reachable only by subtracting `2` (illegal!), heap `6` skips value `2`, so `mex{3, 1, 0} = 2`! Even though `g(5) = 3`, `g(6)` drops back down to `2` (`and g(7) = mex{2, 2, 1} = 0`), completing the period-7 cycle `[0, 1, 0, 1, 2, 3, 2]`.',
+        followUp: {
+          prompt: 'Which set of reachable Grundy values do moves from heap `6` (`→ 5, 3, 2`) produce under `{1, 3, 4}`?',
+          options: ['`{0, 1, 2}` (giving `g(6) = 3`)', '`{3, 1, 0}` (`mex = 2`)'],
+          correctIndex: 1,
+          correctFeedback: 'Since `2` is missing from `{0, 1, 3}`, `g(6) = 2` (smaller than `g(5) = 3`)!',
+        },
+        directExplanation:
+          'From `6` under `{1, 3, 4}`, legal destinations `5 (3), 3 (1), 2 (0)` miss `2`, giving `g(6) = mex{0, 1, 3} = 2`.',
+        discoveredTakeaway: '`g(n)` can rise or drop (`3 → 2 → 0`): always compute `mex` over the exact legal destination heaps.',
+      },
+    },
+    {
       id: 'sub-s4',
-      title: '4. Drop `[10, 7]` to Nim-Sum `*0` Under `{1, 2, 3}`',
+      title: '5. Drop `[10, 7]` to Nim-Sum `*0` Under `{1, 2, 3}`',
       body: 'Put your calculation into practice on `[10, 7]` with subtraction set `{1, 2, 3}`.',
       preset: { heaps: [10, 7], subSet: [1, 2, 3] },
       requireOptimalMove: true,
@@ -2019,8 +2409,34 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'kay-octal-decode',
+      title: '4. Decoding Other Octal Codes (`.07` & `.6`)',
+      body: 'Once you know how `.77` works, ANY Guy–Smith octal digit `d_k` decodes by powers of 2 (`1` = 0 heaps, `2` = 1 heap, `4` = 2 heaps): you sum the allowed outcomes when removing `k` counters.',
+      preset: { heaps: [6] },
+      socratic: {
+        question: 'In Dawson’s Kayles (`.07`) and `.6` (Take-or-Split 1 counter), what do the `0` in `.07` and the `6` (`2 + 4`) in `.6` allow?',
+        options: [
+          'Digit `0` flips who wins, while `6` caps rows to length 6',
+          '`0` bans taking `1`; `6` leaves `1` or `2` heaps',
+          'Both `.07` and `.6` allow removing `0` counters to pass',
+        ],
+        correctIndex: 1,
+        correctExplanation:
+          'In `.07`, digit `1` (`k=1`) is `0`, forbidding taking 1 counter alone, while digit `2` (`7 = 1+2+4`) allows clearing, trimming ends, or splitting when taking 2 adjacent counters! In `.6`, `6 = 2 + 4` (`no 1!`) lets you leave 1 or 2 heaps on a take-1 move, never clearing the whole heap (`no taking the last single counter`)!',
+        followUp: {
+          prompt: 'Which bit-weights sum to octal digit `6` (`6 = ?`), telling us how many non-empty heaps may remain?',
+          options: ['`2` and `4` (`1` or `2` heaps)', '`1`, `2`, and `4` (including `0` heaps)'],
+          correctIndex: 0,
+          correctFeedback: 'Because bit `1` (`0` heaps left) is missing from `6 = 2 + 4`, clearing the final counter in one go is illegal in `.6`!',
+        },
+        directExplanation:
+          'Position `k` counts counters removed and bits `1, 2, 4` count `0, 1, 2` remaining heaps: `.07` bans `k=1`; `.6` (`2+4`) bans leaving `0` heaps.',
+        discoveredTakeaway: 'Read octal digits via `1 (0 heaps) + 2 (1 heap) + 4 (2 heaps)` — missing bits forbid that move outcome!',
+      },
+    },
+    {
       id: 'kay-s4',
-      title: '4. Execute the Symmetry Split on 7 Pins',
+      title: '5. Execute the Symmetry Split on 7 Pins',
       body: 'Face a 7-pin alley (`[7]`). Use Kayles’s symmetry (or other `*0` splits in `.77`) to leave a P-position!',
       preset: { heaps: [7] },
       requireOptimalMove: true,
@@ -2926,8 +3342,29 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'gh-lollypop',
+      title: '4. Combining Fusion & Colon: Elevated Cycles',
+      body: 'What if an odd cycle does NOT sit directly on the ground, but perches atop a 1-edge Green stem `g–a` (a "lollipop": stem `g–a` + odd triangle `a–b–c–a`)?\n\nThe Fusion Principle collapses the odd triangle AT vertex `a` into a `1`-edge petal `p` attached to `a` (on top of stem `g–a`) — NOT down onto the ground!',
+      preset: GH_LOLLIPOP_ODD_PRESET,
+      socratic: {
+        question: 'Because fusing the odd triangle leaves a `1`-edge petal attached AT `a` (atop stem `g–a`), what is the total Green Hackenbush nimber `*n` of this lollipop?',
+        numeric: { answer: 2, unit: 'nimber (*n)' },
+        correctExplanation:
+          'A `1`-edge petal `*1` attached to `a` atop a `1`-edge stem reduces by the Colon Principle to a straight stalk of length `1 + 1 = 2`, giving `*2` (NOT `1 ⊕ 1 = *0`)! Contrast a stem `g–a` topped by an even 4-cycle: the even cycle fuses away (`0` edges at `a`), leaving only the `1`-edge stem `*1`.',
+        followUp: {
+          prompt: 'After Conway’s Fusion Principle collapses the odd `3`-cycle attached at `a` (even though `a` is above the ground!), what remains attached at `a`?',
+          options: ['Nothing (`0`, the triangle vanishes completely)', 'A `*1` petal attached at `a`'],
+          correctIndex: 1,
+          correctFeedback: 'That `*1` petal sits atop stem `g–a`, so Colon Principle raises `1` (`*1`) to `1 + 1 = 2` (`*2`)!',
+        },
+        directExplanation:
+          'Fusion preserves the attachment vertex `a`: the odd 3-cycle collapses to a 1-edge loop at `a`, turning `g–a` + petal into a 2-edge stalk `*2` (whereas an even cycle atop `g–a` gives `*1`).',
+        discoveredTakeaway: 'Fuse cycles onto their local attachment vertex, then raise nimbers down any supporting stem (`*1` on 1-stem → `*2`).',
+      },
+    },
+    {
       id: 'gh-s4',
-      title: '4. Collapse `Triangle + Square` to `*0`',
+      title: '5. Collapse `Triangle + Square` to `*0`',
       body: 'Apply the Fusion Principle live on `Odd & Even Cycles (Fusion)`: Triangle (`*1`) + Square (`*0`) = `*1`!',
       preset: { presetId: 'fusion-cycles' },
       requireOptimalMove: true,
@@ -3030,8 +3467,34 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'hh-up-compare',
+      title: '4. How Tiny Is Up? Comparing `↑` Against `1/64` and `↓`',
+      body: 'How big is `↑ = {0 | *}`? Left wins moving first OR second (`↑ > 0`), yet Right can threaten `*`, pinning `↑` smaller than EVERY positive number `1/2^k` — even `1/64`!',
+      preset: { presetId: 'jungle' },
+      socratic: {
+        question: 'Which ordering correctly compares `↑`, multiple copies `n·↑`, `↓`, and `1/64`?',
+        options: [
+          '`↑ = 1/2`, so two copies already equal `1`',
+          '`100·↑` overtakes small fractions like `1/64`',
+          'Always `0 < n·↑ < 1/64`, and `↑ + ↓ = 0`',
+        ],
+        correctIndex: 2,
+        correctExplanation:
+          '`↑` is a true **infinitesimal**: `↑ > 0`, `↑ + ↓ = 0` (mirror symmetry), and even `100·↑ < 1/64`! No finite number of ups can ever reach any positive dyadic fraction `1/2^k`.',
+        followUp: {
+          prompt: 'Since `↓ = −↑` is the exact color-mirror of `↑` (`G–R` vs `G–B`), who wins `↑ + ↓` moving second?',
+          options: ['The second player (`↑ + ↓ = 0`)', 'Right wins because `↓` has a Red top'],
+          correctIndex: 0,
+          correctFeedback: '`↓` is literally `−↑`, so `↑ + ↓ = 0`, while every `n·↑` remains strictly between `0` and `1/64`!',
+        },
+        directExplanation:
+          '`↑` is strictly positive (`↑ > 0`) yet infinitesimal (`n·↑ < 1/2^k` for every positive integer `n` and `k`), and mirrors cleanly with `↓ = −↑` so `↑ + ↓ = 0`.',
+        discoveredTakeaway: '`0 < n·↑ ≪ 1/2^k` for all `n, k` (infinitesimal), and opposite infinitesimals cancel (`↑ + ↓ = 0`).',
+      },
+    },
+    {
       id: 'hh-s4',
-      title: '4. Find Left’s Winning Chop in the Jungle',
+      title: '5. Find Left’s Winning Chop in the Jungle',
       body: 'The Jungle totals `*` (`*`), so Left moving first wins! Yet TWO legal Left chops actually LOSE! Inspect before chopping.',
       preset: { presetId: 'jungle' },
       requireOptimalMove: true,
@@ -3249,8 +3712,34 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'hs-shift-thermo',
+      title: '4. Shifting Thermographs by Pure Numbers',
+      body: 'Adding a pure number (`m = 3`) to a switch (`±1`) translates BOTH Left and Right options by `+3`: `3 + {1 | −1} = {4 | 2}`. How does translating by a pure number affect the thermograph shape?',
+      preset: { exprs: ['{4 | 2}', '{1 | -1}'] },
+      socratic: {
+        question: 'Compare `{4 | 2}` (`3 + {1 | −1}`) and `{1 | −1}` (`±1`). What changes on the thermograph, and what stays identical?',
+        options: [
+          '`{4 | 2} = 3 + ±1`: mast shifts to `3`, `t = 1`',
+          'Mast stays at `0`, while temperature stretches out to `t = 3`',
+          'Mean drops to `1` and temperature rises to `t = 3`',
+        ],
+        correctIndex: 0,
+        correctExplanation:
+          'Adding a pure cold number `m = 3` (which has `t(3) = 0`!) shifts the vertical Mast horizontally from `0` to `3`, keeping Temperature `(4 − 2)/2 = 1` completely unchanged! Both `{4 | 2}` and `{1 | −1}` carry identical urgency (`t = 1`).',
+        followUp: {
+          prompt: 'When you add `+3` to a switch `{1 | −1}` to get `{4 | 2}`, why does Temperature `(a − b)/2` stay `1` instead of increasing?',
+          options: ['Because `+3` shifts only the average `(a+b)/2`', 'Because the difference `L − R = 4 − 2` triples when `+3` is added'],
+          correctIndex: 0,
+          correctFeedback: 'Pure numbers have Temperature `0`: adding `x` adds `x` to the Mean without touching the Temperature!',
+        },
+        directExplanation:
+          'Numbers have Temperature `0`: `{4 | 2} = 3 + {1 | −1}` translates the thermograph horizontally to Mean `3` while keeping height `t = 1` identical to `±1`.',
+        discoveredTakeaway: 'Number Shift Rule: adding pure number `x` shifts Mean by `+x` (`m → m + x`) and leaves Temperature `t` unchanged!',
+      },
+    },
+    {
       id: 'hs-s4',
-      title: '4. Grab the Hottest Switch in `{1 | −1} + {4 | −2} + {0 | −1}`',
+      title: '5. Grab the Hottest Switch in `{1 | −1} + {4 | −2} + {0 | −1}`',
       body: 'Compare the three switches `[ {1 | -1}, {4 | -2}, {0 | -1} ]` carefully before touching the controls!',
       preset: { exprs: ['{1 | -1}', '{4 | -2}', '{0 | -1}'] },
       requireOptimalMove: true,

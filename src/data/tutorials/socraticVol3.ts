@@ -384,8 +384,29 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'rg-v2-practice',
+      title: '4. Testing Odd, Power-of-2, and Mixed Positions',
+      body: 'Compare all three regimes of the Ruler function `g(n) = 2^{v_2(n)}` (`1`-indexed coin position `n`):\n• Odd integers (`1, 3, 5, 7…`) have zero factors of `2` (`v_2 = 0`), so every odd coin has weight `*1`.\n• Pure powers of `2` (`2, 4, 8, 16…`) take maximum weight `*n` (`g(16) = *16`).\n• Mixed multiples like `12 = 2² × 3` strip the odd part (`× 3`) completely!',
+      preset: { coins: ['T', 'H', 'H', 'T', 'H', 'T', 'H', 'T'] },
+      socratic: {
+        question: 'For a Heads coin at `1`-indexed position `n = 12` (whereas `n = 7` has `g = 1` and `n = 16` has `g = 16`), compute `g(12) = 2^{v_2(12)}`!',
+        numeric: { answer: 4, unit: 'nimber' },
+        correctExplanation:
+          'Since `12 = 4 × 3 = 2² × 3`, `v_2(12) = 2`, giving `g(12) = 2² = 4` (`*4`). Notice an odd position `7` yields `2⁰ = 1`, while pure power `16` keeps all `16`!',
+        followUp: {
+          prompt: 'Write `12 = 2² × 3`. We strip off the odd factor `3` and keep `2^{v_2(12)}`: is `g(12)` equal to `4` (`2²`) or `2` (`the exponent v_2` itself)?',
+          options: ['`4`', '`2` (`v_2` exponent without base `2`)'],
+          correctIndex: 0,
+          correctFeedback: 'Remember `g(n) = 2^{v_2(n)}` is the highest power of 2 dividing `n`, which is `4`!',
+        },
+        directExplanation:
+          '`12 = 2² × 3` has `v_2(12) = 2`, so `g(12) = 2² = 4` (`*4`). Odd positions always evaluate to `1` and powers of `2` evaluate to themselves.',
+        discoveredTakeaway: 'Compute `g(n)` at a glance by keeping the largest power-of-2 divisor: odd → `1`, `2^k` → `2^k`, mixed `2^k·odd` → `2^k`!',
+      },
+    },
+    {
       id: 'rg-s4',
-      title: '4. Find a Contiguous `*0` Flip on `[T, H, H, T, H, T, H, T]`',
+      title: '5. Find a Contiguous `*0` Flip on `[T, H, H, T, H, T, H, T]`',
       body: 'Heads sit at `#2 (wt 2)`, `#3 (wt 1)`, `#5 (wt 1)`, `#7 (wt 1)`: `2 ⊕ 1 ⊕ 1 ⊕ 1 = *3`! Find a CONTIGUOUS block ending at an `H` toggling weight `*3` to leave `*0`!',
       preset: { coins: ['T', 'H', 'H', 'T', 'H', 'T', 'H', 'T'] },
       requireOptimalMove: true,
@@ -592,8 +613,29 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'ac-nimmul-check',
+      title: '4. Distributivity & Inverses in Nim-Multiplication',
+      body: 'In ordinary arithmetic, `2 × 2 = 4` and `2` has no integer multiplicative inverse. Inside the Nim-field `GF(4) = {0, 1, 2, 3}`, however, every nonzero number has an inverse because `⊗` distributes over `⊕`!',
+      preset: {},
+      socratic: {
+        question: 'Using distributivity `3 ⊗ 2 = (2 ⊕ 1) ⊗ 2 = (2 ⊗ 2) ⊕ (1 ⊗ 2)` and the rule `2 ⊗ 2 = 3`, compute `3 ⊗ 2`!',
+        numeric: { answer: 1, unit: 'nim-product' },
+        correctExplanation:
+          '`(2 ⊗ 2) ⊕ (1 ⊗ 2) = 3 ⊕ 2 = 1`! Notice that `3` and `2` are multiplicative inverses in Nim-arithmetic (`3 ⊗ 2 = 1`), closing `{0, 1, 2, 3}` into the finite field `GF(4)`!',
+        followUp: {
+          prompt: 'Substitute `2 ⊗ 2 = 3` and `1 ⊗ 2 = 2`: remember addition here is XOR (`⊕`), NOT `+`! What is `3 ⊕ 2`?',
+          options: ['`3 ⊕ 2 = 1`', '`3 + 2 = 5` (ordinary addition)'],
+          correctIndex: 0,
+          correctFeedback: 'XOR gives `3 ⊕ 2 = 011₂ ⊕ 010₂ = 001₂ = 1`, making `3` the exact reciprocal of `2`!',
+        },
+        directExplanation:
+          'Distributing `(2 ⊕ 1) ⊗ 2` gives `(2 ⊗ 2) ⊕ (1 ⊗ 2) = 3 ⊕ 2 = 1`, proving `2` and `3` are inverses under `⊗`.',
+        discoveredTakeaway: 'Split non-powers of 2 into XORs (`3 = 2 ⊕ 1`) and distribute: `⊗` turns `2^k` blocks into true finite fields!',
+      },
+    },
+    {
       id: 'ac-s4',
-      title: '4. Flip the Exact `*0` Rectangle on the Tartan Grid',
+      title: '5. Flip the Exact `*0` Rectangle on the Tartan Grid',
       body: 'The default grid has Nim-sum `*4` (`from H at (1, 4)`). Using Row 0 and Col 0 (`nimber *0` borders!), there is a CLEAN 4-corner rectangle flipping `(1, 4)` (`*4`) with zero other weight change!',
       preset: {},
       requireOptimalMove: true,
@@ -800,8 +842,29 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'wt-odd-coins',
+      title: '4. Mating an Odd Number of Coins: `[0, 2, 5]`',
+      body: 'Step 2 mated `[1, 2, 3, 6]` into two pairs. What happens on an **odd** coin count like `[0, 2, 5]`?\n\nSince `0` and `2` are BOTH even (`congruent mod 2`), `(0, 2)` mate cleanly as `[0 | 2] = (0 ⊕ 2) − 1 = 1`, leaving `5` unpaired!',
+      preset: { coins: [0, 2, 5] },
+      socratic: {
+        question: 'On `[0, 2, 5]`, mate `(0, 2)` (`[0 | 2] = 1`) and combine by XOR (`⊕`) with the lone unpaired coin `5`. What is the exact Welter nimber `welter([0, 2, 5])`?',
+        numeric: { answer: 4, unit: 'nimber' },
+        correctExplanation:
+          '`[0 | 2] ⊕ 5 = 1 ⊕ 5 = 001₂ ⊕ 101₂ = 100₂ = 4` (`*4`)! With an odd number of coins, Conway’s Mating Method pairs maximally matching low bits (`even/odd`), then simply XORs the leftover singleton coordinate directly.',
+        followUp: {
+          prompt: 'Mating `(0, 2)` gave `[0 | 2] = 1`, and coin `5` stays unpaired (`*5`). How does Welter combine `1` and unpaired `5`?',
+          options: ['`1 ⊕ 5 = 4`', '`1 + 5 = 6` (ordinary sum)'],
+          correctIndex: 0,
+          correctFeedback: 'Paired terms `[a | b]` and any remaining single unpaired coin `c` XOR directly: `1 ⊕ 5 = 4` (`*4`)!',
+        },
+        directExplanation:
+          'Pairs `(0, 2)` evaluate to `[0 | 2] = (0 ⊕ 2) − 1 = 1`, and XORing with unpaired `5` gives `1 ⊕ 5 = 4`.',
+        discoveredTakeaway: 'For odd coin counts, mate as many `2-adic` mates as possible and XOR every leftover unpaired coin by its position!',
+      },
+    },
+    {
       id: 'wt-s4',
-      title: '4. Jump Coin `6` Into `*0` on `[1, 2, 3, 6]`',
+      title: '5. Jump Coin `6` Into `*0` on `[1, 2, 3, 6]`',
       body: 'Execute the exact winning Welter jump on `[1, 2, 3, 6]` (`value = *2`)!',
       preset: { coins: [1, 2, 3, 6] },
       requireOptimalMove: true,
@@ -1860,8 +1923,34 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'scn-gcd-check',
+      title: '4. Non-Coprime Moves: What Happens on `[4, 6]`?',
+      body: 'Sylvester’s Frobenius formula `F(a, b) = ab − a − b` assumed `gcd(a, b) = 1` (coprime!). What if players mint coins sharing a common factor `> 1`, like `[4, 6]` (`gcd = 2`)?',
+      preset: { coins: [4, 6] },
+      socratic: {
+        question: 'Once `[4, 6]` have been minted (`gcd(4, 6) = 2`), which positive integers remain legal (unrepresentable as sums of `4` and `6`)?',
+        options: [
+          'Infinite odd integers remain legal (`gcd = 2`)',
+          'Sylvester’s formula still caps legal numbers at `4×6 − 4 − 6 = 14`',
+          'Only `1, 2, 3, 5` remain legal after `[4, 6]` is minted',
+        ],
+        correctIndex: 0,
+        correctExplanation:
+          'Every non-negative sum `4x + 6y` is EVEN! Until someone finally mints an odd integer (`reducing gcd → 1`), ALL infinitely many odd integers (`1, 3, 5, 7, 9, …`) remain legal — though Dickson’s Lemma still guarantees finite termination because the very first odd coin bounds the game via its coprime pair!',
+        followUp: {
+          prompt: 'Can ANY sum `4x + 6y` of `4`s and `6`s (with integers `x, y ≥ 0`) ever produce an odd integer like `15` or `101`?',
+          options: ['Yes — odd numbers above `14` come from `4` and `6`', 'No — sums of `4` and `6` are even'],
+          correctIndex: 1,
+          correctFeedback: 'As long as `gcd > 1`, an entire congruence class stays unrepresentable — Frobenius bounds apply only once `gcd = 1`!',
+        },
+        directExplanation:
+          'Because `gcd(4, 6) = 2`, only even integers `≥ 4` (except `2`) are closed off; infinitely many odd moves remain until someone plays an odd number (`gcd = 1`).',
+        discoveredTakeaway: 'Check `gcd` FIRST: finite coin sets lock down to finite remaining moves iff `gcd = 1`!',
+      },
+    },
+    {
       id: 'scn-s4',
-      title: '4. Find the Exact Winning Move on `[4, 5]`!',
+      title: '5. Find the Exact Winning Move on `[4, 5]`!',
       body: 'Unrepresentable numbers on `[4, 5]` are `[1, 2, 3, 6, 7, 11]`. Remember `1` loses immediately; `2` leaves `[3]`, `3` leaves `[2]`, and minting `6` (`[4, 5, 6]`) allows Opponent to mint `7` leaving `[2, 3]` (lose!).',
       preset: { coins: [4, 5] },
       requireOptimalMove: true,
@@ -2422,8 +2511,34 @@ export const SOCRATIC_VOL3: Record<string, TutorialStep[]> = {
       },
     },
     {
+      id: 'hx-stealing-limits',
+      title: '4. Where Strategy-Stealing Breaks Down',
+      body: 'Nash’s Strategy-Stealing proved Player 1 wins Hex. Why can’t Strategy-Stealing prove Player 1 wins EVERY symmetric game — for example `[1, 1]` Nim or `2×2` Col/Toads-and-Frogs (`= 0`)?',
+      preset: {},
+      socratic: {
+        question: 'Which TWO conditions are essential for Strategy-Stealing to force a Player 1 win (and why does it fail on games like `[1, 1]` Nim)?',
+        options: [
+          'Strategy-Stealing proves Player 1 wins EVERY symmetric two-player game',
+          'Only boards with even side lengths forbid Player 1 strategy-stealing',
+          'Fails under zugzwang (extra move hurts) or draws',
+        ],
+        correctIndex: 2,
+        correctExplanation:
+          'In **Monotonic** placement games (`Hex, Go-Moku, Bridg-It`), an extra stone of your color can NEVER hurt you; in `[1, 1]` Nim (`value 0`) or Hackenbush `B + R` (`0`), moving FIRST forces **zugzwang** (removing your own move!), so Player 1 loses if Player 2 copies! And when draws exist (`Tic-Tac-Toe 3×3`), Strategy-Stealing rules out a P2 win (`leaving Win OR Draw`) without ruling out draws!',
+        followUp: {
+          prompt: 'Suppose a game starts in symmetric `[1, 1]` Nim (`value = 0`, P2 wins). Why can’t P1 place an extra "free" move and imitate P2?',
+          options: ['`[1, 1]` worsens if P1 must move first', 'Extra counters ALWAYS help the first player in Nim'],
+          correctIndex: 0,
+          correctFeedback: 'When moves shrink resources (`zugzwang`), playing first can hurt — only monotonic win-set games allow strategy stealing!',
+        },
+        directExplanation:
+          'Strategy-Stealing requires monotonicity (an extra piece never harms you) to rule out a P2 win, and No-Draw (`Hex`) to convert “not P2 win” into a guaranteed P1 win.',
+        discoveredTakeaway: 'Strategy-Stealing needs Monotonicity (no zugzwang) + No Draws; zugzwang games allow `0` (P2 win)!',
+      },
+    },
+    {
       id: 'hx-s4',
-      title: '4. Claim the Strong Opening on `5×5` Hex',
+      title: '5. Claim the Strong Opening on `5×5` Hex',
       body: 'Face a clean `5×5` Hex board (`Blue connects Left ↔ Right`). Decide which region yields balanced virtual-bridge pressure toward both borders, then place your opening tile!',
       preset: {},
       acceptAnyValidMove: true,

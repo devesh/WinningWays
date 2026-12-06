@@ -12,7 +12,12 @@ import {
 import { THEOREM_ORIGINS } from './theoremOrigins';
 import { TutorialPanel } from '../components/TutorialPanel';
 import { formatGame, outcomeClass } from '../math/cgt';
-import { HackEdge, HackNode, evaluateHackenbushGraph } from '../math/specialized';
+import {
+  HackEdge,
+  HackNode,
+  evaluateGreenHackenbush,
+  evaluateHackenbushGraph,
+} from '../math/specialized';
 
 const gameSteps = (gameId: string) => [
   ...ALL_TUTORIALS[gameId].howToPlay,
@@ -206,5 +211,34 @@ describe('numeric entries and post-checks', () => {
     expect(balancedVal).not.toBeNull();
     expect(formatGame(balancedVal!)).toBe('0');
     expect(outcomeClass(balancedVal!)).toBe('P');
+  });
+
+  test('Hackenbush fraction/fork and Green lollipop presets match exact mathematical values', () => {
+    const hbSteps = ALL_TUTORIALS['hackenbush-br'].howToAnalyze;
+    const evalPreset = (stepId: string, useExplained = false) => {
+      const st = hbSteps.find((s) => s.id === stepId);
+      expect(st).toBeDefined();
+      const raw = (useExplained ? st!.socratic!.explainedPreset : st!.preset) as
+        | { nodes: HackNode[]; edges: HackEdge[] }
+        | undefined;
+      expect(raw).toBeDefined();
+      const g = evaluateHackenbushGraph(raw!.nodes, raw!.edges);
+      expect(g).not.toBeNull();
+      return formatGame(g!);
+    };
+
+    expect(evalPreset('hb-s3')).toBe('1/4');
+    expect(evalPreset('hb-brb')).toBe('3/4');
+    expect(evalPreset('hb-brb', true)).toBe('0');
+    expect(evalPreset('hb-parallel-red')).toBe('1/4');
+    expect(evalPreset('hb-parallel-red', true)).toBe('0');
+    expect(evalPreset('hb-fork-br')).toBe('1');
+    expect(evalPreset('hb-fork-br', true)).toBe('0');
+
+    const ghLolly = ALL_TUTORIALS['green-hackenbush'].howToAnalyze.find((s) => s.id === 'gh-lollypop');
+    expect(ghLolly).toBeDefined();
+    const lollyPreset = ghLolly!.preset as { nodes: HackNode[]; edges: HackEdge[] } | undefined;
+    expect(lollyPreset).toBeDefined();
+    expect(evaluateGreenHackenbush(lollyPreset!.nodes, lollyPreset!.edges)).toBe(2);
   });
 });
