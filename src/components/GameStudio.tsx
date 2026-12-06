@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BookOpen, Calculator, Eye, EyeOff, Play } from 'lucide-react';
+import { GameMeta, GameTutorials, TutorialMoveEvent } from '../types/game';
+import { CHAPTERS } from '../data/volumes';
+import { useProgress } from '../context/ProgressContext';
+import { TutorialPanel } from './TutorialPanel';
+import { EngineRouter } from '../engines/EngineRouter';
+
+export function GameStudio({
+  game,
+  tutorials,
+  initialMode = 'play',
+}: {
+  game: GameMeta;
+  tutorials: GameTutorials;
+  initialMode?: 'play' | 'learn' | 'analyze';
+}) {
+  const [mode, setMode] = useState<'play' | 'learn' | 'analyze'>(initialMode);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [manualShowAnalysis, setManualShowAnalysis] = useState(false);
+  const [lastMoveEvent, setLastMoveEvent] = useState<TutorialMoveEvent | null>(null);
+  const [demoTrigger, setDemoTrigger] = useState(0);
+  const { markLearnDone, markAnalyzeDone, markPlayed } = useProgress();
+
+  useEffect(() => {
+    setMode(initialMode);
+    setStepIdx(0);
+    setLastMoveEvent(null);
+  }, [game.id, initialMode]);
+
+  useEffect(() => {
+    setStepIdx(0);
+    setLastMoveEvent(null);
+    if (mode === 'analyze') setManualShowAnalysis(true);
+  }, [mode]);
+
+  const chapterMeta = CHAPTERS.find((c) => c.number === game.chapter);
+  const activeSteps =
+    mode === 'learn' ? tutorials.howToPlay : mode === 'analyze' ? tutorials.howToAnalyze : [];
+  const activeStep = activeSteps[stepIdx];
+  const effectiveShowAnalysis =
+    mode === 'analyze'
+      ? activeStep?.showAnalysis ?? true
+      : mode === 'learn'
+        ? activeStep?.showAnalysis ?? manualShowAnalysis
+        : manualShowAnalysis;
+
+  const handleMoveMade = useCallback(
+    (ev: TutorialMoveEvent) => {
+      setLastMoveEvent(ev);
+      if (ev.valid) {
+        markPlayed(game.id, ev.action === 'win');
+      }
+    },
+    [game.id, markPlayed]
+  );
+
+  const handleCompleteTrack = useCallback(() => {
+    if (mode === 'learn') markLearnDone(game.id);
+    if (mode === 'analyze') markAnalyzeDone(game.id);
+  }, [game.id, mode, markAnalyzeDone, markLearnDone]);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      {/* Header & Breadcrumb */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)] mb-1">
+            <Link to="/" className="hover:text-[var(--left)]">
+              Atlas
+            </Link>
+            <span>›</span>
+            <span>Volume {game.volumeId}</span>
+            <span>›</span>
+            <span>
+              Chapter {game.chapter}: {chapterMeta?.title}
+            </span>
+          </div>
+          <h1 className="font-serif-title font-bold text-2xl sm:text-3xl text-[var(--ink)]">
+            {game.title}
+          </h1>
+          <p className="text-sm text-[var(--ink-muted)] mt-1">{game.tagline}</p>
+        </div>
+
+        {/* Mode Switcher & Analysis Toggle */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg p-1 bg-[var(--surface-alt)] border border-[var(--border)]">
+            <button
+              type="button"
+              onClick={() => setMode('play')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                mode === 'play'
+                  ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <Play className="w-3.5 h-3.5" /> Play
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('learn')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                mode === 'learn'
+                  ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" /> How to Play
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('analyze')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                mode === 'analyze'
+                  ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <Calculator className="w-3.5 h-3.5" /> How to Analyze
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setManualShowAnalysis((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
+              effectiveShowAnalysis
+                ? 'bg-amber-100 border-amber-300 text-amber-900 dark:bg-amber-950/60 dark:border-amber-700 dark:text-amber-300'
+                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
+            }`}
+          >
+            {effectiveShowAnalysis ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            <span>CGT Analysis HUD</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Studio Grid */}
+      <div
+        className={`grid gap-5 items-start ${
+          mode === 'play' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-12'
+        }`}
+      >
+        <div className={mode === 'play' ? '' : 'lg:col-span-7 xl:col-span-8'}>
+          <EngineRouter
+            game={game}
+            mode={mode}
+            tutorialPreset={activeStep?.preset}
+            showAnalysis={effectiveShowAnalysis}
+            onMoveMade={handleMoveMade}
+            demoTrigger={demoTrigger}
+          />
+        </div>
+
+        {mode !== 'play' && (
+          <div className="lg:col-span-5 xl:col-span-4">
+            <TutorialPanel
+              mode={mode}
+              steps={activeSteps}
+              currentStepIdx={stepIdx}
+              onStepChange={(idx) => {
+                setStepIdx(idx);
+                setLastMoveEvent(null);
+              }}
+              lastMoveEvent={lastMoveEvent}
+              onDemonstrateMove={() => setDemoTrigger((c) => c + 1)}
+              onCompleteTrack={handleCompleteTrack}
+              relatedGameIds={tutorials.relatedGameIds}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
