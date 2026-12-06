@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TutorialQuiz } from '../types/game';
 import { NumericEntry } from './NumericEntry';
+import { MathText } from './MathText';
 
 interface TutorialCheckProps {
   check: TutorialQuiz;
@@ -50,13 +51,13 @@ export function TutorialCheck({ check, onSolved }: TutorialCheckProps) {
             }}
             className={cls}
           >
-            {opt}
+            <MathText text={opt} />
           </button>
         );
       })}
       {picked !== null && (
         <p className="text-xs text-[var(--ink-muted)] leading-relaxed pt-1 border-t border-[var(--border)]">
-          {check.explanation}
+          <MathText text={check.explanation} />
         </p>
       )}
     </div>

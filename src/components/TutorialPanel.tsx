@@ -16,6 +16,7 @@ import { findTheoremOrigins } from '../data/theoremOrigins';
 import { findNotationOrigins, tutorialStepText } from '../data/notationOrigins';
 import { NumericEntry } from './NumericEntry';
 import { TutorialCheck } from './TutorialCheck';
+import { MathText } from './MathText';
 
 type SocraticPhase = 'inquiry' | 'followup' | 'retry' | 'solved' | 'explained' | 'consolidated';
 
@@ -238,8 +239,8 @@ export function TutorialPanel({
       </div>
 
       <div className="space-y-3 flex-1">
-        <h3 className="font-serif-title font-bold text-xl text-[var(--ink)]">{step.title}</h3>
-        <p className="text-sm text-[var(--ink)] leading-relaxed whitespace-pre-line">{step.body}</p>
+        <h3 className="font-serif-title font-bold text-xl text-[var(--ink)]"><MathText text={step.title} /></h3>
+        <p className="text-sm text-[var(--ink)] leading-relaxed whitespace-pre-line"><MathText text={step.body} /></p>
 
         {(() => {
           const prose = tutorialStepText(step);
@@ -277,10 +278,10 @@ export function TutorialPanel({
                   <Link
                     key={origin.id}
                     to={`/game/${origin.gameId}?tab=analyze`}
-                    title={`${origin.name} (${origin.notation}) is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
+                    title={`${origin.name} ($<MathText text={origin.notation} />) is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
                     className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors font-mono"
                   >
-                    {origin.notation} · {game?.title ?? origin.gameId}
+                    <MathText text={origin.notation} /> · {game?.title ?? origin.gameId}
                   </Link>
                 );
               })}
@@ -295,7 +296,7 @@ export function TutorialPanel({
               <span>{socratic ? 'Winning Ways Discovery Unlocked' : 'Winning Ways Key Theorem'}</span>
             </div>
             <p className="text-xs font-mono text-[var(--ink)] leading-relaxed whitespace-pre-line">
-              {takeawayText}
+              <MathText text={takeawayText} />
             </p>
           </div>
         )}
@@ -318,7 +319,7 @@ export function TutorialPanel({
                 <span>{taskPassed ? 'Challenge Completed!' : 'Try It on the Live Board'}</span>
               </span>
             </div>
-            <p className="leading-relaxed">{step.taskPrompt}</p>
+            <p className="leading-relaxed"><MathText text={step.taskPrompt} /></p>
             {lastMoveEvent && lastMoveEvent.valid && !taskPassed && step.requireOptimalMove && (
               <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
                 Legal move played ({lastMoveEvent.summary ?? lastMoveEvent.action}), but it is not optimal yet!
@@ -356,7 +357,7 @@ export function TutorialPanel({
             </div>
             {showHint && step.targetHint && (
               <p className="text-xs italic opacity-90 pt-1 border-t border-current/20">
-                Hint: {step.targetHint}
+                Hint: <MathText text={step.targetHint} />
               </p>
             )}
           </div>
@@ -381,12 +382,12 @@ export function TutorialPanel({
             </div>
 
             {socratic.question && (
-              <p className="text-xs font-medium text-[var(--ink)] leading-relaxed">{socratic.question}</p>
+              <p className="text-xs font-medium text-[var(--ink)] leading-relaxed"><MathText text={socratic.question} /></p>
             )}
 
             {followUpBridge && phase === 'retry' && (
               <div className="rounded-md p-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
-                <strong>Insight:</strong> {followUpBridge}{' '}
+                <strong>Insight:</strong> <MathText text={followUpBridge} />{' '}
                 {socratic.options || socratic.numeric
                   ? 'Now try the main question again!'
                   : 'Use this on the freshly reset board above!'}
@@ -435,7 +436,7 @@ export function TutorialPanel({
                       onClick={() => handleMainOptionPick(idx)}
                       className={cls}
                     >
-                      {opt}
+                      <MathText text={opt} />
                     </button>
                   );
                 })}
@@ -450,7 +451,7 @@ export function TutorialPanel({
                     : "Not quite — let's check a simpler question first:"}
                 </div>
                 <p className="text-xs text-[var(--ink)] font-medium leading-relaxed">
-                  {activeFollowUp.prompt}
+                  <MathText text={activeFollowUp.prompt} />
                 </p>
                 <div className="space-y-1.5">
                   {activeFollowUp.options.map((opt, idx) => (
@@ -460,7 +461,7 @@ export function TutorialPanel({
                       onClick={() => handleFollowUpPick(idx)}
                       className="w-full text-left text-xs px-3 py-2 rounded-md border border-indigo-200 dark:border-indigo-700 bg-[var(--surface)] hover:border-indigo-500 transition-colors cursor-pointer"
                     >
-                      {opt}
+                      <MathText text={opt} />
                     </button>
                   ))}
                 </div>
@@ -473,7 +474,7 @@ export function TutorialPanel({
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>Spot on! Why this works:</span>
                 </div>
-                <p>{socratic.correctExplanation}</p>
+                <p><MathText text={socratic.correctExplanation} /></p>
               </div>
             )}
 
@@ -483,15 +484,15 @@ export function TutorialPanel({
                   activeFollowUp &&
                   followUpPicked !== activeFollowUp.correctIndex &&
                   activeFollowUp.wrongFeedback && (
-                    <p className="italic opacity-90">{activeFollowUp.wrongFeedback}</p>
+                    <p className="italic opacity-90"><MathText text={activeFollowUp.wrongFeedback} /></p>
                   )}
                 <div className="font-semibold">Direct Explanation:</div>
-                <p>{socratic.directExplanation}</p>
+                <p><MathText text={socratic.directExplanation} /></p>
                 <div className="pt-2 mt-1 border-t border-amber-300/60 dark:border-amber-700/60 space-y-2">
                   <div className="font-semibold">Lock it in:</div>
                   {socratic.postCheck ? (
                     <>
-                      <p>{socratic.postCheck.prompt}</p>
+                      <p><MathText text={socratic.postCheck.prompt} /></p>
                       <TutorialCheck
                         check={socratic.postCheck}
                         onSolved={() => setPhase('consolidated')}
@@ -539,7 +540,7 @@ export function TutorialPanel({
               <HelpCircle className="w-4 h-4 text-[var(--left)]" />
               <span>Analysis Checkpoint</span>
             </div>
-            <p className="text-xs font-medium text-[var(--ink)]">{step.quiz.prompt}</p>
+            <p className="text-xs font-medium text-[var(--ink)]"><MathText text={step.quiz.prompt} /></p>
             {step.quiz.numeric ? (
               <NumericEntry
                 key={`${step.id}-quiz`}
@@ -573,7 +574,7 @@ export function TutorialPanel({
                       onClick={() => setSelectedQuizIdx(idx)}
                       className={cls}
                     >
-                      {opt}
+                      <MathText text={opt} />
                     </button>
                   );
                 })}
@@ -581,7 +582,7 @@ export function TutorialPanel({
             )}
             {(selectedQuizIdx !== null || quizNumericSolved) && (
               <p className="text-xs text-[var(--ink-muted)] leading-relaxed pt-1 border-t border-[var(--border)]">
-                {step.quiz.explanation}
+                <MathText text={step.quiz.explanation} />
               </p>
             )}
           </div>
