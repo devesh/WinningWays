@@ -103,6 +103,16 @@ export const THEOREM_ORIGINS: TheoremOrigin[] = [
     gameId: 'hex-and-bridgit',
     pattern: /strategy[- ]stealing/i,
   },
+  {
+    theorem: 'Conway’s Pagoda function',
+    gameId: 'peg-solitaire',
+    pattern: /Pagoda/i,
+  },
+  {
+    theorem: 'Sylvester’s Frobenius number',
+    gameId: 'sylver-coinage',
+    pattern: /Frobenius/i,
+  },
 ];
 
 /**

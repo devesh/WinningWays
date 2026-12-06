@@ -12,14 +12,14 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           'You add their remoteness scores (`R(A) + R(B)`)',
           'You take the maximum (`max_i R(H_i)`)',
-          'The game stops when the FIRST component reaches 0 — so Steinhaus Remoteness of a Join equals `min_i R(H_i)`, winning iff the minimum remoteness is ODD!',
+          'Play ends at the first 0',
         ],
         correctIndex: 2,
         correctExplanation:
           'Unlike disjunctive sums (where components finish independently), a Conjunctive Join ends the instant ANY single horse hits 0 moves! The winner speeds up to an odd finish; the loser stalls on even squares.',
         followUp: {
           prompt: 'When Horse A has NO legal knight moves left (`R(A) = 0`), can the player on turn still win by moving Horse B?',
-          options: ['Yes — play continues with Horse B', 'NO — you must move ALL horses every turn, so `R = 0` on one horse immediately ends the game!'],
+          options: ['Yes — play continues with Horse B', 'NO — you must move ALL horses every turn'],
           correctIndex: 1,
           correctFeedback: 'Because one frozen horse ends everything, the overall Join remoteness is constrained by the SMALLEST (`min`) remoteness!',
         },
@@ -37,7 +37,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'How does Steinhaus’s backward formula compute `R(x)` for a winning square (having moves to EVEN squares) vs. a losing square (moves ONLY to ODD squares)?',
         options: [
           'XOR all child remotenesses together',
-          'Win (`odd`): pick the FASTEST win `1 + min(even child R)`; Loss (`even`): delay longest `1 + max(odd child R)`!',
+          'Win (`odd`)',
           'Always take `1 + min(all children)`',
         ],
         correctIndex: 1,
@@ -45,12 +45,17 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Winners race to finish (`1 + min even`), while losers stall (`1 + max odd`). For `(3, 3)`, targets reach `R = 1` and `(1, 4), (4, 1)` have `R = 2` (even!), giving `R(3, 3) = 1 + 2 = 3` (odd)!',
         followUp: {
           prompt: 'Suppose a winning position can reach an opponent loss at `R = 2` OR another loss at `R = 6`. Which move finishes earliest under optimal play?',
-          options: ['Move to `R = 6`', 'Move to `R = 2` (taking `1 + 2 = 3` total moves, faster than `7`)!'],
+          options: ['Move to `R = 6`', 'Move to `R = 2`'],
           correctIndex: 1,
           correctFeedback: 'Winners pick `min(even)` (`+1`), and losers pick `max(odd)` (`+1`)!',
         },
         directExplanation:
           'Steinhaus Remoteness: `R = 1 + min(even targets)` if an even target exists; otherwise `R = 1 + max(odd targets)`.',
+        postCheck: {
+          prompt: 'If a position can move to targets with remotenesses R = 2, R = 4, and R = 5, what is its Steinhaus remoteness R?',
+          numeric: { answer: 3 },
+          explanation: 'Even targets exist ({2, 4}), so it is a winning N-position choosing the fastest even target: 1 + min(2, 4) = 3.',
+        },
         discoveredTakeaway: 'Odd `R` = N-position (aim for `1 + min even`);  Even `R` = P-position (stall with `1 + max odd`).',
       },
     },
@@ -62,7 +67,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'At `[(4, 5), (3, 4)]`, Horse 1 sits on `R = 4` (even — all targets `R = 3`) and Horse 2 sits on `R = 3` (odd — can jump to `(1, 5): R = 2`). What is `R(Join)`, and who wins?',
         options: [
-          '`min(4, 3) = 3` (ODD!) — Player 1 wins by jumping Horse 2 to `(1, 5)` (`R = 2`, making `min = 2` EVEN for Player 2)!',
+          '`min(4, 3) = 3` (ODD!)',
           '`4 ⊕ 3 = 7`',
           '`min(4, 3) = 3` means Player 2 wins',
         ],
@@ -71,13 +76,13 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Even though Horse 1 alone sits on an EVEN (`R=4`) square, Horse 2 can drop to `R = 2` EVEN, dragging the Join minimum down to `2` (`P`-position for Opponent)!',
         followUp: {
           prompt: 'When Player 1 moves ALL horses simultaneously (`(4,5) → R=3` and `(3,4) → (1,5)` with `R=2`), what is `min(3, 2)` handed to Player 2?',
-          options: ['`3`', '`2` (EVEN — so Player 2 loses in at most 2 moves!)'],
+          options: ['`3`', '`2`'],
           correctIndex: 1,
           correctFeedback: 'One horse landing on an EVEN `R = 2` makes `min(3, 2) = 2` even, sealing Player 1’s win!',
         },
         directExplanation:
-          'Since `min(4, 3) = 3` is odd, Player 1 wins by moving Horse 2 to an `R = 2` square while Horse 1 moves to `R = 3`, leaving `min = 2` (even).',
-        discoveredTakeaway: 'To win a Conjunctive Join from odd `min`, push AT LEAST ONE horse onto an EVEN remoteness square!',
+          'Sure enough, landing Horse 2 on `(1, 5)` drops `min(3, 2) = 2` (even) while keeping every horse at `≥ 2`, guaranteeing Player 1 wins on the fastest clock.',
+        discoveredTakeaway: 'To win a Conjunctive Join from odd `min`, drop `min(next R)` to EVEN (put a horse on even `2k` with no other horse on a smaller odd `< 2k`)!',
       },
     },
     {
@@ -94,7 +99,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Steering either knight onto its `R = 2` square drops the new Join minimum to `2` (EVEN!), guaranteeing Player 1 wins in at most 2 more moves!',
         followUp: {
           prompt: 'Both horses landed on ODD remoteness squares (`R = 1` or `R = 3`), handing Player 2 an odd minimum to win! Check `(3, 3)`’s moves: `(1,2)` and `(2,1)` reach `(0,0)` in 1 jump (`R=1`), whereas `(1,4)` and `(4,1)` have `R = ?`',
-          options: ['`R = 2` (EVEN!) — steer Horse 1 to `(1,4)` or `(4,1)`, or Horse 2 to `(1,5)`!', '`R = 1`'],
+          options: ['`R = 2`', '`R = 1`'],
           correctIndex: 0,
           correctFeedback: 'Land at least one knight on `(1,4)`, `(4,1)`, or `(1,5)` so `min(next R)` is EVEN (`2`)!',
         },
@@ -114,7 +119,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Notice `1×1` lets either Left (eat 1 col) or Right (eat 1 row) finish it to `0`, so `1×1 = *`. Now evaluate `1×2` (1 col, 2 rows): Left eats the sole column (`→ 0`), while Right eats 1 row (`→ 1×1 = *`). What game value is `{0 | *}`?',
         options: [
-          '`1×2 = {0 | *} = ↑` (Left wins! Not `−1` like Cutcake!)',
+          '`1×2 = {0 | *} = ↑`',
           '`1×2 = −1` (same as Cutcake)',
           '`1×2 = 0`',
         ],
@@ -123,7 +128,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Because eating the single row of `1×2` leaves `1×1 = *` while Left clears `1×2` in one bite (`→ 0`), `1×2 = {0 | *} = ↑` (> 0, an infinitesimal win for Left)! Symmetrically `2×1 = {* | 0} = ↓` (< 0 for Right)!',
         followUp: {
           prompt: 'When Right eats 1 row off a tall `1×2` strip in Eatcake, what piece stays on the table?',
-          options: ['A single `1×1` square (where EITHER player can eat it next → `1×1 = *`!)', 'Two separate `1×1` crumbs (`0`)'],
+          options: ['A single `1×1` square', 'Two separate `1×1` crumbs (`0`)'],
           correctIndex: 0,
           correctFeedback: 'Since `1×1 = *`, `{0 | *} = ↑` — the exact opposite direction of Cutcake!',
         },
@@ -142,7 +147,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           '`−2` (terrible for Left)',
           '`0`',
-          '`↑ + ↑ = 2↑ > 0` (Left WINS — making the CENTER bite optimal!)',
+          '`↑ + ↑ = 2↑ > 0`',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -167,7 +172,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'Why does ANY single square `n×n` cake (`1×1`, `2×2`, `3×3`…) equal a fuzzy N-position (next player wins) rather than `0`?',
         options: [
           'Because `2×2 = 0`',
-          'By symmetry `G = −G`, yet unlike `0`, each first move improves that player’s position (`2×2 = {1×2 | 2×1} = {↑ | ↓} = *`!), giving Next player the win on small `n×n` squares!',
+          'By symmetry `G = −G`, yet unlike `0`, each first move improves that player’s position',
           'Because `n×n` is always strictly `> 0` for Left',
         ],
         correctIndex: 1,
@@ -175,7 +180,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Left moving first on `2×2` eats a column to `1×2 = ↑ > 0`, and Right eats a row to `2×1 = ↓ < 0`! Because `{↑ | ↓} = *` (`> 0` on Left, `< 0` on Right), the FIRST player wins every small `n×n` square!',
         followUp: {
           prompt: 'When Left eats 1 column off `2×2`, leaving `1×2 = ↑ > 0`, who wins `↑` under optimal play regardless of turn?',
-          options: ['Left (`↑ > 0`), so First Player ALWAYS wins `2×2`!', 'Right'],
+          options: ['Left', 'Right'],
           correctIndex: 0,
           correctFeedback: 'Because `{↑ | ↓} = *` has positive Left move `↑` and negative Right move `↓`, `2×2` is a crisp N-position!',
         },
@@ -204,7 +209,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Eating Column 2 creates two identical `1×2` strips worth `↑ + ↑ = 2↑ > 0`! Notice the AI wins `2×2 = *` immediately if you eat Column 1 or 3 instead!',
         followUp: {
           prompt: 'Re-check what stays after eating Column 1 (`2×2`) vs. Column 2 (`1×2 + 1×2`): remember `2×2 = *` lets Right win on the very next turn! Which bite avoids handing Right `*`?',
-          options: ['Column 2 (`1×2 + 1×2 = 2↑ > 0` where Left beats even Right going next!)', 'Column 3'],
+          options: ['Column 2', 'Column 3'],
           correctIndex: 0,
           correctFeedback: 'Now click Column 2 to split `3×2` cleanly into `1×2 + 1×2`!',
         },
@@ -226,14 +231,14 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           'Odd numbers of equal heaps always cancel regardless of `k`',
           'Moore’s Nim is always won by Player 1',
-          'Each binary bit column (`1s, 2s`) sums to `3 ≡ 0 (mod k+1 = 3)`! Whenever Player 1 shrinks 1 or 2 heaps, Player 2 restores the column sums mod 3!',
+          'Each bit column sums to `0 (mod k+1)`',
         ],
         correctIndex: 2,
         correctExplanation:
           'E. H. Moore’s Theorem: write every heap in binary, and add each bit column **without carry modulo `(k + 1)`**! A state is a P-position iff EVERY bit column sum `≡ 0 (mod k + 1)`!',
         followUp: {
           prompt: 'Suppose Player 1 takes all `3` from TWO heaps of `[3, 3, 3]` (allowed since `k = 2`), leaving `[3]` for Player 2 to win immediately. What if Player 1 instead reduces only ONE heap `[3, 3, 3] → [1, 3, 3]`?',
-          options: ['Player 2 takes TWO from BOTH 3s (`→ [1, 1, 1]`), leaving THREE 1s — where taking 1 or 2 loses!', 'Player 2 clears everything'],
+          options: ['Player 2 takes 2 from both 3s', 'Player 2 clears every remaining heap'],
           correctIndex: 0,
           correctFeedback: 'Leaving `[1, 1, 1]` when `k = 2` lets your opponent grab the third `1` after you take 1 or 2 — 3 identical copies (`mod k+1 = 3`) always cancel!',
         },
@@ -251,7 +256,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'Sum each binary column of `[3 (011), 5 (101), 6 (110), 4 (100)]` WITHOUT carrying: what are the three column sums `(4s, 2s, 1s)` modulo 3?',
         options: [
           '`[1, 2, 0] mod 3`',
-          '`4s = 3 ≡ 0`, `2s = 2`, `1s = 2` → `[0, 2, 2] mod 3` (`N`-position because 2s and 1s aren’t `0 mod 3`!)',
+          '`4s = 3 ≡ 0`, `2s = 2`, `1s = 2` → `[0, 2, 2] mod 3`',
           '`[0, 0, 0] mod 3`',
         ],
         correctIndex: 1,
@@ -259,7 +264,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Three heaps (`5, 6, 4`) have bit `4` (`3 ≡ 0 mod 3`); two heaps (`3, 6`) have bit `2` (`2`); two heaps (`3, 5`) have bit `1` (`2`). Only `[0, 0, 0] mod 3` is a P-position!',
         followUp: {
           prompt: 'Count how many of `{3 (011), 5 (101), 6 (110), 4 (100)}` have `1` in the `4s` column, `2s` column, and `1s` column:',
-          options: ['`4s`: 3 heaps (`5,6,4`); `2s`: 2 heaps (`3,6`); `1s`: 2 heaps (`3,5`)!', '`4s`: 2 heaps'],
+          options: ['`4s`', '`4s`: 2 heaps'],
           correctIndex: 0,
           correctFeedback: 'Mod 3, `3 ≡ 0`, `2 ≡ 2`, `2 ≡ 2` — we need to adjust at most 2 heaps so ALL three columns become divisible by 3!',
         },
@@ -276,7 +281,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Which of these heap sets is a `P`-position in Moore’s `Nim_2` (`k = 2`)?',
         options: [
-          '`[1, 5, 5, 4]` (`1=001, 5=101, 5=101, 4=100` → col sums `(3, 0, 3) ≡ (0, 0, 0) mod 3`!)',
+          '`[1, 5, 5, 4]`',
           '`[1, 2, 3]` (`col sums = (0, 2, 2) mod 3`)',
           '`[2, 4, 6]` (`col sums = (2, 2, 0) mod 3`)',
         ],
@@ -285,7 +290,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Look at `[1, 5, 5, 4]`: `1+5+5` hits the `1`s bit `3` times (`≡0`), `2`s bit `0` times (`≡0`), and `5+5+4` hits the `4`s bit `3` times (`≡0 mod 3`)!',
         followUp: {
           prompt: 'Test `[1, 2, 3]` in binary (`01, 10, 11`): how many `1`s are in the `2`s column and `1`s column?',
-          options: ['Two `2`s and two `1`s (neither divisible by `3`! Whereas `[1, 1, 1]` or `[1, 5, 5, 4]` hit multiples of `3`!)', 'Three `1`s'],
+          options: ['Two `2`s and two `1`s', 'Three `1`s'],
           correctIndex: 0,
           correctFeedback: '`[1, 2, 3]` sums to `0 mod 2` (ordinary Nim) — NOT `0 mod 3` (`Moore k=2`)!',
         },
@@ -308,7 +313,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Taking `2` from Heap #1 (`3 → 1`) and `1` from Heap #3 (`6 → 5`) reaches `[1, 5, 5, 4]`, making every bit column sum to `3 ≡ 0 (mod 3)`!',
         followUp: {
           prompt: 'That left a non-zero base-3 bit sum! Compare `[3, 5, 6, 4]` with our verified P-position `[1, 5, 5, 4]` from Step 3 — which two heaps changed?',
-          options: ['Only Heap #4 (`4 → 0`)', 'Heap #1 (`3 → 1`, taking `2`) AND Heap #3 (`6 → 5`, taking `1`)!'],
+          options: ['Only Heap #4 (`4 → 0`)', 'Heap #1 (`3 → 1`, taking `2`) AND Heap #3'],
           correctIndex: 1,
           correctFeedback: 'Select `-2` on Heap #1 (`→ 1`) and `-1` on Heap #3 (`→ 5`), then commit!',
         },
@@ -328,7 +333,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'When does a Selective Union of components finally TERMINATE with a player losing?',
         options: [
-          'Only when EVERY single component has NO legal moves left for that player (so slow components control survival — Conway’s Suspense Numbers!)',
+          'Only when ALL components run out of moves',
           'As soon as ANY ONE component finishes (like Conjunctive Join)',
           'Only when components are equal numbers',
         ],
@@ -356,14 +361,14 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           'You add numbers at the end and highest score wins',
           'Converting switches to positive integers loses the game',
-          'Because a Selective Union allows sweeping multiple active switches in one turn — freezing `[3, 2, 1]` simultaneously leaves Right zero moves in any component!',
+          'Because a Selective Union allows sweeping multiple active switches in one turn',
         ],
         correctIndex: 2,
         correctExplanation:
           'Under normal-play Selective Union, moving simultaneously from `{3 | −1} → 3`, `{2 | −2} → 2`, and `{1 | 0} → 1` leaves pure `[3, 2, 1]`, where Right has zero moves anywhere and loses immediately!',
         followUp: {
           prompt: 'Once Left simultaneously grabs `3`, `2`, and `1` across `{3 | −1} ∨ {2 | −2} ∨ {1 | 0}`, how many legal Right moves exist in `3`, `2`, or `1`?',
-          options: ['Right has 6 moves', 'ZERO! Right is immediately out of moves and loses on the spot!!'],
+          options: ['Right has 6 moves', 'ZERO'],
           correctIndex: 1,
           correctFeedback: 'Locking EVERY active component onto positive integers `[3, 2, 1]` gives Right 0 legal moves!',
         },
@@ -381,7 +386,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'Suppose Left holds pure positive integers `[3, 2, 1]` against Right’s negative integer `−4` elsewhere. Should Left step `[3, 2, 1]` down 1-component-at-a-time or all 3 simultaneously?',
         options: [
           'Both last the exact same number of turns (`max = 3`)',
-          'Step ONLY ONE cold component per turn (`3 + 2 + 1 = 6` total Left moves to outlast Right’s `4` moves — whereas moving all 3 at once wastes `[3, 2, 1]` in just `max = 3` turns)!',
+          'Step ONLY ONE cold component per turn',
           'Always move in all three components simultaneously to finish fastest',
         ],
         correctIndex: 1,
@@ -389,7 +394,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'In Selective Union, moving in ALL 3 wastes all heights down to `max(3,2,1) = 3` turns (`< 4` turns, losing to `−4`!), whereas moving in JUST ONE component stretches 6 full turns (`6 > 4`), winning easily!',
         followUp: {
           prompt: 'How many turns can Left stretch `[3, 2, 1]` out if Left reduces ONLY ONE number by 1 each turn vs. all three by 1 every turn?',
-          options: ['Both last `3` turns', '`6` turns (moving 1-by-1) vs. only `3` turns (moving all 3 together)!'],
+          options: ['Both last `3` turns', '`6` turns (moving 1-by-1) vs. only `3` turns'],
           correctIndex: 1,
           correctFeedback: 'To stretch survival against an opponent’s negative integer (`−4`), move in ONE cold component per turn; to kill an opponent’s switches, sweep them all!',
         },
@@ -409,7 +414,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Which Selective Union move leaves Right with ZERO legal moves immediately?',
         options: [
-          'Select `{2 | 0} → 2` AND `{1 | 0} → 1` simultaneously (locking all 3 components as `[2, 1, 1]`)!',
+          'Select `{2 | 0} → 2` AND `{1 | 0} → 1` simultaneously',
           'Move only in `1 → 0`',
           'Select `{2 | 0} → 2` alone (leaving `{1 | 0}` open for Right)',
         ],
@@ -418,7 +423,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Closing both switches into `[2, 1, 1]` simultaneously leaves Right zero moves in ALL 3 components, winning on the spot!',
         followUp: {
           prompt: 'Look at `[ {2 | 0}, {1 | 0}, 1 ]`: if Left only moves in ONE component (leaving `{1 | 0}` untouched), can Right move `{1 | 0} → 0` on the next turn?',
-          options: ['No — Right can never touch `{1 | 0}`', 'Yes! Whereas moving BOTH `{2|0} → 2` and `{1|0} → 1` locks Right out of ALL THREE!'],
+          options: ['No — Right can never touch `{1 | 0}`', 'Yes'],
           correctIndex: 1,
           correctFeedback: 'Pick BOTH `→ 2` and `→ 1`, then click Commit Selective Union Move!',
         },
@@ -447,7 +452,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Even if a subgraph has infinitely many self-loop moves (`OFF`), chopping its finite supporting stalk `g1–a` crashes the entire loop down to `0` in a single move!',
         followUp: {
           prompt: 'Look closely at what supports node `a` (carrying the Red loop) to the ground `g1`:',
-          options: ['A Red base edge', 'The grounded BLUE edge `g1–a` — chopping it disconnects node `a` and destroys the loop!'],
+          options: ['A Red base edge', 'The grounded BLUE edge `g1–a`'],
           correctIndex: 1,
           correctFeedback: 'Cutting a base stalk immediately terminates everything hanging above it — even infinite loops!',
         },
@@ -465,7 +470,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'Look at `G = {0 | G}` (`Left → 0`, `Right → G` forever!): is `G > 0` (`Left` wins even going 2nd), or a loopy Draw / `0`?',
         options: [
           '`G = 1`',
-          '`G = over` (`0 < over ≪` every positive dyadic number and `↑`!): Left wins moving `→ 0`, while Right can only loop back `→ G` forever (never forcing a Red win)!',
+          '`G = over`',
           '`G` is strictly negative (`< 0`)',
         ],
         correctIndex: 1,
@@ -473,7 +478,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Solve `{0 | G}` by Conway’s **Sidling Algorithm**: `G = {0 | G}` is fixed point `over` (`0 < over ≪ ↑`), positive on its onside because Right can NEVER make `G ≤ 0` without looping infinitely forever!',
         followUp: {
           prompt: 'On `G = {0 | G}`, if Left gets to move (`→ 0`), does Left win immediately? Yes (`0` leaves Right no moves)! If Right moves (`→ G`), can Right EVER force Left into a losing position?',
-          options: ['Yes — Right reaches `-1`', 'No — Right is trapped returning to `G` again and again (at best holding an endless loop if Left forgets to chop `g1–a`)!'],
+          options: ['Yes — Right reaches `-1`', 'No — Right is trapped returning to `G` again and again'],
           correctIndex: 1,
           correctFeedback: 'Left holds `0` in one chop while Right can only spin on `G` — defining the famous fixed-point `over = {0 | over}`!',
         },
@@ -490,16 +495,16 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Match `ON = {ON | }`, `OFF = { | OFF}`, and `DUD = {DUD | DUD}` to their exact outcomes!',
         options: [
-          '`ON` = Left never runs out (always wins/passes infinitely!), `OFF` = Right’s equivalent (`−∞`), `DUD` = Pure endless Draw cycle (`{DUD | DUD}`)',
-          '`ON = +1`, `OFF = −1`, `DUD = *`',
-          'All three equal `0`',
+          '`ON = +∞` (never stops), `OFF = −∞`, `DUD = Draw`',
+          'Bounded finite values: `ON = +1`, `OFF = −1`, and `DUD = *`',
+          'All three constants simplify to `0`',
         ],
         correctIndex: 0,
         correctExplanation:
           'Notice how `OFF` simply negates `ON` (`-ON`), while symmetric pass `{DUD | DUD}` (Deathless Universal Draw) lets either side loop forever without finishing!',
         followUp: {
           prompt: 'If BOTH Left and Right always have a move back to the exact same state (`G = {G | G}`), what happens under perfect play?',
-          options: ['First player always wins', 'Draw (`DUD` — neither player ever loses!)'],
+          options: ['First player always wins', 'Draw'],
           correctIndex: 1,
           correctFeedback: '`{G | G} = DUD` (Draw); `{G | } = ON`; `{ | G} = OFF`!',
         },
@@ -528,7 +533,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Left can never chop a Red edge, so Left MUST sever the supporting Blue trunk `g1–a` beneath it to drop the loop into the ground!',
         followUp: {
           prompt: 'Can Blue directly chop a Red self-loop itself?',
-          options: ['Yes', 'No — Blue only chops Blue edges, so chopping `g1–a` is the ONLY way for Blue to collapse node `a`!'],
+          options: ['Yes', 'No — Blue only chops Blue edges'],
           correctIndex: 1,
           correctFeedback: 'Click the grounded Blue trunk `g1–a` directly underneath the Red loop!',
         },
@@ -549,7 +554,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'In standard Toads-and-Frogs, pieces eventually slam into opposite walls (`[R, R, L, L] = 0`). Why can `[L, ·, R, ·]` NEVER be won by Left OR Right unless someone is completely trapped against a wall?',
         options: [
           'Because Toads still only move right',
-          'Any unblocked piece at the edge can always step 1 square BACKWARD and wait — creating reversible cycles (`Draw / DUD`) whenever nobody can seal the exit!',
+          'Any unblocked piece at the edge can always step 1 square BACKWARD and wait',
           'Pieces jump backward infinitely far',
         ],
         correctIndex: 1,
@@ -557,7 +562,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'An open square behind a piece acts like an infinite back-and-forth pass (`{G | …}`) unless the opponent seals BOTH its forward AND backward squares!',
         followUp: {
           prompt: 'Suppose a single lone Blue Toad sits on an empty strip `[·, ·, L, ·]`. Even if Left reaches the right edge `[·, ·, ·, L]`, is Left out of moves in Backsliding Toads?',
-          options: ['Yes — edge pieces die', 'NO — Left can backslide `[·, ·, ·, L] → [·, ·, L, ·]` forever (`ON` moves)!'],
+          options: ['Yes — edge pieces die', 'NO — Left can backslide `[·, ·, ·, L] → [·, ·, L, ·]` forever'],
           correctIndex: 1,
           correctFeedback: 'Without an enemy blocker pinning BOTH front and back, a single piece possesses infinite moves (`ON` / `OFF`)!',
         },
@@ -574,7 +579,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Look at `[·, L, R, ·]`: if Left hops `1 → 3` (`[·, ·, R, L]`), wait — in `[·, ·, R, L]`, look at `L` at right wall `3`! Can `L` move forward (off `3`)? NO! Can `L` hop backward (`L` can only slide back 1 — NEVER jump backward)? NO! Is square `2` empty behind `L`?!',
         options: [
-          'Square `2` holds `R` — so `L` has zero moves in `[·, ·, R, L]`, yet `R` at `2` is only momentarily blocked on its right and can still slide left to `[·, R, ·, L]`, freeing `L` to backslide too!',
+          'Square `2` holds `R`',
           'L can jump backward over R',
           'Both are trapped in `[·, ·, R, L]`',
         ],
@@ -583,7 +588,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'In `[·, ·, R, L]`, Left is momentarily pinned (`0` moves), yet Right must step left (`→ [·, R, ·, L]`), immediately freeing `L` to backslide (`2`) and sustain the loop! True checkmate only occurs when you pin all opponent pieces in a corner while retaining free space (such as `[R, L, …]` against the left wall)!',
         followUp: {
           prompt: 'Which configuration permanently pins `R` with ZERO forward (left) AND ZERO backward (right) moves on `[0, 1, 2, 3]`?',
-          options: ['`[·, R, L, ·]`', '`[R, L, ·, ·]` (wall on left of `R`, `L` at `1` blocking `R`’s backslide!)'],
+          options: ['`[·, R, L, ·]`', '`[R, L, ·, ·]`'],
           correctIndex: 1,
           correctFeedback: 'Pin `R` at index `0` with `L` behind at index `1` (`[R, L, …]`), leaving `R` zero forward AND zero backward moves!',
         },
@@ -602,7 +607,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           'First player always loses on loops',
           'Second player wins any cycle',
-          'Because neither player ever runs out of legal moves when oscillating cleanly (`3-fold repetition` declares a Loopy Draw)!',
+          'Because neither player ever runs out of legal moves when oscillating cleanly',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -630,7 +635,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'Compare Left’s two moves from `[·, L, R, ·]` (`L → 0` vs `L jumps R → 3`): what happens right after Left hops `1 → 3` leaving `[·, ·, R, L]`?',
         options: [
           '`R` jumps backward over `L` off the board',
-          'In `[·, ·, R, L]`, `L` blocks `R`’s backslide, forcing `R` left to `[·, R, ·, L]` (and eventually both sides cycle unless someone traps a corner = Draw)!',
+          'In `[·, ·, R, L]`, `L` blocks `R`’s backslide',
           'Left wins on the very next turn from `[·, ·, R, L]`',
         ],
         correctIndex: 1,
@@ -638,7 +643,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'From `[·, ·, R, L]`, `R` is forced to step left to `[·, R, ·, L]` (`R` cannot backslide into `L`), leaving an open back-and-forth game!',
         followUp: {
           prompt: 'Look at `[·, ·, R, L]`: can Right (`R` at index 2) backslide rightward onto index 3?',
-          options: ['Yes — `R` swaps with `L`', 'No — index 3 is occupied by `L`, so `R` MUST slide left onto index 1!'],
+          options: ['Yes — `R` swaps with `L`', 'No — index 3 is occupied by `L`'],
           correctIndex: 1,
           correctFeedback: 'Now try either sliding or hopping on the `[·, L, R, ·]` track to explore the loop!',
         },
@@ -658,7 +663,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Look at Node `Exit` (5, no outgoing edges) and Node `D` (3, ONLY points to `Exit`), and Node `E` (4, ONLY points to `D`). What are the outcome labels and remoteness numbers of `(Exit, D, E)`?',
         options: [
-          '`Exit = P0` (0 moves left → loses for next player), `D = N1` (1 move straight to `Exit`!), `E = P2` (ALL arrows leave to `N1`!)!',
+          '`Exit = P0` (0 moves left → loses for next player), `D = N1` (1 move straight to `Exit`!), `E = P2`',
           'All three nodes are Draws (`D`)',
           '`Exit = N0`, `D = P1`, `E = N2`',
         ],
@@ -667,7 +672,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Any sink with no exits is `P(0)`. Any node pointing TO a `P`-node is `N(1 + min P)` (`D = N1`). Any node whose EVERY outgoing edge points ONLY to `N`-nodes becomes `P(1 + max N)` (`E = P2`)!',
         followUp: {
           prompt: 'If the token is at Node `D` (whose sole road leads to `Exit`), does the player at `D` win immediately on the next move?',
-          options: ['No (`D` loses)', 'Yes (`D = N1`) — which also makes Node `E` (which ONLY leads into `D`) a losing `P2`!'],
+          options: ['No (`D` loses)', 'Yes (`D = N1`)'],
           correctIndex: 1,
           correctFeedback: 'Sink `Exit = P0` propagates backwards immediately: `D = N1`, then `E = P2`!',
         },
@@ -686,14 +691,14 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           '`B` drives to `D` (`N1`) to win',
           '`A` has no outgoing edges so `A = P0`',
-          '`B` has edge `B → A` (`A` is NOT `N`!), so `B` can’t be `P`, and `B` has NO edge to `P` (`C, D` are `N`!), so `B` can’t be `N`! Hence rational play loops `B ↔ A` forever (`Draw`)!',
+          '`B` loops back to `A`',
         ],
         correctIndex: 2,
         correctExplanation:
           'Since BOTH `C (N3)` and `D (N1)` hand an instant win to the opponent, a player stuck at `B` refuses `C/D` and loops back to `A`, which must return to `B` — a classic `Draw` cycle!',
         followUp: {
           prompt: 'Check every outgoing arrow from `B`: to `A` (unlabeled), `C (N3)`, and `D (N1)`. Do ANY of `B`’s destinations equal a `P`-position?',
-          options: ['Yes — `C` is `P`', 'NO — none are `P`! So moving to `C` or `D` loses, leaving `B ↔ A` as the sole safe survival loop (`Draw`)!'],
+          options: ['Yes — `C` is a `P`-position', 'No — none are `P`'],
           correctIndex: 1,
           correctFeedback: 'At fixed point, every remaining unlabeled node guarantees a Draw under optimal avoidance!',
         },
@@ -711,7 +716,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'Suppose Node `X` has two roads: `X → Cycle (Draw)` and `X → E (P2)`. What is `X`’s Smith label?',
         options: [
           '`P` (opponent chooses where to go)',
-          '`N` (e.g. `N3`!) — a player on `X` ignores the Draw cycle and drives straight into losing `P2` to win!',
+          '`N` (e.g. `N3`!)',
           '`D` (Draw cycle infects `X`)',
         ],
         correctIndex: 1,
@@ -719,7 +724,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Because YOU choose which road to take out of `X`, having even ONE edge into `P` guarantees YOU win immediately — just like Node `C` (`C → B (Draw)`, `C → E (P2)`) is `N3`!',
         followUp: {
           prompt: 'At `X`, YOU are moving the token (not your opponent). Would you pick a road leading to a Draw when `X → E (P2)` guarantees a forced WIN in 2 more moves?',
-          options: ['Always take the Draw', 'No — pick `X → E (P2)` and win (`X = N`)!'],
+          options: ['Always take the Draw', 'No — pick `X → E (P2)` and win'],
           correctIndex: 1,
           correctFeedback: 'Whenever ANY edge hits a `P`-node, `X` is a forced `N` win (`1 + min P`) — Draw cycles never stop `N`!',
         },
@@ -742,7 +747,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Driving `C → E` (`P2`) traps the AI on `E`, whose ONLY road goes to `D` (`N1`), allowing you to finish cleanly into `Exit` (`P0`)!',
         followUp: {
           prompt: 'Driving `C → B` slipped back into the infinite `A ↔ B` Draw loop (`D`)! Which destination out of `C` is a `P`-position (`P2`) that forces the opponent to lose?',
-          options: ['Node `E` (`P2`, leading uniquely to `D` and `Exit`)!', 'Node `B`'],
+          options: ['Node `E`', 'Node `B`'],
           correctIndex: 0,
           correctFeedback: 'Click Node `E` from Node `C` to force the win!',
         },
@@ -763,7 +768,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'Look at a `2 × 1` rectangle (`w = 2, h = 1`): Left’s ONLY vertical cut (`1 | 1`) creates two `1 × 1` squares (`☽`!). Meanwhile Right has NO horizontal cuts (`h = 1`)! So in `2 × 1` Baked Alaska, who wins if Left is forced to move on `2 × 1`?',
         options: [
           '`2×1` has value `0`',
-          'Right! In Cutcake `2×1 = +1` (free win for Left!), yet in Baked Alaska cutting `2×1` triggers `☽`, making `2×1` a TRAP that loses if Left touches it!',
+          'Right wins',
           'Left wins `+1`',
         ],
         correctIndex: 1,
@@ -771,7 +776,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Normally `2×1 = +1`, but when `1×1` squares are fatal (`☽`), Left’s ONLY cut on `2×1` loses immediately — turning apparent assets into poison traps!',
         followUp: {
           prompt: 'When Left cuts a `2 × 1` rectangle along its single vertical line (`1 | 1`), what dimensions do both resulting cakes have?',
-          options: ['Two `1 × 1` SQUARES — triggering instant `☽` loss!', '`1 × 2` rectangles'],
+          options: ['Two `1 × 1` squares', 'Two `1 × 2` rectangles'],
           correctIndex: 0,
           correctFeedback: '`1 × 1` is a square (`w === h`), making `2×1` fatal (`☽`) whenever Left cuts it!',
         },
@@ -788,7 +793,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Can Left make ANY SAFE (non-`☽`) vertical cut on `3 × 2`? And symmetrically, Right cutting `3 × 2` horizontally (`1 | 1`) creates `3×1 + 3×1` (safe rectangles!). What happens to `3 × 2`?',
         options: [
-          'Left has ZERO safe cuts on `3 × 2` (`(1 | 2)` and `(2 | 1)` both create `2×2` `☽`), while Right cuts safely to `3×1 + 3×1` (where `3×1` forces Left into `1×1` `☽`, giving `3×1 = 0`) — making `3×2 = { | 0} = −1`!',
+          'Left has ZERO safe cuts on `3 × 2`',
           'Both players cut `3×2` safely forever',
           '`3×2 = +2`',
         ],
@@ -797,7 +802,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Trace that chain: `3×1` forces Left into `1×1` (`☽`) while Right has no horizontal cuts, so `3×1 = 0` (`no safe moves`)! Therefore on `3×2`, Left has NO safe move while Right cuts `3×2 → 3×1 + 3×1 = 0`, giving `3×2 = { | 0} = −1`!',
         followUp: {
           prompt: 'Check `3 × 2` vertical cuts `(1 | 2)` and `(2 | 1)`: both produce a `1×2` AND a `2×2`. Is `2×2` legal under Baked Alaska?',
-          options: ['No — `2×2` is a square (`☽`), so Left has ZERO safe moves on `3×2`!', 'Yes — `2×2` is safe'],
+          options: ['No — it is square', 'Yes — `2×2` stays safe'],
           correctIndex: 0,
           correctFeedback: 'Since Left has no safe move on `3×2` while Right reaches `3×1 + 3×1 = 0`, `3×2` simplifies cleanly to `−1`!',
         },
@@ -816,14 +821,14 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           'ONLY `(1 | 3)` is safe',
           'All three cuts are safe',
-          'ONLY `(2 | 2)` (`2×3 + 2×3`)! Both `(1 | 3)` and `(3 | 1)` create a forbidden `3 × 3` square (`☽`)!',
+          'ONLY `(2 | 2)`',
         ],
         correctIndex: 2,
         correctExplanation:
           'Whenever `w > h`, cutting `x = h` or `x = w − h` slices off a `h × h` square (`☽`)! For `(4, 3)`, only `x = 2` misses both `3` and `4 − 3 = 1`!',
         followUp: {
           prompt: 'Notice the dimensions if Left slices `x = 1` from `4 × 3`: the pieces are `1 × 3` and `3 × 3`. Which piece breaks Baked Alaska’s rule?',
-          options: ['`3 × 3` (equal width and height → instant `☽` loss!)', '`1 × 3`'],
+          options: ['`3 × 3`', '`1 × 3`'],
           correctIndex: 0,
           correctFeedback: 'Avoid cutting off side lengths equal to the perpendicular dimension `h` (`x ≠ h` and `x ≠ w − h`)!',
         },
@@ -843,10 +848,10 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Slice `4 × 3` without creating a forbidden square.',
         correctExplanation:
-          'Cutting `(2 | 2)` gives two non-square `2 × 3` pieces! Right’s reply must handle `2 × 3`, where Right can ONLY cut horizontally (`2×1 + 2×2` loses? Only `2×3` has `h=3`, `(1|2)` leaves `2×1` + **`2×2` `☽`** — RIGHT HAS NO SAFE MOVES ON `2×3`!! Left WINS `4×3` IMMEDIATELY!!)!',
+          'Cutting `(2 | 2)` gives two non-square `2 × 3` pieces! Right can only cut each `2 × 3` horizontally (`(1 | 2)` or `(2 | 1)`), which always produces `2 × 1` + a fatal `2 × 2` (`☽`) — so Right has zero safe moves and Left wins immediately!',
         followUp: {
           prompt: 'That cut created a `3 × 3` square (`☽`) and lost on the spot! Which cut on `4 × 3` produces two rectangular `2 × 3` cakes?',
-          options: ['`(1 | 3)`', '`(2 | 2)` (halfway across width 4)!'],
+          options: ['`(1 | 3)`', '`(2 | 2)`'],
           correctIndex: 1,
           correctFeedback: 'Look at `2 × 3`: every horizontal cut by Right hits a `2×2` square (`☽`), so `(2 | 2)` wins `4 × 3` at once!',
         },
@@ -868,7 +873,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         options: [
           'An EVEN number of `1`-heaps (`[1, 1]`, same as Normal Nim)',
           'Always 0 heaps only',
-          'An **ODD** number of `1`-heaps (`[1]`, `[1, 1, 1]`, `[1, 1, 1, 1, 1]`): opponent takes 1st, you mirror pairs until opponent takes the last `1` and loses!',
+          'An **ODD** number of `1`-heaps',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -881,6 +886,11 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         },
         directExplanation:
           'When all heaps satisfy `h ≤ 1`, Misère `P`-positions have an **odd** number of `1`s (notice empty `[]` is a Misère `N`-position because whoever already emptied the table lost!).',
+        postCheck: {
+          prompt: 'In Misère Nim on [1, 1, 1, 1, 1] (five 1-heaps), how many total turns will the game last before the first player is forced to take the final counter and lose?',
+          numeric: { answer: 5, unit: 'turns' },
+          explanation: 'Each turn removes one 1-heap, so 5 turns total: Player 1 takes the 1st, 3rd, and 5th (final, losing) counter.',
+        },
         discoveredTakeaway: 'Misère Rule (all `h ≤ 1`): leave an **ODD** number of `1`s (`[1]`, `[1,1,1]`, `[1,1,1,1,1]…`)!',
       },
     },
@@ -893,7 +903,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
         question: 'So long as AT LEAST TWO heaps have size `≥ 2`, your opponent can never drop the board to `[1, 1, …]` (`all ≤ 1`) in one turn (since one move only alters one heap!). At the pivot move where reducing one big heap leaves ALL remaining heaps `≤ 1`, why can the mover ALWAYS choose EVEN OR ODD?',
         options: [
           'Because Misère swaps parity even on `[3, 4, 5]`',
-          'Because at the pivot move ONLY ONE heap has `≥ 2` (size `m ≥ 2`) and `k` heaps of `1` remain: taking `m → 0` leaves `k` 1s, while `m → 1` leaves `k + 1` 1s — ONE of `{k, k+1}` is GUARANTEED ODD!!',
+          'Because at the pivot move ONLY ONE heap has `≥ 2` (size `m ≥ 2`) and `k` heaps of `1` remain',
           'Because `m` must be reduced to `2`',
         ],
         correctIndex: 1,
@@ -901,7 +911,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Whenever you play a Normal `XOR = 0` `P`-position with `≥ 2` big heaps (`≥ 2`), it is impossible to leave ONLY ONE heap `≥ 2` (because binary bits ≥ 2 wouldn’t cancel!). Thus your opponent either stays in `≥ 2` big heaps or hands you `[m ≥ 2, 1, …, 1]`, letting you pick `m → 0` vs `m → 1` to force an ODD count of 1s!',
         followUp: {
           prompt: 'Suppose you sit at `[7, 1, 1, 1]` (one big heap `7` plus three `1`s). Compare reducing `7 → 0` vs `7 → 1` under Misère rules:',
-          options: ['Hold off until all 1s are cleared', '`7 → 0` leaves 3 ones (ODD — WIN!), whereas `7 → 1` leaves 4 ones (EVEN — LOSE!) — you ALWAYS control the parity!'],
+          options: ['Hold off until all 1s are cleared', '`7 → 0` leaves 3 ones'],
           correctIndex: 1,
           correctFeedback: 'Having that lone big heap `m ≥ 2` gives BOTH `k` and `k+1` 1-heaps — guaranteeing you hit ODD!',
         },
@@ -913,26 +923,26 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
     {
       id: 'mis-s3',
       title: '3. Checkpoint: Conway’s Genus `g^{g₀ g₁ …}` (Tame vs. Wild)',
-      body: 'Conway’s Ch. 13 shows why Nim stays easy in Misère ("tame") while games like Kayles or Dawson’s behave "wildly" in Misère sums!\n\nThe genus of a game is written `g^{g₀ g₁ …}`: the base `g` is its normal-play Grundy value, and `g₀, g₁, …` are the Grundy values after adding `0, 1, …` extra Nim heaps of size 1. A game is “tame” when this sequence settles into a short repeating pattern; otherwise it is “wild”.',
+      body: 'Conway’s Ch. 13 shows why Nim stays easy in Misère ("tame") while games like Kayles or Dawson’s behave "wildly" in Misère sums!\n\nThe genus of a game is written `g^{g₀ g₁ …}`: the base `g` is its normal-play Grundy value, and `g₀, g₁, …` are the misère Grundy values after adding `0, 1, …` extra Nim heaps of size 2 (`*2`). A game is “tame” when it behaves like Nim overall; otherwise it is “wild”.',
       preset: { heaps: [3, 4, 5] },
       socratic: {
-        question: 'Look at `[3, 4, 5]`’s Genus `2^{23}` vs `[3, 1, 1]`’s Genus `3^{32}` in Conway notation. Why is Misère Nim easy while Misère Kayles is famously complicated?',
+        question: 'Look at `[3, 4, 5]`’s Genus `2^{20}` vs `[3, 1, 1]`’s Genus `3^{31}` in Conway notation. Why is Misère Nim easy while Misère Kayles is famously complicated?',
         options: [
-          'Every Nim heap behaves identically ("Tame") to sums of `0, 1, 2, …` in Misère once shifted on all-`1` endgames, whereas splitting games violate tame equivalence when added together!',
+          'Every Nim position is "tame" and tracks only normal nimber plus the all-`1`s reversal',
           'Nim has fewer moves',
           'Because Kayles cannot end',
         ],
         correctIndex: 0,
         correctExplanation:
-          'In Winning Ways Ch. 13, "Tame" games track ONLY normal nimber + restiveness (`0↔1` at end), captured by small exponents like `2^{23}` (`2` Normal, flipping Misère outcome only at all-`≤1`), whereas wild games require full Misère quotient algebra!',
+          'In Winning Ways Ch. 13, "tame" games match a single Nim heap once you track their normal nimber and restiveness (`0 ↔ 1` when only size-1 heaps remain), giving compact genera like `2^{20}` (`2⊕0=2`, `2⊕2=0`) or `3^{31}`. Wild games escape tame classification and require full misère quotient algebra.',
         followUp: {
-          prompt: 'In Genus notation `g^{g₀ g₁…}`, what does the base number BEFORE the exponent (`3` in `3^{32}`, `2` in `2^{23}`) represent?',
-          options: ['The number of remaining heaps', 'The ordinary NORMAL-PLAY Sprague–Grundy nimber (`3 ⊕ 1 ⊕ 1 = 3` and `3 ⊕ 4 ⊕ 5 = 2`)!'],
+          prompt: 'In Genus notation `g^{g₀ g₁…}`, what does the base number BEFORE the exponent (`3` in `3^{31}`, `2` in `2^{20}`) represent?',
+          options: ['The number of remaining heaps', 'The ordinary NORMAL-PLAY Sprague–Grundy nimber'],
           correctIndex: 1,
-          correctFeedback: 'The base is normal Nim-value, and the superscript encodes Misère values when combined with Nim heaps `0, 1, 2…`!',
+          correctFeedback: 'The base is the normal-play Nim-value, and the superscript records the misère values as you add `0, 1, 2…` heaps of size `*2`!',
         },
         directExplanation:
-          'Tame impartial games have fixed genus patterns cycling `2^{23}` / `3^{32}` (reducible to Normal XOR + all-1s parity), whereas wild games diverge.',
+          'Tame impartial games have genera like `2^{20}` and `3^{31}` (`g_k = g ⊕ 2k` whenever a heap ≥ 2 exists), reducing Misère play to normal XOR plus the all-`1`s endgame switch.',
         discoveredTakeaway: 'Tame Games (`Nim`): Normal XOR solves everything except the critical all-`≤ 1` endgame transition!',
       },
     },
@@ -950,7 +960,7 @@ export const SOCRATIC_VOL2: Record<string, TutorialStep[]> = {
           'Dropping `3 → 1` leaves `[1, 1, 1]` — THREE `1`s (ODD!), forcing the AI to take `1st`, you take `2nd`, and the AI takes the final `1` and LOSES!',
         followUp: {
           prompt: 'That lost under Misère play (`[1, 1]` leaves Opponent taking `1` and handing YOU the very last `1`!)! Remember Step 1: how many `1`-heaps do you want to LEAVE on `[3, 1, 1]`?',
-          options: ['`3` ones (`[1, 1, 1]` — an ODD number — by reducing Heap `3 → 1`)!', '`2` ones (`[1, 1]`)'],
+          options: ['`3` ones', '`2` ones (`[1, 1]`)'],
           correctIndex: 0,
           correctFeedback: 'Click `→ 1` under Heap #1 (`3`) to leave `[1, 1, 1]`!',
         },

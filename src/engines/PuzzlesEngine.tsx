@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { fifteenPuzzleInvariants } from '../math/specialized';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 // Soma Cube 7 Polycubes (each list of [x, y, z] cubes relative to origin)
@@ -131,10 +132,17 @@ export function PuzzlesEngine({
 
   // Hanoi & Chinese Rings state
   const [hanoiMode, setHanoiMode] = useState<'hanoi' | 'rings'>('hanoi');
+  const [hanoiDiskCount, setHanoiDiskCount] = useState(4);
+  const [ringCount, setRingCount] = useState(5);
   const [pegs, setPegs] = useState<number[][]>([[4, 3, 2, 1], [], []]);
   const [selPeg, setSelPeg] = useState<number | null>(null);
   const [rings, setRings] = useState<boolean[]>([true, true, true, true, true]);
   const [movesCount, setMovesCount] = useState(0);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [scrambleSteps, setScrambleSteps] = useState(30);
+  const [allowUnsolvable, setAllowUnsolvable] = useState(false);
+  const [swapFirstIdx, setSwapFirstIdx] = useState<number | null>(null);
+  const [scrambleLen, setScrambleLen] = useState(12);
   const [lastSlide, setLastSlide] = useState<{ idx: number; dirClass: string } | null>(null);
   const [changedStickers, setChangedStickers] = useState<Set<string>>(() => new Set());
   const [lastSomaCells, setLastSomaCells] = useState<Set<string>>(() => new Set());
@@ -143,6 +151,13 @@ export function PuzzlesEngine({
 
   const lastDemoRef = useRef(demoTrigger);
   const animTimerRef = useRef<number | null>(null);
+  const customStartRef = useRef<
+    | { kind: 'fifteen'; size: number; tiles: number[] }
+    | { kind: 'rubiks'; cube: Record<FaceKey, FaceKey[]> }
+    | { kind: 'hanoi'; diskCount: number; pegs: number[][] }
+    | { kind: 'rings'; rings: boolean[] }
+    | null
+  >(null);
 
   useEffect(() => {
     return () => {
@@ -162,19 +177,40 @@ export function PuzzlesEngine({
     setLastRingIdx(null);
   };
 
-  const resetAll = () => {
+  const resetAll = (useCustom = true) => {
     clearAnims();
+    setSwapFirstIdx(null);
+    const cust = useCustom ? customStartRef.current : null;
     if (variant === 'fifteen') {
-      const sz = (tutorialPreset?.size as number) ?? 4;
-      setFifteenSize(sz);
-      const def =
-        sz === 3
-          ? [1, 2, 3, 4, 5, 6, 0, 7, 8]
-          : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 0, 13, 14, 11, 15];
-      setTiles((tutorialPreset?.tiles as number[]) ?? def);
+      if (cust?.kind === 'fifteen') {
+        setFifteenSize(cust.size);
+        setTiles([...cust.tiles]);
+      } else {
+        const sz = (tutorialPreset?.size as number) ?? 4;
+        setFifteenSize(sz);
+        const def =
+          sz === 3
+            ? [1, 2, 3, 4, 5, 6, 0, 7, 8]
+            : sz === 5
+              ? Array.from({ length: 25 }, (_, i) => (i === 24 ? 0 : i + 1))
+              : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 0, 13, 14, 11, 15];
+        setTiles((tutorialPreset?.tiles as number[]) ?? def);
+      }
+      setMovesCount(0);
     } else if (variant === 'rubiks') {
-      const seq = tutorialPreset?.seq as string | undefined;
-      setCube(seq ? applyMoveSeq(solvedCube(), seq) : solvedCube());
+      if (cust?.kind === 'rubiks') {
+        setCube({
+          U: [...cust.cube.U],
+          D: [...cust.cube.D],
+          F: [...cust.cube.F],
+          B: [...cust.cube.B],
+          L: [...cust.cube.L],
+          R: [...cust.cube.R],
+        });
+      } else {
+        const seq = tutorialPreset?.seq as string | undefined;
+        setCube(seq ? applyMoveSeq(solvedCube(), seq) : solvedCube());
+      }
       setCubeMoves([]);
     } else if (variant === 'soma') {
       setSomaGrid(Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => Array(3).fill(null))));
@@ -182,15 +218,32 @@ export function PuzzlesEngine({
       setPieceShape(SOMA_PIECES[0].cells);
     } else if (variant === 'hanoi-rings') {
       if (tutorialPreset?.hanoiMode) setHanoiMode(tutorialPreset.hanoiMode as 'hanoi' | 'rings');
-      setPegs((tutorialPreset?.pegs as number[][]) ?? [[4, 3, 2, 1], [], []]);
+      if (cust?.kind === 'hanoi') {
+        setHanoiDiskCount(cust.diskCount);
+        setPegs(cust.pegs.map((p) => [...p]));
+      } else {
+        const pPegs = (tutorialPreset?.pegs as number[][] | undefined) ?? [[4, 3, 2, 1], [], []];
+        const totalDisks = pPegs.reduce((a, b) => a + b.length, 0) || 4;
+        setHanoiDiskCount(totalDisks);
+        setPegs(pPegs.map((p) => [...p]));
+      }
       setSelPeg(null);
-      setRings((tutorialPreset?.rings as boolean[]) ?? [true, true, true, true, true]);
+      if (cust?.kind === 'rings') {
+        setRingCount(cust.rings.length);
+        setRings([...cust.rings]);
+      } else {
+        const pRings = (tutorialPreset?.rings as boolean[] | undefined) ?? [true, true, true, true, true];
+        setRingCount(pRings.length);
+        setRings([...pRings]);
+      }
       setMovesCount(0);
     }
   };
 
   useEffect(() => {
-    resetAll();
+    setMakerOpen(false);
+    customStartRef.current = null;
+    resetAll(false);
   }, [game.id, tutorialPreset]);
 
   // 15-Puzzle logic
@@ -285,36 +338,53 @@ export function PuzzlesEngine({
     return true;
   };
 
-  // Gray code value for Chinese Rings
-  const grayStepsRemaining = useMemo(() => {
+  const grayValueOf = (state: boolean[]): number => {
     let binary = 0;
     let g = 0;
-    for (let i = rings.length - 1; i >= 0; i--) {
-      g ^= rings[i] ? 1 : 0;
+    for (let i = state.length - 1; i >= 0; i--) {
+      g ^= state[i] ? 1 : 0;
       binary = (binary << 1) | g;
     }
     return binary;
-  }, [rings]);
+  };
+
+  // Gray code value for Chinese Rings
+  const grayStepsRemaining = useMemo(() => grayValueOf(rings), [rings]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
       lastDemoRef.current = demoTrigger;
       if (variant === 'fifteen') {
         const blank = tiles.indexOf(0);
-        const cand = [blank - 1, blank + 1, blank - fifteenSize, blank + fifteenSize].find(
-          (i) => i >= 0 && i < tiles.length
-        );
-        if (cand !== undefined) slideTile(cand, true);
+        const br = Math.floor(blank / fifteenSize);
+        const bc = blank % fifteenSize;
+        const dirs = [
+          [0, -1],
+          [0, 1],
+          [-1, 0],
+          [1, 0],
+        ];
+        const cands = dirs
+          .map(([dr, dc]) => ({ r: br + dr, c: bc + dc }))
+          .filter((p) => p.r >= 0 && p.r < fifteenSize && p.c >= 0 && p.c < fifteenSize)
+          .map((p) => p.r * fifteenSize + p.c);
+        if (cands.length > 0) slideTile(cands[0], true);
       } else if (variant === 'rubiks') {
         runCubeSeq('R', 'R', 'turn');
       } else if (variant === 'hanoi-rings') {
         if (hanoiMode === 'rings') {
-          const k = rings.findIndex((_, i) => canToggleRing(i));
-          if (k >= 0) {
+          const legalIdxs = rings.map((_, i) => i).filter((i) => canToggleRing(i));
+          const bestK =
+            legalIdxs.find((k) => {
+              const nxt = [...rings];
+              nxt[k] = !nxt[k];
+              return grayValueOf(nxt) < grayStepsRemaining;
+            }) ?? legalIdxs[0];
+          if (bestK !== undefined) {
             const nxt = [...rings];
-            nxt[k] = !nxt[k];
+            nxt[bestK] = !nxt[bestK];
             if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
-            setLastRingIdx(k);
+            setLastRingIdx(bestK);
             animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
             setRings(nxt);
             setMovesCount((m) => m + 1);
@@ -353,7 +423,7 @@ export function PuzzlesEngine({
       : variant === 'soma' && placedPieces.size === 7
         ? 'Solved! All 7 Soma pieces assembled into the 3×3×3 cube!'
         : variant === 'hanoi-rings' &&
-            ((hanoiMode === 'hanoi' && pegs[2].length === 4) ||
+            ((hanoiMode === 'hanoi' && pegs[2].length === hanoiDiskCount) ||
               (hanoiMode === 'rings' && rings.every((r) => !r)))
           ? `Solved in ${movesCount} moves!`
           : null;
@@ -368,11 +438,21 @@ export function PuzzlesEngine({
               ? `Rubik's Cube · Moves: ${cubeMoves.length}`
               : variant === 'soma'
                 ? `Soma Cube · Placed ${placedPieces.size} / 7 pieces`
-                : `${hanoiMode === 'hanoi' ? 'Tower of Hanoi' : 'Chinese Rings'} · Moves: ${movesCount}`
+                : `${hanoiMode === 'hanoi' ? `Tower of Hanoi (${hanoiDiskCount} disks)` : `Chinese Rings (${rings.length} rings)`} · Moves: ${movesCount}`
         }
         winnerText={winnerText}
         aiAvailable={false}
-        onReset={resetAll}
+        onReset={() => resetAll(true)}
+        makerOpen={variant === 'soma' ? false : makerOpen}
+        onToggleMaker={
+          variant === 'soma'
+            ? undefined
+            : () => {
+                setSwapFirstIdx(null);
+                setSelPeg(null);
+                setMakerOpen((v) => !v);
+              }
+        }
         extraControls={
           variant === 'fifteen' ? (
             <div className="flex gap-1.5 ml-auto">
@@ -380,6 +460,7 @@ export function PuzzlesEngine({
                 type="button"
                 onClick={() => {
                   clearAnims();
+                  customStartRef.current = null;
                   setFifteenSize(4);
                   setTiles([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 14, 0]);
                   setMovesCount(0);
@@ -392,6 +473,7 @@ export function PuzzlesEngine({
                 type="button"
                 onClick={() => {
                   clearAnims();
+                  customStartRef.current = null;
                   setFifteenSize(4);
                   setTiles([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0, 15]);
                   setMovesCount(0);
@@ -422,21 +504,305 @@ export function PuzzlesEngine({
         }
       />
 
+      {makerOpen && variant !== 'soma' && (
+        <GameMakerPanel
+          title={
+            variant === 'fifteen'
+              ? 'Sliding Puzzle Builder'
+              : variant === 'rubiks'
+                ? 'Cube Scrambler & Editor'
+                : hanoiMode === 'hanoi'
+                  ? 'Tower of Hanoi Builder'
+                  : 'Chinese Rings Builder'
+          }
+          hint={
+            variant === 'fifteen'
+              ? 'Choose grid size, scramble by legal slides or allow unsolvable parity, or click two tiles below to swap them.'
+              : variant === 'rubiks'
+                ? 'Generate a random scramble or use the face-turn buttons below, then click Play Position.'
+                : hanoiMode === 'hanoi'
+                  ? 'Set the disk count, distribute disks legally onto pegs, or click pegs below to rearrange.'
+                  : 'Set ring count or click rings freely below to toggle ON/OFF.'
+          }
+          onRandomize={() => {
+            clearAnims();
+            setSwapFirstIdx(null);
+            if (variant === 'fifteen') {
+              const total = fifteenSize * fifteenSize;
+              const arr = Array.from({ length: total }, (_, i) => (i === total - 1 ? 0 : i + 1));
+              let blank = total - 1;
+              let prevBlank = -1;
+              for (let step = 0; step < scrambleSteps; step++) {
+                const br = Math.floor(blank / fifteenSize);
+                const bc = blank % fifteenSize;
+                const nbrs: number[] = [];
+                if (br > 0) nbrs.push(blank - fifteenSize);
+                if (br < fifteenSize - 1) nbrs.push(blank + fifteenSize);
+                if (bc > 0) nbrs.push(blank - 1);
+                if (bc < fifteenSize - 1) nbrs.push(blank + 1);
+                const filtered = nbrs.filter((x) => x !== prevBlank);
+                const choices = filtered.length > 0 ? filtered : nbrs;
+                const pick = choices[Math.floor(Math.random() * choices.length)];
+                [arr[blank], arr[pick]] = [arr[pick], arr[blank]];
+                prevBlank = blank;
+                blank = pick;
+              }
+              if (allowUnsolvable) {
+                const nonBlank = arr.map((v, i) => (v !== 0 ? i : -1)).filter((i) => i >= 0);
+                if (nonBlank.length >= 2) {
+                  const a = nonBlank[0];
+                  const b = nonBlank[1];
+                  [arr[a], arr[b]] = [arr[b], arr[a]];
+                }
+              }
+              customStartRef.current = { kind: 'fifteen', size: fifteenSize, tiles: arr };
+              setTiles(arr);
+              setMovesCount(0);
+            } else if (variant === 'rubiks') {
+              const faces: FaceKey[] = ['U', 'D', 'L', 'R', 'F', 'B'];
+              const suffixes = ['', "'", '2'];
+              let nextC = solvedCube();
+              let prevFace: FaceKey | null = null;
+              for (let i = 0; i < scrambleLen; i++) {
+                const avail = faces.filter((f) => f !== prevFace);
+                const f = avail[Math.floor(Math.random() * avail.length)];
+                prevFace = f;
+                const suf = suffixes[Math.floor(Math.random() * suffixes.length)];
+                nextC = applyMoveSeq(nextC, `${f}${suf}`);
+              }
+              customStartRef.current = { kind: 'rubiks', cube: nextC };
+              setCube(nextC);
+              setCubeMoves([]);
+            } else if (hanoiMode === 'hanoi') {
+              const np: number[][] = [[], [], []];
+              for (let d = hanoiDiskCount; d >= 1; d--) {
+                np[Math.floor(Math.random() * 3)].push(d);
+              }
+              if (np[2].length === hanoiDiskCount && np[2].length > 0) {
+                const top = np[2].pop()!;
+                np[0].push(top);
+              }
+              customStartRef.current = { kind: 'hanoi', diskCount: hanoiDiskCount, pegs: np };
+              setPegs(np);
+              setSelPeg(null);
+              setMovesCount(0);
+            } else {
+              const nr = Array.from({ length: ringCount }, () => Math.random() < 0.5);
+              if (nr.every((x) => !x)) nr[0] = true;
+              customStartRef.current = { kind: 'rings', rings: nr };
+              setRings(nr);
+              setMovesCount(0);
+            }
+          }}
+          onClear={() => {
+            clearAnims();
+            setSwapFirstIdx(null);
+            if (variant === 'fifteen') {
+              const total = fifteenSize * fifteenSize;
+              const solved = Array.from({ length: total }, (_, i) => (i === total - 1 ? 0 : i + 1));
+              customStartRef.current = { kind: 'fifteen', size: fifteenSize, tiles: solved };
+              setTiles(solved);
+              setMovesCount(0);
+            } else if (variant === 'rubiks') {
+              const sc = solvedCube();
+              customStartRef.current = { kind: 'rubiks', cube: sc };
+              setCube(sc);
+              setCubeMoves([]);
+            } else if (hanoiMode === 'hanoi') {
+              const initP = [Array.from({ length: hanoiDiskCount }, (_, i) => hanoiDiskCount - i), [], []];
+              customStartRef.current = { kind: 'hanoi', diskCount: hanoiDiskCount, pegs: initP };
+              setPegs(initP);
+              setSelPeg(null);
+              setMovesCount(0);
+            } else {
+              const allOn = Array(ringCount).fill(true);
+              customStartRef.current = { kind: 'rings', rings: allOn };
+              setRings(allOn);
+              setMovesCount(0);
+            }
+          }}
+          onDone={() => {
+            setSwapFirstIdx(null);
+            setSelPeg(null);
+            if (variant === 'fifteen') {
+              customStartRef.current = { kind: 'fifteen', size: fifteenSize, tiles: [...tiles] };
+              setMovesCount(0);
+            } else if (variant === 'rubiks') {
+              customStartRef.current = {
+                kind: 'rubiks',
+                cube: {
+                  U: [...cube.U],
+                  D: [...cube.D],
+                  F: [...cube.F],
+                  B: [...cube.B],
+                  L: [...cube.L],
+                  R: [...cube.R],
+                },
+              };
+              setCubeMoves([]);
+            } else if (hanoiMode === 'hanoi') {
+              customStartRef.current = {
+                kind: 'hanoi',
+                diskCount: hanoiDiskCount,
+                pegs: pegs.map((p) => [...p]),
+              };
+              setMovesCount(0);
+            } else {
+              customStartRef.current = { kind: 'rings', rings: [...rings] };
+              setMovesCount(0);
+            }
+            setMakerOpen(false);
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            {variant === 'fifteen' && (
+              <>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Grid Size:</span>
+                  <select
+                    value={fifteenSize}
+                    onChange={(e) => {
+                      const sz = Number(e.target.value);
+                      const solved = Array.from({ length: sz * sz }, (_, i) => (i === sz * sz - 1 ? 0 : i + 1));
+                      customStartRef.current = { kind: 'fifteen', size: sz, tiles: solved };
+                      setFifteenSize(sz);
+                      setTiles(solved);
+                      setSwapFirstIdx(null);
+                      setMovesCount(0);
+                    }}
+                    className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)]"
+                  >
+                    <option value={3}>3×3 (8-Puzzle)</option>
+                    <option value={4}>4×4 (15-Puzzle)</option>
+                    <option value={5}>5×5 (24-Puzzle)</option>
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Scramble Steps ({scrambleSteps}):</span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={80}
+                    step={5}
+                    value={scrambleSteps}
+                    onChange={(e) => setScrambleSteps(Number(e.target.value))}
+                    className="w-24"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowUnsolvable}
+                    onChange={(e) => setAllowUnsolvable(e.target.checked)}
+                  />
+                  <span>Flip parity (make unsolvable)</span>
+                </label>
+                <span className={`font-mono font-semibold ${invInfo.solvable ? 'text-emerald-600' : 'text-red-600'}`}>
+                  {invInfo.solvable ? 'Even Parity (Solvable)' : 'Odd Parity (Unsolvable)'}
+                </span>
+              </>
+            )}
+
+            {variant === 'rubiks' && (
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--ink-muted)]">Scramble Length ({scrambleLen} turns):</span>
+                <input
+                  type="range"
+                  min={4}
+                  max={25}
+                  value={scrambleLen}
+                  onChange={(e) => setScrambleLen(Number(e.target.value))}
+                  className="w-28"
+                />
+              </label>
+            )}
+
+            {variant === 'hanoi-rings' && hanoiMode === 'hanoi' && (
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--ink-muted)]">Disks ({hanoiDiskCount}):</span>
+                <input
+                  type="range"
+                  min={3}
+                  max={7}
+                  value={hanoiDiskCount}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    const initP = [Array.from({ length: n }, (_, i) => n - i), [], []];
+                    customStartRef.current = { kind: 'hanoi', diskCount: n, pegs: initP };
+                    setHanoiDiskCount(n);
+                    setPegs(initP);
+                    setSelPeg(null);
+                    setMovesCount(0);
+                  }}
+                  className="w-28"
+                />
+              </label>
+            )}
+
+            {variant === 'hanoi-rings' && hanoiMode === 'rings' && (
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-[var(--ink-muted)]">Rings ({ringCount}):</span>
+                <input
+                  type="range"
+                  min={3}
+                  max={8}
+                  value={ringCount}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    const nr = Array.from({ length: n }, (_, i) => rings[i] ?? true);
+                    customStartRef.current = { kind: 'rings', rings: nr };
+                    setRingCount(n);
+                    setRings(nr);
+                    setMovesCount(0);
+                  }}
+                  className="w-28"
+                />
+              </label>
+            )}
+          </div>
+        </GameMakerPanel>
+      )}
+
       {variant === 'fifteen' && (
         <div className="panel-subtle p-4 flex flex-col items-center gap-3">
+          {makerOpen && (
+            <p className="text-xs text-[var(--ink-muted)]">
+              {swapFirstIdx === null
+                ? 'Click any two tiles below to swap them freely.'
+                : `Selected position #${swapFirstIdx + 1} — click a second tile to swap.`}
+            </p>
+          )}
           <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${fifteenSize}, 56px)` }}>
             {tiles.map((t, idx) => (
               <button
                 key={idx}
                 type="button"
-                disabled={t === 0}
-                onClick={() => slideTile(idx, true)}
+                disabled={!makerOpen && t === 0}
+                onClick={() => {
+                  if (makerOpen) {
+                    if (swapFirstIdx === null) {
+                      setSwapFirstIdx(idx);
+                    } else if (swapFirstIdx === idx) {
+                      setSwapFirstIdx(null);
+                    } else {
+                      const nxt = [...tiles];
+                      [nxt[swapFirstIdx], nxt[idx]] = [nxt[idx], nxt[swapFirstIdx]];
+                      customStartRef.current = { kind: 'fifteen', size: fifteenSize, tiles: nxt };
+                      setTiles(nxt);
+                      setSwapFirstIdx(null);
+                    }
+                    return;
+                  }
+                  slideTile(idx, true);
+                }}
                 className={`w-14 h-14 rounded-lg border-2 font-mono text-lg font-bold flex items-center justify-center transition-colors ${
-                  t === 0
-                    ? 'bg-transparent border-dashed border-[var(--border)] cursor-default'
-                    : t === idx + 1
-                      ? 'bg-emerald-100 border-emerald-500 text-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-200 cursor-pointer'
-                      : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer'
+                  swapFirstIdx === idx
+                    ? 'ring-2 ring-amber-500 border-amber-500 bg-amber-100 dark:bg-amber-950/60'
+                    : t === 0
+                      ? 'bg-transparent border-dashed border-[var(--border)] cursor-default'
+                      : t === idx + 1
+                        ? 'bg-emerald-100 border-emerald-500 text-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-200 cursor-pointer'
+                        : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--left)] cursor-pointer'
                 } ${t !== 0 && lastSlide?.idx === idx ? lastSlide.dirClass : ''}`}
               >
                 {t || ''}
@@ -670,7 +1036,7 @@ export function PuzzlesEngine({
                       className={`h-5 rounded-full bg-blue-600 text-white text-[10px] font-mono flex items-center justify-center ${
                         lastHanoiDisk?.peg === pIdx && lastHanoiDisk.disk === disk ? 'animate-ww-disk-drop' : ''
                       }`}
-                      style={{ width: `${disk * 24 + 16}px` }}
+                      style={{ width: `${Math.max(20, disk * (hanoiDiskCount > 5 ? 18 : 24) + 12)}px` }}
                     >
                       {disk}
                     </div>
@@ -682,21 +1048,21 @@ export function PuzzlesEngine({
             <div className="space-y-3 text-center">
               <div className="flex flex-wrap justify-center gap-3">
                 {rings.map((on, idx) => {
-                  const legal = canToggleRing(idx);
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={!legal}
-                      onClick={() => {
-                        const nxt = [...rings];
-                        nxt[idx] = !nxt[idx];
-                        let nxtBinary = 0;
-                        let gAcc = 0;
-                        for (let bi = nxt.length - 1; bi >= 0; bi--) {
-                          gAcc ^= nxt[bi] ? 1 : 0;
-                          nxtBinary = (nxtBinary << 1) | gAcc;
-                        }
+                      const legal = makerOpen || canToggleRing(idx);
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={!legal}
+                          onClick={() => {
+                            const nxt = [...rings];
+                            nxt[idx] = !nxt[idx];
+                            if (makerOpen) {
+                              customStartRef.current = { kind: 'rings', rings: nxt };
+                              setRings(nxt);
+                              return;
+                            }
+                            const nxtBinary = grayValueOf(nxt);
                         if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
                         setLastRingIdx(idx);
                         animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
@@ -757,7 +1123,7 @@ export function PuzzlesEngine({
           {variant === 'hanoi-rings' && (
             <div>
               {hanoiMode === 'hanoi'
-                ? `Optimal length for 4 disks: 2⁴ - 1 = 15 moves (current: ${movesCount}).`
+                ? `Optimal length for ${hanoiDiskCount} disks: 2^${hanoiDiskCount} - 1 = ${(1 << hanoiDiskCount) - 1} moves (current: ${movesCount}).`
                 : `Reflected Gray Code state [${rings.map((r) => (r ? 1 : 0)).join('')}] → Exact minimum moves to clear all rings: ${grayStepsRemaining}`}
             </div>
           )}

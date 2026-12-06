@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { TextAnswer } from '../types/game';
+import { MathText } from './MathText';
 
 /** Normalizes notation input: ignores spaces, backticks, and minus-sign variants. */
 export function normalizeTextAnswer(raw: string): string {
@@ -74,8 +75,8 @@ export function TextEntry({ text, onResult, disabled = false }: TextEntryProps) 
         <p className="text-xs font-medium text-red-700 dark:text-red-300 inline-flex items-start gap-1">
           <X className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           <span>
-            Not quite.
-            {text.hint ? ` ${text.hint}` : ' Check the notation and try again.'}
+            Not quite.{' '}
+            {text.hint ? <MathText text={text.hint} /> : 'Check the notation and try again.'}
           </span>
         </p>
       )}

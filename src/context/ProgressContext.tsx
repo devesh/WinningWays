@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   decodeProgress,
   encodeProgress,
@@ -58,6 +58,9 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     return { games: {} };
   });
 
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
@@ -66,9 +69,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     }
   }, [progress]);
 
-  const markPlayed = (gameId: string, won = false) => {
+  const markPlayed = useCallback((gameId: string, won = false) => {
     setProgress((prev) => {
       const cur = prev.games[gameId] ?? defaultProgress;
+      if (cur.played && (!won || cur.won)) return prev;
       return {
         games: {
           ...prev.games,
@@ -76,11 +80,12 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
-  };
+  }, []);
 
-  const markLearnDone = (gameId: string) => {
+  const markLearnDone = useCallback((gameId: string) => {
     setProgress((prev) => {
       const cur = prev.games[gameId] ?? defaultProgress;
+      if (cur.learnDone) return prev;
       return {
         games: {
           ...prev.games,
@@ -88,11 +93,12 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
-  };
+  }, []);
 
-  const markAnalyzeDone = (gameId: string) => {
+  const markAnalyzeDone = useCallback((gameId: string) => {
     setProgress((prev) => {
       const cur = prev.games[gameId] ?? defaultProgress;
+      if (cur.analyzeDone) return prev;
       return {
         games: {
           ...prev.games,
@@ -100,16 +106,16 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
-  };
+  }, []);
 
-  const resetProgress = () => setProgress({ games: {} });
+  const resetProgress = useCallback(() => setProgress({ games: {} }), []);
 
-  const exportProgressCode = () => encodeProgress(progress);
+  const exportProgressCode = useCallback(() => encodeProgress(progressRef.current), []);
 
-  const importProgressCode = (code: string) => {
+  const importProgressCode = useCallback((code: string) => {
     const decoded = decodeProgress(code);
     if (!decoded.ok) return { ok: false as const, error: decoded.error };
-    const merged = mergeProgress(progress, decoded.progress);
+    const merged = mergeProgress(progressRef.current, decoded.progress);
     setProgress(merged);
     return {
       ok: true as const,
@@ -117,20 +123,23 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       totalGames: Object.keys(merged.games).length,
       code: encodeProgress(merged),
     };
-  };
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({
+      progress,
+      markPlayed,
+      markLearnDone,
+      markAnalyzeDone,
+      resetProgress,
+      exportProgressCode,
+      importProgressCode,
+    }),
+    [progress, markPlayed, markLearnDone, markAnalyzeDone, resetProgress, exportProgressCode, importProgressCode]
+  );
 
   return (
-    <ProgressContext.Provider
-      value={{
-        progress,
-        markPlayed,
-        markLearnDone,
-        markAnalyzeDone,
-        resetProgress,
-        exportProgressCode,
-        importProgressCode,
-      }}
-    >
+    <ProgressContext.Provider value={contextValue}>
       {children}
     </ProgressContext.Provider>
   );

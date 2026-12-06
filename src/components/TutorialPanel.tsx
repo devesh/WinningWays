@@ -63,6 +63,8 @@ export function TutorialPanel({
   const [wrongMoveNote, setWrongMoveNote] = useState<string | null>(null);
   const [consolidationNote, setConsolidationNote] = useState('');
   const [quizNumericSolved, setQuizNumericSolved] = useState(false);
+  const [completedSteps, setCompletedSteps] = useState<Set<number>>(() => new Set());
+  const [trackFinished, setTrackFinished] = useState(false);
 
   const phaseRef = useRef<SocraticPhase>(phase);
   phaseRef.current = phase;
@@ -70,6 +72,13 @@ export function TutorialPanel({
   stepRef.current = step;
   const resetBoardRef = useRef(onResetStepBoard);
   resetBoardRef.current = onResetStepBoard;
+  const completedTrackRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setCompletedSteps(new Set());
+    setTrackFinished(false);
+    completedTrackRef.current = null;
+  }, [gameId, mode]);
 
   useEffect(() => {
     setShowHint(false);
@@ -94,7 +103,7 @@ export function TutorialPanel({
       if (acceptable) {
         setTaskPassed(true);
         setWrongMoveNote(null);
-        if (!curStep.socratic.options || curStep.socratic.numeric || curStep.socratic.text) {
+        if (!curStep.socratic.options && !curStep.socratic.numeric && !curStep.socratic.text) {
           setPhase('solved');
         }
       } else if (curStep.requireOptimalMove) {
@@ -140,10 +149,23 @@ export function TutorialPanel({
   }, [resolved, onStepResolved]);
 
   useEffect(() => {
-    if (isLast && stepComplete) {
+    if (!stepComplete) return;
+    setCompletedSteps((prev) => {
+      if (prev.has(currentStepIdx)) return prev;
+      const next = new Set(prev);
+      next.add(currentStepIdx);
+      return next;
+    });
+  }, [stepComplete, currentStepIdx]);
+
+  useEffect(() => {
+    const trackKey = `${gameId ?? ''}:${mode}`;
+    if (isLast && stepComplete && completedTrackRef.current !== trackKey) {
+      completedTrackRef.current = trackKey;
+      setTrackFinished(true);
       onCompleteTrack();
     }
-  }, [isLast, stepComplete, onCompleteTrack]);
+  }, [isLast, stepComplete, onCompleteTrack, gameId, mode]);
 
   if (!step) return null;
 
@@ -229,7 +251,7 @@ export function TutorialPanel({
               className={`h-2 rounded-full transition-all ${
                 idx === currentStepIdx
                   ? 'w-5 bg-[var(--left)]'
-                  : idx < currentStepIdx
+                  : completedSteps.has(idx)
                     ? 'w-2 bg-emerald-500'
                     : 'w-2 bg-[var(--border)]'
               }`}
@@ -244,49 +266,63 @@ export function TutorialPanel({
         <p className="text-sm text-[var(--ink)] leading-relaxed whitespace-pre-line"><MathText text={step.body} /></p>
 
         {(() => {
-          const prose = tutorialStepText(step);
-          const origins = findTheoremOrigins(prose, gameId);
-          if (origins.length === 0) return null;
+          const visibleText =
+            !socratic || phase === 'solved' || phase === 'explained' || phase === 'consolidated'
+              ? tutorialStepText(step)
+              : [
+                  step.title,
+                  step.body,
+                  step.taskPrompt,
+                  socratic.question,
+                  ...(!socratic.numeric && !socratic.text ? socratic.options ?? [] : []),
+                  phase === 'followup' ? activeFollowUp?.prompt : followUpBridge,
+                  ...(phase === 'followup' ? activeFollowUp?.options ?? [] : []),
+                ]
+                  .filter(Boolean)
+                  .join('\n');
+          const theoremOrigins = findTheoremOrigins(visibleText, gameId);
+          const notationOrigins = findNotationOrigins(step, gameId, allGameSteps, 2, visibleText);
+          if (theoremOrigins.length === 0 && notationOrigins.length === 0) return null;
           return (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-[var(--ink-muted)]">First learned in:</span>
-              {origins.map((origin) => {
-                const game = GAME_BY_ID[origin.gameId];
-                return (
-                  <Link
-                    key={`${origin.gameId}-${origin.theorem}`}
-                    to={`/game/${origin.gameId}?tab=analyze`}
-                    title={`${origin.theorem} is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
-                    className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors"
-                  >
-                    {game?.title ?? origin.gameId} · {origin.theorem}
-                  </Link>
-                );
-              })}
-            </div>
-          );
-        })()}
+            <>
+              {theoremOrigins.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-[var(--ink-muted)]">First learned in:</span>
+                  {theoremOrigins.map((origin) => {
+                    const game = GAME_BY_ID[origin.gameId];
+                    return (
+                      <Link
+                        key={`${origin.gameId}-${origin.theorem}`}
+                        to={`/game/${origin.gameId}?tab=analyze`}
+                        title={`${origin.theorem} is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
+                        className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors"
+                      >
+                        {game?.title ?? origin.gameId} · {origin.theorem}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
 
-        {(() => {
-          const origins = findNotationOrigins(step, gameId, allGameSteps);
-          if (origins.length === 0) return null;
-          return (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-[var(--ink-muted)]">Notation first used in:</span>
-              {origins.map((origin) => {
-                const game = GAME_BY_ID[origin.gameId];
-                return (
-                  <Link
-                    key={origin.id}
-                    to={`/game/${origin.gameId}?tab=analyze`}
-                    title={`${origin.name} ($<MathText text={origin.notation} />) is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
-                    className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors font-mono"
-                  >
-                    <MathText text={origin.notation} /> · {game?.title ?? origin.gameId}
-                  </Link>
-                );
-              })}
-            </div>
+              {notationOrigins.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-[var(--ink-muted)]">Notation first used in:</span>
+                  {notationOrigins.map((origin) => {
+                    const game = GAME_BY_ID[origin.gameId];
+                    return (
+                      <Link
+                        key={origin.id}
+                        to={`/game/${origin.gameId}?tab=analyze`}
+                        title={`${origin.name} (${origin.notation}) is introduced in the ${game?.title ?? origin.gameId} analysis tutorial`}
+                        className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--left)] hover:text-[var(--left)] transition-colors font-mono"
+                      >
+                        <MathText text={origin.notation} /> · {game?.title ?? origin.gameId}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           );
         })()}
 
@@ -387,11 +423,18 @@ export function TutorialPanel({
             )}
 
             {followUpBridge && phase === 'retry' && (
-              <div className="rounded-md p-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
-                <strong>Insight:</strong> <MathText text={followUpBridge} />{' '}
-                {socratic.options || socratic.numeric || socratic.text
-                  ? 'Now try the main question again!'
-                  : 'Use this on the freshly reset board above!'}
+              <div className="rounded-md p-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed space-y-1">
+                <div>
+                  <strong>Insight:</strong> <MathText text={followUpBridge} />{' '}
+                  {socratic.options || socratic.numeric || socratic.text
+                    ? 'Now try the main question again!'
+                    : 'Use this on the freshly reset board above!'}
+                </div>
+                {socratic.text?.hint && (
+                  <div className="text-[11px] opacity-90">
+                    Hint: <MathText text={socratic.text.hint} />
+                  </div>
+                )}
               </div>
             )}
 
@@ -417,7 +460,7 @@ export function TutorialPanel({
                   const isCorrect = idx === socratic.correctIndex;
                   const wasMissed = eliminatedOptions.includes(idx);
                   let cls = 'w-full text-left text-xs px-3 py-2 rounded-md border transition-colors ';
-                  if (phase === 'solved' || phase === 'explained') {
+                  if (phase === 'solved' || phase === 'explained' || phase === 'consolidated') {
                     if (isCorrect) {
                       cls +=
                         'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-200 font-semibold';
@@ -487,7 +530,7 @@ export function TutorialPanel({
               </div>
             )}
 
-            {phase === 'explained' && (
+            {(phase === 'explained' || phase === 'consolidated') && (
               <div className="rounded-lg p-3 bg-amber-50 border border-amber-300 text-amber-950 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-200 text-xs leading-relaxed space-y-1">
                 {followUpPicked !== null &&
                   activeFollowUp &&
@@ -497,37 +540,39 @@ export function TutorialPanel({
                   )}
                 <div className="font-semibold">Direct Explanation:</div>
                 <p><MathText text={socratic.directExplanation} /></p>
-                <div className="pt-2 mt-1 border-t border-amber-300/60 dark:border-amber-700/60 space-y-2">
-                  <div className="font-semibold">Lock it in:</div>
-                  {socratic.postCheck ? (
-                    <>
-                      <p><MathText text={socratic.postCheck.prompt} /></p>
-                      <TutorialCheck
-                        check={socratic.postCheck}
-                        onSolved={() => setPhase('consolidated')}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <p>Explain in your own words why the correct answer works.</p>
-                      <textarea
-                        value={consolidationNote}
-                        onChange={(e) => setConsolidationNote(e.target.value)}
-                        rows={2}
-                        placeholder="The key idea is…"
-                        className="w-full px-2.5 py-1.5 rounded-md border border-amber-300 dark:border-amber-700 bg-[var(--surface)] text-xs"
-                      />
-                      <button
-                        type="button"
-                        disabled={consolidationNote.trim().length < 12}
-                        onClick={() => setPhase('consolidated')}
-                        className="btn-primary text-xs px-3 py-1.5 disabled:opacity-50"
-                      >
-                        Save my explanation
-                      </button>
-                    </>
-                  )}
-                </div>
+                {phase === 'explained' && (
+                  <div className="pt-2 mt-1 border-t border-amber-300/60 dark:border-amber-700/60 space-y-2">
+                    <div className="font-semibold">Lock it in:</div>
+                    {socratic.postCheck ? (
+                      <>
+                        <p><MathText text={socratic.postCheck.prompt} /></p>
+                        <TutorialCheck
+                          check={socratic.postCheck}
+                          onSolved={() => setPhase('consolidated')}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <p>Explain in your own words why the correct answer works.</p>
+                        <textarea
+                          value={consolidationNote}
+                          onChange={(e) => setConsolidationNote(e.target.value)}
+                          rows={2}
+                          placeholder="The key idea is…"
+                          className="w-full px-2.5 py-1.5 rounded-md border border-amber-300 dark:border-amber-700 bg-[var(--surface)] text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={consolidationNote.trim().length < 12}
+                          onClick={() => setPhase('consolidated')}
+                          className="btn-primary text-xs px-3 py-1.5 disabled:opacity-50"
+                        >
+                          Save my explanation
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -621,6 +666,12 @@ export function TutorialPanel({
         )}
       </div>
 
+      {isLast && completedSteps.size < steps.length && (
+        <p className="text-[11px] text-[var(--ink-muted)] text-right">
+          {completedSteps.size}/{steps.length} steps completed &mdash; you can still finish or revisit earlier steps.
+        </p>
+      )}
+
       <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
         <button
           type="button"
@@ -642,10 +693,18 @@ export function TutorialPanel({
         ) : (
           <button
             type="button"
-            onClick={() => onCompleteTrack()}
-            className="px-3.5 py-1.5 text-xs rounded-md bg-emerald-600 text-white font-medium hover:bg-emerald-700 inline-flex items-center gap-1"
+            onClick={() => {
+              completedTrackRef.current = `${gameId ?? ''}:${mode}`;
+              setTrackFinished(true);
+              onCompleteTrack();
+            }}
+            className={`px-3.5 py-1.5 text-xs rounded-md font-medium inline-flex items-center gap-1 transition-colors ${
+              trackFinished
+                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700'
+                : 'bg-emerald-600 text-white hover:bg-emerald-700'
+            }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" /> Finish Guide
+            <CheckCircle2 className="w-3.5 h-3.5" /> {trackFinished ? 'Guide Completed ✓' : 'Finish Guide'}
           </button>
         )}
       </div>

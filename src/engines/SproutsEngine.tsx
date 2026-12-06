@@ -211,10 +211,10 @@ export function SproutsEngine({
 
   // Detect end of game when no planar arcs exist
   useEffect(() => {
-    if (spots.length > 0 && availablePairs.length === 0 && !winner) {
+    if (!makerOpen && spots.length > 0 && availablePairs.length === 0 && !winner) {
       setWinner(`Player ${turn === 'L' ? 2 : 1} wins (no non-crossing connection exists)!`);
     }
-  }, [availablePairs.length, spots.length]);
+  }, [availablePairs.length, spots.length, winner, turn, makerOpen]);
 
   useEffect(() => {
     if (!vsAI || turn !== 'R' || winner || availablePairs.length === 0 || makerOpen) return;

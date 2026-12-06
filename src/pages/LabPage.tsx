@@ -446,7 +446,7 @@ export function LabPage() {
                   <div className="font-semibold">Expression Syntax Grammar</div>
                   <ul className="list-disc pl-4 space-y-1 text-[var(--ink-muted)]">
                     <li>
-                      <code className="font-mono text-[var(--ink)]">{'{L1, L2 | R1, R2}'}</code>: Left vs. Right options; omit a side for <code className="font-mono">{'{0 | } = 1'}</code>.
+                      <code className="font-mono text-[var(--ink)]">{'{L1, L2 | R1, R2}'}</code>: Left vs. Right options; omit a side for <code className="font-mono">{'{0 | } = 1'}</code>. Accepts switches <code className="font-mono">±n</code> and Unicode minus <code className="font-mono">−</code>.
                     </li>
                     <li>
                       <strong>Dyadic Rationals &amp; Nimbers:</strong> integers, <code className="font-mono">a/2^k</code> (power-of-2 denominators), <code className="font-mono">*</code>, <code className="font-mono">*2</code>, <code className="font-mono">*3</code>.
@@ -587,18 +587,18 @@ export function LabPage() {
                 <input
                   type="number"
                   min={10}
-                  max={120}
+                  max={200}
                   value={octalMax}
-                  onChange={(e) => setOctalMax(Math.max(10, Math.min(120, Number(e.target.value) || 20)))}
+                  onChange={(e) => setOctalMax(Math.max(10, Math.min(200, Number(e.target.value) || 20)))}
                   className="ml-2 w-20 px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg)] font-mono text-sm"
                 />
               </label>
               <button
                 type="button"
-                onClick={() => setOctalMax(110)}
+                onClick={() => setOctalMax(150)}
                 className="btn-secondary text-xs px-2.5 py-1"
               >
-                n = 110 (Long Periods)
+                n = 150 (Long Periods)
               </button>
             </div>
 

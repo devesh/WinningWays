@@ -245,15 +245,13 @@ export function CompoundAndHeatEngine({
       setTurn((t) => (t === 'L' ? 'R' : 'L'));
     }
     if (byUser && onMoveMade) {
-      const anyEvenPossible = Object.values(targets).some((p) => {
-        const curRem = remotenessGrid[p.r]?.[p.c];
-        return curRem !== undefined && curRem % 2 === 0;
-      });
-      const canHitEven =
-        joinRule === 'join' &&
-        horses.every((h) => knightTargets(h).some((t) => (remotenessGrid[t.r]?.[t.c] ?? 1) % 2 === 0));
-      const minNextRem = Math.min(...nxt.map((h) => remotenessGrid[h.r]?.[h.c] ?? 99));
-      const isOpt = !canHitEven || anyEvenPossible || minNextRem % 2 === 0;
+      const curMinRem = Math.min(...horses.map((h) => remotenessGrid[h.r]?.[h.c] ?? 99));
+      const nextMinRem = Math.min(...nxt.map((h) => remotenessGrid[h.r]?.[h.c] ?? 99));
+      const isOpt =
+        joinRule === 'join'
+          ? curMinRem % 2 === 0 || nextMinRem % 2 === 0
+          : horses.every((h) => (remotenessGrid[h.r]?.[h.c] ?? 0) % 2 === 0) ||
+            nxt.every((h) => (remotenessGrid[h.r]?.[h.c] ?? 0) % 2 === 0);
       onMoveMade({
         action: !canContinue ? 'win' : 'move',
         valid: true,
@@ -299,7 +297,13 @@ export function CompoundAndHeatEngine({
     setCompExprs(nxt);
     const nextTurn = turn === 'L' ? 'R' : 'L';
     // Check if nextTurn has any move in any component
-    const nextParsed = nxt.map((e) => parseGameExpr(e));
+    const nextParsed = nxt.map((e) => {
+      try {
+        return parseGameExpr(e);
+      } catch {
+        return parseGameExpr('0');
+      }
+    });
     const hasNext = nextParsed.some((g) => (nextTurn === 'L' ? g.L.length > 0 : g.R.length > 0));
     if (!hasNext) setWinner(`${turn === 'L' ? 'Left (Blue)' : 'Right (Red)'} wins!`);
     else setTurn(nextTurn);

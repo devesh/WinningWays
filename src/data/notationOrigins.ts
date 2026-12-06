@@ -79,6 +79,22 @@ export const NOTATION_ORIGINS: NotationOrigin[] = [
     explained: /minimum excluded/i,
   },
   {
+    id: 'grundy-g',
+    notation: 'g(n)',
+    name: 'Grundy value',
+    gameId: 'subtraction-games',
+    usage: /\bg\([n0-9]/,
+    explained: /Grundy value/i,
+  },
+  {
+    id: 'octal-code',
+    notation: '.77',
+    name: 'octal code',
+    gameId: 'kayles',
+    usage: /\B\.\d{2,3}\b/,
+    explained: /octal|digit position/i,
+  },
+  {
     id: 'up',
     notation: '↑',
     name: 'up',
@@ -132,7 +148,7 @@ export const NOTATION_ORIGINS: NotationOrigin[] = [
     name: 'genus',
     gameId: 'misere-nim-lab',
     usage: /\bgenus\b|g\^\{g/i,
-    explained: /normal-play Grundy value[\s\S]*extra Nim heaps|g₀, g₁/i,
+    explained: /normal-play Grundy value[\s\S]*(\*2|size 2)/i,
   },
   {
     id: 'atomic-weight',
@@ -167,6 +183,22 @@ export const NOTATION_ORIGINS: NotationOrigin[] = [
     explained: /fuzzy/i,
   },
   {
+    id: 'loony-moon',
+    notation: '☽',
+    name: 'Loony (losing square)',
+    gameId: 'baked-alaska',
+    usage: /☽/,
+    explained: /square|Loony/i,
+  },
+  {
+    id: 'val-v2',
+    notation: 'v_2(n)',
+    name: '2-adic valuation',
+    gameId: 'ruler-game',
+    usage: /v₂\(|v_2\(/,
+    explained: /highest power of 2|largest power of 2/i,
+  },
+  {
     id: 'golden-ratio-phi',
     notation: 'φ',
     name: 'golden ratio',
@@ -186,12 +218,17 @@ export const NOTATION_ORIGINS: NotationOrigin[] = [
 
 /** All prose a tutorial step shows, joined for matching. */
 export function tutorialStepText(step: TutorialStep): string {
+  const socraticOptions =
+    step.socratic && !step.socratic.numeric && !step.socratic.text
+      ? step.socratic.options ?? []
+      : [];
+  const quizOptions = step.quiz && !step.quiz.numeric ? step.quiz.options ?? [] : [];
   return [
     step.title,
     step.body,
     step.mathNote,
     step.socratic?.question,
-    ...(step.socratic?.options ?? []),
+    ...socraticOptions,
     step.socratic?.correctExplanation,
     step.socratic?.directExplanation,
     step.socratic?.discoveredTakeaway,
@@ -200,7 +237,7 @@ export function tutorialStepText(step: TutorialStep): string {
     step.socratic?.followUp?.correctFeedback,
     step.socratic?.followUp?.wrongFeedback,
     step.quiz?.prompt,
-    ...(step.quiz?.options ?? []),
+    ...quizOptions,
     step.quiz?.explanation,
   ]
     .filter(Boolean)
@@ -214,12 +251,15 @@ function firstUseIndex(origin: NotationOrigin, steps: TutorialStep[]): number {
 /**
  * Notation origins that should be linked on `step`: an entry appears only on
  * the FIRST step of the game that uses it, and never in the origin game.
+ * When `visibleText` is passed, entries that only appear in hidden explanations
+ * are withheld until those explanations become visible.
  */
 export function findNotationOrigins(
   step: TutorialStep,
   gameId: string | undefined,
   allSteps: TutorialStep[],
-  limit = 2
+  limit = 2,
+  visibleText?: string
 ): NotationOrigin[] {
   const stepIndex = allSteps.findIndex((s) => s.id === step.id);
   const found: NotationOrigin[] = [];
@@ -232,6 +272,7 @@ export function findNotationOrigins(
         ? origin.usage.test(tutorialStepText(step))
         : first === stepIndex;
     if (!showsLink) continue;
+    if (visibleText !== undefined && !origin.usage.test(visibleText)) continue;
     found.push(origin);
     if (found.length >= limit) break;
   }

@@ -345,15 +345,27 @@ export function gameFromDyadic(d: Dyadic): ShortGame {
   return { L: [gameFromDyadic(left)], R: [gameFromDyadic(right)] };
 }
 
+const nimberMemo = new Map<number, ShortGame>();
+
 export function nimber(n: number): ShortGame {
   const k = Math.max(0, Math.trunc(n));
+  if (k > 15) {
+    throw new Error(`Nimber *${k} exceeds canonical limit (max *15)`);
+  }
+  const cached = nimberMemo.get(k);
+  if (cached) return cached;
   const opts: ShortGame[] = [];
   for (let i = 0; i < k; i++) opts.push(nimber(i));
-  return { L: opts, R: opts };
+  const res: ShortGame = { L: opts, R: opts };
+  nimberMemo.set(k, res);
+  return res;
 }
 
 export function upGame(n = 1): ShortGame {
   if (n <= 0) return GAME_ZERO;
+  if (n > 10) {
+    throw new Error(`Multiple ${n}↑ exceeds canonical limit (max 10↑)`);
+  }
   if (n === 1) return GAME_UP;
   return canonicalize(addGames(GAME_UP, upGame(n - 1)));
 }
@@ -458,8 +470,15 @@ export function formatGame(g: ShortGame, depth = 0): string {
 // ============================================================================
 
 export function parseGameExpr(input: string): ShortGame {
-  const s = input.trim();
+  const s = input.trim().replace(/[−–]/g, '-');
   if (!s) throw new Error('Empty game expression');
+
+  const checkedDyadicGame = (num: number, pow: number): ShortGame => {
+    if (pow > 6 || Math.abs(num) / 2 ** pow > 24) {
+      throw new Error('Dyadic rational exceeds canonical limit (|x| ≤ 24, denom ≤ 64)');
+    }
+    return gameFromDyadic(dyadic(num, pow));
+  };
 
   let pos = 0;
   const skipWs = () => {
@@ -485,6 +504,11 @@ export function parseGameExpr(input: string): ShortGame {
 
   const parseUnary = (): ShortGame => {
     skipWs();
+    if (s[pos] === '±') {
+      pos++;
+      const inner = parseUnary();
+      return canonicalize({ L: [inner], R: [negGame(inner)] });
+    }
     if (s[pos] === '-') {
       pos++;
       if (s[pos] === '_') {
@@ -582,17 +606,7 @@ export function parseGameExpr(input: string): ShortGame {
         if (!Number.isInteger(pow)) {
           throw new Error(`Denominator ${d} must be a power of 2`);
         }
-        let res = gameFromDyadic(dyadic(n, pow));
-        skipWs();
-        if (s[pos] === '^' || s[pos] === '↑') {
-          pos++;
-          res = canonicalize(upGame(n));
-          if (s[pos] === '*') {
-            pos++;
-            res = canonicalize(addGames(res, GAME_STAR));
-          }
-        }
-        return res;
+        return checkedDyadicGame(n, pow);
       }
       skipWs();
       if (s[pos] === '^' || s[pos] === '↑') {
@@ -613,7 +627,7 @@ export function parseGameExpr(input: string): ShortGame {
         }
         return res;
       }
-      return gameFromDyadic(dyadic(n, 0));
+      return checkedDyadicGame(n, 0);
     }
     throw new Error(`Unexpected token '${s.slice(pos, pos + 8)}' at position ${pos}`);
   };

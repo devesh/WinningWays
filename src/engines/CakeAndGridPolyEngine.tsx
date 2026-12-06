@@ -37,26 +37,7 @@ const CAKE_PRESETS: Record<string, Array<{ id: string; label: string; cakes: Cak
   ],
 };
 
-function solveCutcakeValue(w: number, h: number, memo = new Map<string, number>()): number {
-  const key = `${w},${h}`;
-  if (memo.has(key)) return memo.get(key)!;
-  if (w === 1 && h === 1) return 0;
-  // In Cutcake, vertical cuts (Left) yield floor((w-1)/...) - wait, exact recursion for small cakes:
-  // Actually Left cuts w into a + b with a,b >= 1; Right cuts h into a + b with a,b >= 1!
-  if (h === 1) {
-    memo.set(key, w - 1);
-    return w - 1;
-  }
-  if (w === 1) {
-    memo.set(key, -(h - 1));
-    return -(h - 1);
-  }
-  // Exact integer/dyadic evaluation via Conway's Cutcake formula:
-  // Actually let's use exact ShortGame for small cakes (w, h <= 6)
-  return 0;
-}
-
-function exactCakeShortGame(w: number, h: number, variant: string, memo = new Map<string, ShortGame>()): ShortGame | null {
+export function exactCakeShortGame(w: number, h: number, variant: string, memo = new Map<string, ShortGame>()): ShortGame | null {
   if (w * h > 20) return null;
   const key = `${variant}:${w}x${h}`;
   if (memo.has(key)) return memo.get(key)!;
@@ -65,14 +46,16 @@ function exactCakeShortGame(w: number, h: number, variant: string, memo = new Ma
   const R: ShortGame[] = [];
   if (variant === 'cutcake' || variant === 'baked-alaska') {
     for (let a = 1; a < w; a++) {
+      if (variant === 'baked-alaska' && (a === h || w - a === h)) continue;
       const g1 = exactCakeShortGame(a, h, variant, memo);
       const g2 = exactCakeShortGame(w - a, h, variant, memo);
-      if (g1 && g2) L.push(canonicalize({ L: [...g1.L, ...g2.L], R: [...g1.R, ...g2.R] }));
+      if (g1 && g2) L.push(canonicalize(addGames(g1, g2)));
     }
     for (let b = 1; b < h; b++) {
+      if (variant === 'baked-alaska' && (b === w || h - b === w)) continue;
       const g1 = exactCakeShortGame(w, b, variant, memo);
       const g2 = exactCakeShortGame(w, h - b, variant, memo);
-      if (g1 && g2) R.push(canonicalize({ L: [...g1.L, ...g2.L], R: [...g1.R, ...g2.R] }));
+      if (g1 && g2) R.push(canonicalize(addGames(g1, g2)));
     }
   }
   const c = canonicalize({ L, R });
@@ -510,12 +493,44 @@ export function CakeAndGridPolyEngine({
     const timer = setTimeout(() => {
       if (isDomino) {
         if (dominoMoves.length > 0) {
-          const mv = dominoMoves[0];
+          const opt = dominoMoves.find((m) => {
+            const r2 = m.orient === 'V' ? m.r + 1 : m.r;
+            const c2 = m.orient === 'H' ? m.c + 1 : m.c;
+            const tg = grid.map((rw) => [...rw]);
+            tg[m.r][m.c] = 'R';
+            tg[r2][c2] = 'R';
+            const v = evalSmallDominoGrid(tg);
+            if (!v) return false;
+            const oc = outcomeClass(v);
+            return oc === 'R' || oc === 'P';
+          });
+          const mv = opt ?? dominoMoves[0];
           placeDomino(mv.r, mv.c, mv.orient, false);
         }
       } else {
         const safeMoves = currentCakeMoves.filter((m) => !m.createsForbiddenSquare);
-        const chosen = safeMoves[0] ?? currentCakeMoves[0];
+        let optCakeMove = safeMoves[0];
+        if (cakes.length <= 3 && (variant === 'cutcake' || variant === 'baked-alaska')) {
+          const w = variant === 'cutcake' ? 'cutcake' : 'baked-alaska';
+          const winning = safeMoves.find((_, idx) => {
+            const cakeOptMoves: CakeRect[][] = [];
+            cakes.forEach((cake, ci) => {
+              for (let y = 1; y < cake.h; y++) {
+                if (w === 'baked-alaska' && (y === cake.w || cake.h - y === cake.w)) continue;
+                const nxt = [...cakes];
+                nxt.splice(ci, 1, { id: 'a', w: cake.w, h: y }, { id: 'b', w: cake.w, h: cake.h - y });
+                cakeOptMoves.push(nxt);
+              }
+            });
+            const cand = cakeOptMoves[idx];
+            const val = cand ? evalCakeSum(cand) : null;
+            if (!val) return false;
+            const oc = outcomeClass(val);
+            return oc === 'R' || oc === 'P';
+          });
+          if (winning) optCakeMove = winning;
+        }
+        const chosen = optCakeMove ?? currentCakeMoves[0];
         if (chosen) chosen.apply(false);
       }
     }, 380);
@@ -569,7 +584,7 @@ export function CakeAndGridPolyEngine({
     }
     const vals = cakes.map((c) => {
       const g = exactCakeShortGame(c.w, c.h, variant);
-      return `${c.w}×${c.h} ≈ ${g ? formatGame(g) : `cut-diff ${solveCutcakeValue(c.w, c.h)}`}`;
+      return `${c.w}×${c.h} ${g ? `= ${formatGame(g)}` : `(approx ${(c.h === 1 ? c.w - 1 : c.w === 1 ? -(c.h - 1) : c.w - c.h)})`}`;
     });
     return `Active cakes: ${vals.join('  +  ')}`;
   }, [isDomino, grid, rows, cols, variant, cakes]);

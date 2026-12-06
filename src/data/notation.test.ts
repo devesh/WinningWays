@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { CATALOG, GAME_BY_ID } from './catalog';
 import { ALL_TUTORIALS } from './tutorials';
 import {
@@ -7,6 +10,7 @@ import {
   tutorialStepText,
 } from './notationOrigins';
 import { THEOREM_ORIGINS } from './theoremOrigins';
+import { TutorialPanel } from '../components/TutorialPanel';
 
 const gameSteps = (gameId: string) => [
   ...ALL_TUTORIALS[gameId].howToPlay,
@@ -72,6 +76,64 @@ describe('notation is introduced once, explained, and linked thereafter', () => 
         expect(secondLinks).not.toContain(origin.id);
       }
     }
+  });
+
+  test('visibleText suppresses hidden-explanation chips and TutorialPanel SSR renders clean markup', () => {
+    const steps = ALL_TUTORIALS['seating-couples'].howToAnalyze;
+    const step = steps.find((s) => s.id === 'sc-s3')!;
+    expect(step).toBeDefined();
+
+    // `sc-s3` uses `{G^L | G^R}` (from cutcake) in its visible body
+    const hiddenOnlyStep = {
+      ...step,
+      title: 'Clean title',
+      body: 'No special symbol yet.',
+      socratic: {
+        ...step.socratic!,
+        question: 'Pick one:',
+        options: ['A', 'B'],
+        directExplanation: 'Recall `G^L` notation.',
+      },
+    };
+    const hiddenChips = findNotationOrigins(
+      hiddenOnlyStep,
+      'seating-couples',
+      [hiddenOnlyStep],
+      5,
+      'Clean title\nNo special symbol yet.\nPick one:\nA\nB'
+    ).map((o) => o.id);
+    expect(hiddenChips).not.toContain('left-right-options');
+
+    const revealedChips = findNotationOrigins(
+      hiddenOnlyStep,
+      'seating-couples',
+      [hiddenOnlyStep],
+      5,
+      tutorialStepText(hiddenOnlyStep)
+    ).map((o) => o.id);
+    expect(revealedChips).toContain('left-right-options');
+
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(TutorialPanel, {
+          mode: 'analyze',
+          gameId: 'seating-couples',
+          allGameSteps: steps,
+          steps,
+          currentStepIdx: steps.indexOf(step),
+          onStepChange: () => {},
+          lastMoveEvent: null,
+          onDemonstrateMove: () => {},
+          onCompleteTrack: () => {},
+          relatedGameIds: [],
+        })
+      )
+    );
+    expect(html).not.toContain('$<MathText');
+    expect(html).toContain('Notation');
+    expect(html).toContain('<sup>L</sup>');
   });
 });
 

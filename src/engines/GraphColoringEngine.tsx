@@ -140,33 +140,33 @@ export function GraphColoringEngine({
     [preset, turn, colors, isCol]
   );
 
-  // Exact CGT value for graphs <= 7 nodes
+  // Exact memoized CGT value solver for graphs <= 7 nodes
+  const solveSmallGraph = (c: Array<'L' | 'R' | null>, memo = new Map<string, ShortGame>()): ShortGame => {
+    const k = c.map((x) => x ?? '.').join('');
+    const cached = memo.get(k);
+    if (cached) return cached;
+    const L: ShortGame[] = [];
+    const R: ShortGame[] = [];
+    for (let i = 0; i < c.length; i++) {
+      if (isLegalNode(i, 'L', c)) {
+        const nc = [...c];
+        nc[i] = 'L';
+        L.push(solveSmallGraph(nc, memo));
+      }
+      if (isLegalNode(i, 'R', c)) {
+        const nc = [...c];
+        nc[i] = 'R';
+        R.push(solveSmallGraph(nc, memo));
+      }
+    }
+    const res = canonicalize({ L, R });
+    memo.set(k, res);
+    return res;
+  };
+
   const cgtValue = useMemo(() => {
     if (preset.nodes.length > 7) return null;
-    const memo = new Map<string, ShortGame>();
-    const solve = (c: Array<'L' | 'R' | null>): ShortGame => {
-      const k = c.map((x) => x ?? '.').join('');
-      const cached = memo.get(k);
-      if (cached) return cached;
-      const L: ShortGame[] = [];
-      const R: ShortGame[] = [];
-      for (let i = 0; i < c.length; i++) {
-        if (isLegalNode(i, 'L', c)) {
-          const nc = [...c];
-          nc[i] = 'L';
-          L.push(solve(nc));
-        }
-        if (isLegalNode(i, 'R', c)) {
-          const nc = [...c];
-          nc[i] = 'R';
-          R.push(solve(nc));
-        }
-      }
-      const res = canonicalize({ L, R });
-      memo.set(k, res);
-      return res;
-    };
-    return solve(colors);
+    return solveSmallGraph(colors);
   }, [preset, colors, isCol]);
 
   const thermograph = useMemo(() => (cgtValue ? computeThermograph(cgtValue) : null), [cgtValue]);
@@ -177,32 +177,16 @@ export function GraphColoringEngine({
     next[nodeId] = turn;
     let isOpt = true;
     if (byUser && preset.nodes.length <= 7) {
-      const evalNext = (c: Array<'L' | 'R' | null>): ShortGame => {
-        const L: ShortGame[] = [];
-        const R: ShortGame[] = [];
-        for (let i = 0; i < c.length; i++) {
-          if (isLegalNode(i, 'L', c)) {
-            const nc = [...c];
-            nc[i] = 'L';
-            L.push(evalNext(nc));
-          }
-          if (isLegalNode(i, 'R', c)) {
-            const nc = [...c];
-            nc[i] = 'R';
-            R.push(evalNext(nc));
-          }
-        }
-        return canonicalize({ L, R });
-      };
+      const memo = new Map<string, ShortGame>();
       const isWinningForPlayer = (oc: 'L' | 'R' | 'N' | 'P') =>
         turn === 'L' ? oc === 'L' || oc === 'P' : oc === 'R' || oc === 'P';
       const anyWin = legalNodes.some((nid) => {
         const tc = [...colors];
         tc[nid] = turn;
-        return isWinningForPlayer(outcomeClass(evalNext(tc)));
+        return isWinningForPlayer(outcomeClass(solveSmallGraph(tc, memo)));
       });
       if (anyWin) {
-        isOpt = isWinningForPlayer(outcomeClass(evalNext(next)));
+        isOpt = isWinningForPlayer(outcomeClass(solveSmallGraph(next, memo)));
       }
     }
     setHistory((h) => [...h, { colors, turn }]);
@@ -225,37 +209,32 @@ export function GraphColoringEngine({
   useEffect(() => {
     if (!vsAI || turn !== 'R' || legalNodes.length === 0 || makerOpen) return;
     const timer = setTimeout(() => {
-      claimNode(legalNodes[0], false);
+      if (preset.nodes.length <= 7) {
+        const memo = new Map<string, ShortGame>();
+        const winId = legalNodes.find((nid) => {
+          const tc = [...colors];
+          tc[nid] = 'R';
+          const oc = outcomeClass(solveSmallGraph(tc, memo));
+          return oc === 'R' || oc === 'P';
+        });
+        claimNode(winId ?? legalNodes[0], false);
+      } else {
+        claimNode(legalNodes[0], false);
+      }
     }, 360);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, legalNodes, makerOpen]);
+  }, [turn, vsAI, legalNodes, makerOpen, preset, colors, isCol]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
       lastDemoRef.current = demoTrigger;
       if (legalNodes.length > 0) {
         if (preset.nodes.length <= 7) {
-          const solveSmall = (c: Array<'L' | 'R' | null>): ShortGame => {
-            const L: ShortGame[] = [];
-            const R: ShortGame[] = [];
-            for (let i = 0; i < c.length; i++) {
-              if (isLegalNode(i, 'L', c)) {
-                const nc = [...c];
-                nc[i] = 'L';
-                L.push(solveSmall(nc));
-              }
-              if (isLegalNode(i, 'R', c)) {
-                const nc = [...c];
-                nc[i] = 'R';
-                R.push(solveSmall(nc));
-              }
-            }
-            return canonicalize({ L, R });
-          };
+          const memo = new Map<string, ShortGame>();
           const winId = legalNodes.find((nid) => {
             const tc = [...colors];
             tc[nid] = turn;
-            const oc = outcomeClass(solveSmall(tc));
+            const oc = outcomeClass(solveSmallGraph(tc, memo));
             return turn === 'L' ? oc === 'L' || oc === 'P' : oc === 'R' || oc === 'P';
           });
           claimNode(winId ?? legalNodes[0], true);

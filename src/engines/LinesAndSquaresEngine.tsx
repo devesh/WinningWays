@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
+import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 
 type Stone = 'L' | 'R' | null;
@@ -98,9 +99,9 @@ export function LinesAndSquaresEngine({
     Array.from({ length: 5 }, () => Array(5).fill(null))
   );
 
-  // Phutball state (9 cols x 11 rows: row 0 = Player 1 Goal, row 10 = Player 2 Goal)
-  const phutRows = 11;
-  const phutCols = 9;
+  // Phutball state (configurable odd grid: default 9 cols x 11 rows)
+  const [phutRows, setPhutRows] = useState(11);
+  const [phutCols, setPhutCols] = useState(9);
   const [ball, setBall] = useState<{ r: number; c: number }>({ r: 5, c: 4 });
   const [men, setMen] = useState<Set<string>>(new Set());
   const [phutMode, setPhutMode] = useState<'place' | 'jump'>('place');
@@ -109,6 +110,16 @@ export function LinesAndSquaresEngine({
   const [turn, setTurn] = useState<'L' | 'R'>('L');
   const [vsAI, setVsAI] = useState(true);
   const [winner, setWinner] = useState<string | null>(null);
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [preMoves, setPreMoves] = useState(4);
+  const [manCount, setManCount] = useState(6);
+  const [phutMakerTool, setPhutMakerTool] = useState<'man' | 'ball'>('man');
+  const customStartRef = useRef<
+    | { kind: 'mnk'; mode: '3x3' | '4x4' | 'qubic' | 'gomoku'; board: Stone[]; layers: Stone[][]; nextTurn: 'L' | 'R' }
+    | { kind: 'hex'; size: number; board: Stone[][]; nextTurn: 'L' | 'R' }
+    | { kind: 'phut'; rows: number; cols: number; ball: { r: number; c: number }; men: string[] }
+    | null
+  >(null);
   const [lastMnk, setLastMnk] = useState<{ idx: number; layer: number; seq: number } | null>(null);
   const [lastHex, setLastHex] = useState<{ r: number; c: number; seq: number } | null>(null);
   const [placedMan, setPlacedMan] = useState<{ r: number; c: number; seq: number } | null>(null);
@@ -139,14 +150,50 @@ export function LinesAndSquaresEngine({
     setPhutJumpAnim(null);
   };
 
-  const initVariant = (modeOverride?: '3x3' | '4x4' | 'qubic' | 'gomoku') => {
+  const countMnkTurn = (stones: Stone[]): 'L' | 'R' => {
+    const l = stones.filter((x) => x === 'L').length;
+    const r = stones.filter((x) => x === 'R').length;
+    return l > r ? 'R' : 'L';
+  };
+
+  const initVariant = (modeOverride?: '3x3' | '4x4' | 'qubic' | 'gomoku', useCustom = true) => {
     clearAnims();
+    const cust = useCustom ? customStartRef.current : null;
+    if (cust && variant === 'mnk' && cust.kind === 'mnk') {
+      setMnkMode(cust.mode);
+      setMnkBoard([...cust.board]);
+      setQubicLayers(cust.layers.map((l) => [...l]));
+      setTurn(cust.nextTurn);
+      setWinner(null);
+      return;
+    }
+    if (cust && variant === 'hex-bridgit' && cust.kind === 'hex') {
+      setHexSize(cust.size);
+      setHexBoard(cust.board.map((r) => [...r]));
+      setTurn(cust.nextTurn);
+      setWinner(null);
+      return;
+    }
+    if (cust && variant === 'phutball' && cust.kind === 'phut') {
+      setPhutRows(cust.rows);
+      setPhutCols(cust.cols);
+      setBall({ ...cust.ball });
+      setMen(new Set(cust.men));
+      setPhutMode('place');
+      setJumping(false);
+      setTurn('L');
+      setWinner(null);
+      return;
+    }
+
     const m = modeOverride ?? mnkMode;
     setMnkMode(m);
     const sz = m === '3x3' ? 3 : m === '4x4' ? 4 : m === 'gomoku' ? 9 : 3;
     setMnkBoard(Array(sz * sz).fill(null));
     setQubicLayers([Array(9).fill(null), Array(9).fill(null), Array(9).fill(null)]);
     setHexBoard(Array.from({ length: hexSize }, () => Array(hexSize).fill(null)));
+    setPhutRows(11);
+    setPhutCols(9);
     setBall((tutorialPreset?.ball as { r: number; c: number }) ?? { r: 5, c: 4 });
     setMen(new Set((tutorialPreset?.men as string[]) ?? ['4,4', '6,4']));
     setPhutMode('place');
@@ -156,7 +203,10 @@ export function LinesAndSquaresEngine({
   };
 
   useEffect(() => {
-    initVariant((tutorialPreset?.mnkMode as '3x3' | '4x4' | 'qubic' | 'gomoku') ?? '3x3');
+    setMakerOpen(false);
+    customStartRef.current = null;
+    setPhutMakerTool('man');
+    initVariant((tutorialPreset?.mnkMode as '3x3' | '4x4' | 'qubic' | 'gomoku') ?? '3x3', false);
   }, [game.id, tutorialPreset]);
 
   // MNK move
@@ -234,7 +284,7 @@ export function LinesAndSquaresEngine({
       }
     }
     return targets;
-  }, [variant, winner, ball, men]);
+  }, [variant, winner, ball, men, phutRows, phutCols]);
 
   const executePhutJump = (tgt: { r: number; c: number; jumped: string[] }, byUser: boolean) => {
     const nextMen = new Set(men);
@@ -253,13 +303,13 @@ export function LinesAndSquaresEngine({
     setMen(nextMen);
     setJumping(true);
     if (tgt.r === 0) setWinner('Left (Blue) kicks across Goal Line 0 and WINS!');
-    else if (tgt.r === phutRows - 1) setWinner('Right (Red) kicks across Goal Line 10 and WINS!');
+    else if (tgt.r === phutRows - 1) setWinner(`Right (Red) kicks across Goal Line ${phutRows - 1} and WINS!`);
     if (byUser && onMoveMade) onMoveMade({ action: 'jump', valid: true, isOptimal: true });
   };
 
   // AI response
   useEffect(() => {
-    if (!vsAI || turn !== 'R' || winner) return;
+    if (!vsAI || turn !== 'R' || winner || makerOpen) return;
     const timer = setTimeout(() => {
       if (variant === 'mnk') {
         if (mnkMode === 'qubic') {
@@ -305,7 +355,7 @@ export function LinesAndSquaresEngine({
       }
     }, 360);
     return () => clearTimeout(timer);
-  }, [turn, vsAI, winner, mnkBoard, qubicLayers, hexBoard, ball]);
+  }, [turn, vsAI, winner, mnkBoard, qubicLayers, hexBoard, ball, makerOpen]);
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -349,14 +399,20 @@ export function LinesAndSquaresEngine({
           variant === 'hex-bridgit'
             ? `Turn: ${turn === 'L' ? 'Blue (Connect Left ↔ Right)' : 'Red (Connect Top ↔ Bottom)'}`
             : variant === 'phutball'
-              ? `Turn: ${turn === 'L' ? 'Left (Goal: Top Row 0)' : 'Right (Goal: Bottom Row 10)'}`
+              ? `Turn: ${turn === 'L' ? 'Left (Goal: Top Row 0)' : `Right (Goal: Bottom Row ${phutRows - 1})`}`
               : `Turn: Player ${turn === 'L' ? '1 (X)' : '2 (O)'}`
         }
         turnColorClass={turn === 'L' ? 'text-[var(--left)]' : 'text-[var(--right)]'}
         winnerText={winner}
         vsAI={vsAI}
         onToggleAI={() => setVsAI((v) => !v)}
-        onReset={() => initVariant()}
+        onReset={() => initVariant(undefined, true)}
+        makerOpen={makerOpen}
+        onToggleMaker={() => {
+          setPhutMode('place');
+          setJumping(false);
+          setMakerOpen((v) => !v);
+        }}
         presets={
           variant === 'mnk'
             ? [
@@ -374,7 +430,9 @@ export function LinesAndSquaresEngine({
         }
         selectedPreset={variant === 'mnk' ? mnkMode : String(hexSize)}
         onSelectPreset={(id) => {
-          if (variant === 'mnk') initVariant(id as '3x3' | '4x4' | 'qubic' | 'gomoku');
+          customStartRef.current = null;
+          setMakerOpen(false);
+          if (variant === 'mnk') initVariant(id as '3x3' | '4x4' | 'qubic' | 'gomoku', false);
           else {
             clearAnims();
             const s = Number(id);
@@ -385,6 +443,317 @@ export function LinesAndSquaresEngine({
           }
         }}
       />
+
+      {makerOpen && (
+        <GameMakerPanel
+          title={
+            variant === 'mnk'
+              ? 'MNK / Qubic Position Builder'
+              : variant === 'hex-bridgit'
+                ? 'Hex Board Builder'
+                : 'Phutball Pitch Builder'
+          }
+          hint={
+            variant === 'mnk'
+              ? 'Click any cell below to cycle Empty → X → O → Empty, or scatter non-winning pre-moves.'
+              : variant === 'hex-bridgit'
+                ? 'Resize the rhombus or click any hex cell to cycle Empty → Blue → Red → Empty.'
+                : 'Resize the pitch, click empty cells to toggle Men, or switch to Place Ball mode.'
+          }
+          onRandomize={() => {
+            clearAnims();
+            setWinner(null);
+            if (variant === 'mnk') {
+              if (mnkMode === 'qubic') {
+                const layers = [Array(9).fill(null), Array(9).fill(null), Array(9).fill(null)] as Stone[][];
+                let placed = 0;
+                for (let tries = 0; tries < 200 && placed < preMoves; tries++) {
+                  const l = Math.floor(Math.random() * 3);
+                  const idx = Math.floor(Math.random() * 9);
+                  if (layers[l][idx] !== null) continue;
+                  const p: Stone = placed % 2 === 0 ? 'L' : 'R';
+                  layers[l][idx] = p;
+                  const winL = layers.some((ly) => checkLineWin(ly, 3, 3) !== null);
+                  if (winL) {
+                    layers[l][idx] = null;
+                  } else {
+                    placed++;
+                  }
+                }
+                const nextT = countMnkTurn(layers.flat());
+                customStartRef.current = { kind: 'mnk', mode: 'qubic', board: [], layers, nextTurn: nextT };
+                setQubicLayers(layers);
+                setTurn(nextT);
+              } else {
+                const n = mnkMode === '3x3' ? 3 : mnkMode === '4x4' ? 4 : 9;
+                const k = mnkMode === 'gomoku' ? 5 : n;
+                const b: Stone[] = Array(n * n).fill(null);
+                const maxMoves = Math.min(preMoves, b.length - 1);
+                let placed = 0;
+                for (let tries = 0; tries < 300 && placed < maxMoves; tries++) {
+                  const idx = Math.floor(Math.random() * b.length);
+                  if (b[idx] !== null) continue;
+                  b[idx] = placed % 2 === 0 ? 'L' : 'R';
+                  if (checkLineWin(b, n, k)) {
+                    b[idx] = null;
+                  } else {
+                    placed++;
+                  }
+                }
+                const nextT = countMnkTurn(b);
+                customStartRef.current = { kind: 'mnk', mode: mnkMode, board: b, layers: qubicLayers, nextTurn: nextT };
+                setMnkBoard(b);
+                setTurn(nextT);
+              }
+            } else if (variant === 'hex-bridgit') {
+              const b: Stone[][] = Array.from({ length: hexSize }, () => Array(hexSize).fill(null));
+              const maxM = Math.min(preMoves, hexSize * hexSize - 1);
+              let placed = 0;
+              for (let tries = 0; tries < 300 && placed < maxM; tries++) {
+                const r = Math.floor(Math.random() * hexSize);
+                const c = Math.floor(Math.random() * hexSize);
+                if (b[r][c] !== null) continue;
+                const p: Stone = placed % 2 === 0 ? 'L' : 'R';
+                b[r][c] = p;
+                if (checkHexWin(b, hexSize, p)) b[r][c] = null;
+                else placed++;
+              }
+              const nextT = countMnkTurn(b.flat());
+              customStartRef.current = { kind: 'hex', size: hexSize, board: b, nextTurn: nextT };
+              setHexBoard(b);
+              setTurn(nextT);
+            } else {
+              const nb = { r: 1 + Math.floor(Math.random() * (phutRows - 2)), c: Math.floor(Math.random() * phutCols) };
+              const nextMen = new Set<string>();
+              let tries = 0;
+              while (nextMen.size < manCount && tries < 200) {
+                tries++;
+                const r = 1 + Math.floor(Math.random() * (phutRows - 2));
+                const c = Math.floor(Math.random() * phutCols);
+                if (r === nb.r && c === nb.c) continue;
+                nextMen.add(`${r},${c}`);
+              }
+              const menArr = Array.from(nextMen);
+              customStartRef.current = { kind: 'phut', rows: phutRows, cols: phutCols, ball: nb, men: menArr };
+              setBall(nb);
+              setMen(nextMen);
+              setTurn('L');
+            }
+          }}
+          onClear={() => {
+            clearAnims();
+            setWinner(null);
+            setTurn('L');
+            if (variant === 'mnk') {
+              if (mnkMode === 'qubic') {
+                const layers = [Array(9).fill(null), Array(9).fill(null), Array(9).fill(null)] as Stone[][];
+                customStartRef.current = { kind: 'mnk', mode: 'qubic', board: [], layers, nextTurn: 'L' };
+                setQubicLayers(layers);
+              } else {
+                const n = mnkMode === '3x3' ? 3 : mnkMode === '4x4' ? 4 : 9;
+                const b: Stone[] = Array(n * n).fill(null);
+                customStartRef.current = { kind: 'mnk', mode: mnkMode, board: b, layers: qubicLayers, nextTurn: 'L' };
+                setMnkBoard(b);
+              }
+            } else if (variant === 'hex-bridgit') {
+              const b: Stone[][] = Array.from({ length: hexSize }, () => Array(hexSize).fill(null));
+              customStartRef.current = { kind: 'hex', size: hexSize, board: b, nextTurn: 'L' };
+              setHexBoard(b);
+            } else {
+              const nb = { r: Math.floor(phutRows / 2), c: Math.floor(phutCols / 2) };
+              customStartRef.current = { kind: 'phut', rows: phutRows, cols: phutCols, ball: nb, men: [] };
+              setBall(nb);
+              setMen(new Set());
+            }
+          }}
+          onDone={() => {
+            setWinner(null);
+            setJumping(false);
+            setPhutMode('place');
+            if (variant === 'mnk') {
+              const nextT = countMnkTurn(mnkMode === 'qubic' ? qubicLayers.flat() : mnkBoard);
+              customStartRef.current = {
+                kind: 'mnk',
+                mode: mnkMode,
+                board: [...mnkBoard],
+                layers: qubicLayers.map((l) => [...l]),
+                nextTurn: nextT,
+              };
+              setTurn(nextT);
+            } else if (variant === 'hex-bridgit') {
+              const nextT = countMnkTurn(hexBoard.flat());
+              customStartRef.current = { kind: 'hex', size: hexSize, board: hexBoard.map((r) => [...r]), nextTurn: nextT };
+              setTurn(nextT);
+            } else {
+              customStartRef.current = {
+                kind: 'phut',
+                rows: phutRows,
+                cols: phutCols,
+                ball: { ...ball },
+                men: Array.from(men),
+              };
+              setTurn('L');
+            }
+            setMakerOpen(false);
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            {variant === 'mnk' && (
+              <>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Board:</span>
+                  <select
+                    value={mnkMode}
+                    onChange={(e) => {
+                      customStartRef.current = null;
+                      initVariant(e.target.value as '3x3' | '4x4' | 'qubic' | 'gomoku', false);
+                    }}
+                    className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--surface)]"
+                  >
+                    <option value="3x3">3×3 Tic-Tac-Toe</option>
+                    <option value="4x4">4×4 Draw</option>
+                    <option value="qubic">3×3×3 Qubic</option>
+                    <option value="gomoku">9×9 Go-Moku</option>
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Random Pre-moves ({preMoves}):</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={12}
+                    value={preMoves}
+                    onChange={(e) => setPreMoves(Number(e.target.value))}
+                    className="w-24"
+                  />
+                </label>
+              </>
+            )}
+
+            {variant === 'hex-bridgit' && (
+              <>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Hex Size ({hexSize}×{hexSize}):</span>
+                  <input
+                    type="range"
+                    min={3}
+                    max={9}
+                    value={hexSize}
+                    onChange={(e) => {
+                      const s = Number(e.target.value);
+                      const resized: Stone[][] = Array.from({ length: s }, (_, r) =>
+                        Array.from({ length: s }, (_, c) => hexBoard[r]?.[c] ?? null)
+                      );
+                      const nextT = countMnkTurn(resized.flat());
+                      customStartRef.current = { kind: 'hex', size: s, board: resized, nextTurn: nextT };
+                      setHexSize(s);
+                      setHexBoard(resized);
+                      setTurn(nextT);
+                      setWinner(null);
+                    }}
+                    className="w-24"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Random Pre-moves ({preMoves}):</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    value={Math.min(10, preMoves)}
+                    onChange={(e) => setPreMoves(Number(e.target.value))}
+                    className="w-24"
+                  />
+                </label>
+              </>
+            )}
+
+            {variant === 'phutball' && (
+              <>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Rows ({phutRows}):</span>
+                  <input
+                    type="range"
+                    min={7}
+                    max={15}
+                    step={2}
+                    value={phutRows}
+                    onChange={(e) => {
+                      const nr = Number(e.target.value);
+                      const nb = {
+                        r: Math.max(1, Math.min(nr - 2, ball.r)),
+                        c: Math.max(0, Math.min(phutCols - 1, ball.c)),
+                      };
+                      const keptMen = Array.from(men).filter((k) => {
+                        const [mr, mc] = k.split(',').map(Number);
+                        return mr >= 0 && mr < nr && mc >= 0 && mc < phutCols && !(mr === nb.r && mc === nb.c);
+                      });
+                      setPhutRows(nr);
+                      setBall(nb);
+                      setMen(new Set(keptMen));
+                      customStartRef.current = { kind: 'phut', rows: nr, cols: phutCols, ball: nb, men: keptMen };
+                    }}
+                    className="w-20"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Cols ({phutCols}):</span>
+                  <input
+                    type="range"
+                    min={5}
+                    max={13}
+                    step={2}
+                    value={phutCols}
+                    onChange={(e) => {
+                      const nc = Number(e.target.value);
+                      const nb = {
+                        r: Math.max(1, Math.min(phutRows - 2, ball.r)),
+                        c: Math.max(0, Math.min(nc - 1, ball.c)),
+                      };
+                      const keptMen = Array.from(men).filter((k) => {
+                        const [mr, mc] = k.split(',').map(Number);
+                        return mr >= 0 && mr < phutRows && mc >= 0 && mc < nc && !(mr === nb.r && mc === nb.c);
+                      });
+                      setPhutCols(nc);
+                      setBall(nb);
+                      setMen(new Set(keptMen));
+                      customStartRef.current = { kind: 'phut', rows: phutRows, cols: nc, ball: nb, men: keptMen };
+                    }}
+                    className="w-20"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[var(--ink-muted)]">Random Men ({manCount}):</span>
+                  <input
+                    type="range"
+                    min={2}
+                    max={12}
+                    value={manCount}
+                    onChange={(e) => setManCount(Number(e.target.value))}
+                    className="w-20"
+                  />
+                </label>
+                <div className="inline-flex rounded border border-[var(--border)] overflow-hidden">
+                  {(['man', 'ball'] as const).map((tool) => (
+                    <button
+                      key={tool}
+                      type="button"
+                      onClick={() => setPhutMakerTool(tool)}
+                      className={`px-2 py-0.5 capitalize ${
+                        phutMakerTool === tool
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-[var(--surface)] text-[var(--ink)]'
+                      }`}
+                    >
+                      {tool === 'man' ? 'Toggle Men' : 'Place Ball'}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </GameMakerPanel>
+      )}
 
       {variant === 'mnk' && (
         <div className="panel-subtle p-4 flex flex-col items-center gap-4">
@@ -400,7 +769,22 @@ export function LinesAndSquaresEngine({
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => playMnk(idx, lIdx, true)}
+                          onClick={() => {
+                            if (makerOpen) {
+                              const nxt = qubicLayers.map((ly, li) =>
+                                li === lIdx
+                                  ? ly.map((c, i) => (i === idx ? (c === null ? 'L' : c === 'L' ? 'R' : null) : c))
+                                  : [...ly]
+                              );
+                              const nextT = countMnkTurn(nxt.flat());
+                              customStartRef.current = { kind: 'mnk', mode: 'qubic', board: [], layers: nxt, nextTurn: nextT };
+                              setQubicLayers(nxt);
+                              setTurn(nextT);
+                              setWinner(null);
+                              return;
+                            }
+                            playMnk(idx, lIdx, true);
+                          }}
                           className={`w-11 h-11 rounded border font-bold text-base transition-colors ${
                             v === 'L'
                               ? 'bg-blue-600 text-white border-blue-800'
@@ -441,7 +825,20 @@ export function LinesAndSquaresEngine({
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => playMnk(idx, 0, true)}
+                        onClick={() => {
+                          if (makerOpen) {
+                            const nxt = mnkBoard.map((c, i) =>
+                              i === idx ? (c === null ? 'L' : c === 'L' ? 'R' : null) : c
+                            );
+                            const nextT = countMnkTurn(nxt);
+                            customStartRef.current = { kind: 'mnk', mode: mnkMode, board: nxt, layers: qubicLayers, nextTurn: nextT };
+                            setMnkBoard(nxt);
+                            setTurn(nextT);
+                            setWinner(null);
+                            return;
+                          }
+                          playMnk(idx, 0, true);
+                        }}
                         className={`${cellSz} rounded-lg border-2 font-bold flex items-center justify-center transition-colors ${
                           v === 'L'
                             ? 'bg-blue-600 text-white border-blue-800'
@@ -496,7 +893,22 @@ export function LinesAndSquaresEngine({
                   <polygon
                     key={isRecentHex ? `hex-${r}-${c}-${lastHex?.seq}` : `hex-${r}-${c}`}
                     points={pts}
-                    onClick={() => playHex(r, c, true)}
+                    onClick={() => {
+                      if (makerOpen) {
+                        const nxt = hexBoard.map((rw, ri) =>
+                          ri === r
+                            ? rw.map((v, ci) => (ci === c ? (v === null ? 'L' : v === 'L' ? 'R' : null) : v))
+                            : [...rw]
+                        );
+                        const nextT = countMnkTurn(nxt.flat());
+                        customStartRef.current = { kind: 'hex', size: hexSize, board: nxt, nextTurn: nextT };
+                        setHexBoard(nxt);
+                        setTurn(nextT);
+                        setWinner(null);
+                        return;
+                      }
+                      playHex(r, c, true);
+                    }}
                     fill={val === 'L' ? '#2563eb' : val === 'R' ? '#dc2626' : 'var(--surface)'}
                     stroke={
                       r === 0 || r === hexSize - 1
@@ -581,6 +993,38 @@ export function LinesAndSquaresEngine({
                     key={`${r}-${c}`}
                     type="button"
                     onClick={() => {
+                      if (makerOpen) {
+                        const key = `${r},${c}`;
+                        if (phutMakerTool === 'ball') {
+                          if (r === 0 || r === phutRows - 1) return;
+                          const nextMen = new Set(men);
+                          nextMen.delete(key);
+                          const nb = { r, c };
+                          customStartRef.current = {
+                            kind: 'phut',
+                            rows: phutRows,
+                            cols: phutCols,
+                            ball: nb,
+                            men: Array.from(nextMen),
+                          };
+                          setBall(nb);
+                          setMen(nextMen);
+                        } else {
+                          if (isBall) return;
+                          const nextMen = new Set(men);
+                          if (nextMen.has(key)) nextMen.delete(key);
+                          else nextMen.add(key);
+                          customStartRef.current = {
+                            kind: 'phut',
+                            rows: phutRows,
+                            cols: phutCols,
+                            ball: { ...ball },
+                            men: Array.from(nextMen),
+                          };
+                          setMen(nextMen);
+                        }
+                        return;
+                      }
                       if (winner) return;
                       if (phutMode === 'jump' && jumpTgt) {
                         executePhutJump(jumpTgt, true);

@@ -95,7 +95,7 @@ const SOLITAIRE_PRESETS = [
   { id: 'fools', label: "Fool's Solitaire (6-move end)" },
 ];
 
-const SOLDIER_PRESETS: Array<{ id: string; label: string; targetRow: number; pegs: Array<[number, number]> }> = [
+export const SOLDIER_PRESETS: Array<{ id: string; label: string; targetRow: number; pegs: Array<[number, number]> }> = [
   {
     id: 'row2',
     label: 'Reach Row 2 (4 soldiers)',
@@ -106,18 +106,16 @@ const SOLDIER_PRESETS: Array<{ id: string; label: string; targetRow: number; peg
     id: 'row3',
     label: 'Reach Row 3 (8 soldiers)',
     targetRow: 3,
-    pegs: [[0, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1], [-2, 0], [-2, 1]],
+    pegs: [[0, -2], [0, -1], [0, 0], [-1, 0], [0, 1], [-1, 1], [0, 2], [-1, 2]],
   },
   {
     id: 'row4',
     label: 'Reach Row 4 (20 soldiers)',
     targetRow: 4,
     pegs: [
-      [0, -2], [0, -1], [0, 0], [0, 1], [0, 2],
-      [-1, -2], [-1, -1], [-1, 0], [-1, 1], [-1, 2],
-      [-2, -2], [-2, -1], [-2, 0], [-2, 1], [-2, 2],
-      [-3, -1], [-3, 0], [-3, 1],
-      [-4, 0], [-4, -1],
+      [0, -2], [0, -1], [0, 0], [-1, 0], [0, 1], [-1, 1], [0, 2], [-1, 2],
+      [-2, 0], [-3, 0], [-1, -1], [-2, -1], [-1, -2], [-2, -2],
+      [0, 3], [0, 4], [-2, 1], [-3, 1], [-2, 2], [-2, 3],
     ],
   },
   {

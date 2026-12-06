@@ -19,6 +19,7 @@ import {
 import {
   findOctalWinningMove,
   findWelterWinningMove,
+  misereNimGenus,
   nimMul,
   nimSum,
   solveLoopyImpartial,
@@ -37,6 +38,8 @@ import {
   findSylverWinningMove,
   pegSolitaireInvariants,
 } from './specialized';
+import { exactCakeShortGame } from '../engines/CakeAndGridPolyEngine';
+import { SOLDIER_PRESETS } from '../engines/PegSolitaireEngine';
 
 describe('CGT Surreal Numbers & Canonical Forms', () => {
   test('Conway Simplicity Rule produces simplest dyadic rational', () => {
@@ -68,6 +71,14 @@ describe('CGT Surreal Numbers & Canonical Forms', () => {
     const tiny1 = parseGameExpr('+_1');
     const miny1 = parseGameExpr('-_1');
     expect(formatGame(addGames(tiny1, miny1))).toBe('0');
+
+    // Unicode minus, switches, and safety guards in parseGameExpr
+    expect(formatGame(parseGameExpr('−1/2'))).toBe('-1/2');
+    expect(formatGame(parseGameExpr('±2'))).toBe(formatGame(parseGameExpr('{2 | -2}')));
+    expect(formatGame(parseGameExpr('{2 | −2}'))).toBe('{2 | -2}');
+    expect(() => parseGameExpr('1/2 ^')).toThrow();
+    expect(() => parseGameExpr('*20')).toThrow();
+    expect(() => parseGameExpr('1/128')).toThrow();
   });
 
   test('Thermographs compute exact temperature and mean value', () => {
@@ -178,6 +189,176 @@ describe('Specialized Winning Ways Solvers', () => {
     expect(evaluateGreenHackenbush(nodes, edges)).toBe(1);
     const general = evaluateHackenbushGraph(nodes, edges);
     expect(general && formatGame(general)).toBe(formatGame(nimber(1)));
+  });
+
+  test('Misère Nim genus matches Conway Ch. 13 values', () => {
+    expect(misereNimGenus([3, 4, 5])).toEqual({
+      normalG: 2,
+      misereWin: true,
+      genus: '2^{20}',
+    });
+    expect(misereNimGenus([3, 1, 1])).toEqual({
+      normalG: 3,
+      misereWin: true,
+      genus: '3^{31}',
+    });
+    expect(misereNimGenus([1, 1])).toEqual({
+      normalG: 0,
+      misereWin: true,
+      genus: '0^{120}',
+    });
+    expect(misereNimGenus([1, 1, 1])).toEqual({
+      normalG: 1,
+      misereWin: false,
+      genus: '1^{031}',
+    });
+  });
+
+  test('exactCakeShortGame evaluates Cutcake and Baked Alaska positions', () => {
+    const cc22 = exactCakeShortGame(2, 2, 'cutcake');
+    expect(cc22 && formatGame(cc22)).toBe('0');
+    const cc42 = exactCakeShortGame(4, 2, 'cutcake');
+    expect(cc42 && formatGame(cc42)).toBe('1');
+
+    const ba43 = exactCakeShortGame(4, 3, 'baked-alaska');
+    expect(ba43 && formatGame(ba43)).toBe('{2 | 1}');
+    expect(ba43 && outcomeClass(ba43)).toBe('L');
+
+    const ba23 = exactCakeShortGame(2, 3, 'baked-alaska');
+    expect(ba23 && formatGame(ba23)).toBe('1');
+    const ba21 = exactCakeShortGame(2, 1, 'baked-alaska');
+    expect(ba21 && formatGame(ba21)).toBe('0');
+  });
+
+  test('Green Hackenbush cycle fusion matches brute-force mex over 200 random graphs', () => {
+    let seed = 0x5eed2026;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const randInt = (n: number) => Math.floor(rand() * n);
+
+    const bruteForce = (
+      nodes: Array<{ id: string; grounded?: boolean }>,
+      edges: Array<{ id: string; u: string; v: string }>
+    ): number => {
+      const m = edges.length;
+      const groundedIds = new Set(nodes.filter((n) => n.grounded).map((n) => n.id));
+      const prune = (mask: number): number => {
+        const reach = new Set(groundedIds);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (let i = 0; i < m; i++) {
+            if (!(mask & (1 << i))) continue;
+            const { u, v } = edges[i];
+            if (reach.has(u) && !reach.has(v)) {
+              reach.add(v);
+              changed = true;
+            } else if (reach.has(v) && !reach.has(u)) {
+              reach.add(u);
+              changed = true;
+            }
+          }
+        }
+        let live = 0;
+        for (let i = 0; i < m; i++) {
+          if ((mask & (1 << i)) && reach.has(edges[i].u) && reach.has(edges[i].v)) {
+            live |= 1 << i;
+          }
+        }
+        return live;
+      };
+
+      const memo = new Map<number, number>();
+      const solve = (mask: number): number => {
+        const live = prune(mask);
+        if (live === 0) return 0;
+        const cached = memo.get(live);
+        if (cached !== undefined) return cached;
+        const seen = new Set<number>();
+        for (let i = 0; i < m; i++) {
+          if (live & (1 << i)) seen.add(solve(live & ~(1 << i)));
+        }
+        let g = 0;
+        while (seen.has(g)) g++;
+        memo.set(live, g);
+        return g;
+      };
+      return solve((1 << m) - 1);
+    };
+
+    for (let trial = 0; trial < 200; trial++) {
+      const nVerts = 2 + randInt(5); // 2..6 nodes (node 0 grounded; optional extra ground node)
+      const nEdges = 1 + randInt(7); // 1..7 edges including cycles, multi-edges, self-loops
+      const extraGround = rand() < 0.25 && nVerts > 2 ? 1 : -1;
+      const nodes = Array.from({ length: nVerts }, (_, idx) => ({
+        id: `n${idx}`,
+        x: idx * 20,
+        y: idx === 0 || idx === extraGround ? 200 : 100,
+        grounded: idx === 0 || idx === extraGround,
+      }));
+      const edges = Array.from({ length: nEdges }, (_, idx) => ({
+        id: `e${idx}`,
+        u: `n${randInt(nVerts)}`,
+        v: `n${randInt(nVerts)}`,
+        color: 'G' as const,
+      }));
+      expect(evaluateGreenHackenbush(nodes, edges)).toBe(bruteForce(nodes, edges));
+    }
+  });
+
+  test('SOLDIER_PRESETS satisfy Pagoda feasibility and valid forward jumps', () => {
+    const verifyForwardSequence = (
+      startPegs: Array<[number, number]>,
+      moves: Array<[number, number, number, number]>,
+      targetRow: number
+    ) => {
+      const board = new Set(startPegs.map(([r, c]) => `${r},${c}`));
+      for (const [r1, c1, r2, c2] of moves) {
+        expect(Math.abs(r2 - r1) + Math.abs(c2 - c1)).toBe(2);
+        expect((r1 === r2 && Math.abs(c2 - c1) === 2) || (c1 === c2 && Math.abs(r2 - r1) === 2)).toBe(true);
+        const mr = (r1 + r2) / 2;
+        const mc = (c1 + c2) / 2;
+        expect(board.has(`${r1},${c1}`)).toBe(true);
+        expect(board.has(`${mr},${mc}`)).toBe(true);
+        expect(board.has(`${r2},${c2}`)).toBe(false);
+        board.delete(`${r1},${c1}`);
+        board.delete(`${mr},${mc}`);
+        board.add(`${r2},${c2}`);
+      }
+      expect(board.has(`${targetRow},0`)).toBe(true);
+    };
+
+    for (const id of ['row2', 'row3', 'row4']) {
+      const preset = SOLDIER_PRESETS.find((p) => p.id === id)!;
+      expect(preset).toBeDefined();
+      const pagoda = conwaySoldiersPagoda(
+        preset.pegs.map(([r, c]) => ({ r, c })),
+        preset.targetRow,
+        0
+      );
+      expect(pagoda).toBeGreaterThanOrEqual(1 - 1e-9);
+    }
+
+    const row2 = SOLDIER_PRESETS.find((p) => p.id === 'row2')!;
+    verifyForwardSequence(row2.pegs, [[-1, 0, 1, 0], [0, -2, 0, 0], [0, 0, 2, 0]], 2);
+
+    const row3 = SOLDIER_PRESETS.find((p) => p.id === 'row3')!;
+    verifyForwardSequence(
+      row3.pegs,
+      [[-1, 0, 1, 0], [0, -2, 0, 0], [-1, 1, 1, 1], [-1, 2, 1, 2], [0, 0, 2, 0], [1, 2, 1, 0], [1, 0, 3, 0]],
+      3
+    );
+
+    const row5 = SOLDIER_PRESETS.find((p) => p.id === 'row5')!;
+    expect(
+      conwaySoldiersPagoda(
+        row5.pegs.map(([r, c]) => ({ r, c })),
+        row5.targetRow,
+        0
+      )
+    ).toBeLessThan(1);
   });
 
   test('Sylver Coinage Frobenius calculation', () => {

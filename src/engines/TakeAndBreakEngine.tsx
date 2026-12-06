@@ -5,6 +5,7 @@ import {
   mex,
   misereNimGenus,
   nimSum,
+  parseOctalCode,
   solveMisereNim,
   solveOctal,
 } from '../math/impartial';
@@ -44,6 +45,21 @@ function computeDimOrPrimGrundy(mode: 'dim' | 'prim', maxN: number): number[] {
     g.push(mex(reach));
   }
   return g;
+}
+
+function hasLegalOctalMove(code: string, arr: number[]): boolean {
+  const { digits } = parseOctalCode(code);
+  for (const h of arr) {
+    if (h <= 0) continue;
+    for (let k = 1; k <= Math.min(h, digits.length); k++) {
+      const mask = digits[k - 1];
+      const rem = h - k;
+      if (rem === 0 && (mask & 1) !== 0) return true;
+      if (rem > 0 && (mask & 2) !== 0) return true;
+      if (rem > 1 && (mask & 4) !== 0) return true;
+    }
+  }
+  return false;
 }
 
 export function TakeAndBreakEngine({
@@ -148,7 +164,9 @@ export function TakeAndBreakEngine({
     const maxN = Math.max(20, ...heaps, 16);
     if (isPinRow) return solveOctal(octalCode, maxN).grundy;
     if (variant === 'rims-rayles') {
-      return solveOctal(rimsRaylesMode === 'rayles' ? '.77' : '.7', maxN).grundy;
+      return rimsRaylesMode === 'rayles'
+        ? solveOctal('.77', maxN).grundy
+        : Array.from({ length: maxN + 1 }, (_, i) => i);
     }
     if (variant === 'subtraction') {
       const g = [0];
@@ -245,11 +263,9 @@ export function TakeAndBreakEngine({
     if (!emptyNow) {
       if (variant === 'grundy') anyLegal = cleaned.some((h) => h >= 3);
       else if (variant === 'subtraction') anyLegal = cleaned.some((h) => subSet.some((s) => h >= s));
-      else if (isPinRow) {
-        anyLegal = cleaned.some((h) => {
-          if (octalCode === '.07') return h >= 2;
-          return h >= 1;
-        });
+      else if (isPinRow) anyLegal = hasLegalOctalMove(octalCode, cleaned);
+      else if (variant === 'rims-rayles' && rimsRaylesMode === 'rayles') {
+        anyLegal = hasLegalOctalMove('.77', cleaned);
       }
     }
 
@@ -289,14 +305,15 @@ export function TakeAndBreakEngine({
           commitHeaps(nxt, `Heap ${heapIndex + 1} → ${newSize}`, false, true);
         };
       }
-    } else if (isPinRow) {
-      const om = findOctalWinningMove(octalCode, heaps);
+    } else if (isPinRow || (variant === 'rims-rayles' && rimsRaylesMode === 'rayles')) {
+      const activeCode = isPinRow ? octalCode : '.77';
+      const om = findOctalWinningMove(activeCode, heaps);
       if (om) {
         return () => {
           const nxt = [...heaps];
           const parts = [om.splitLeft, om.splitRight].filter((x) => x > 0);
           nxt.splice(om.heapIndex, 1, ...parts);
-          commitHeaps(nxt, `Knocked ${om.removeCount} pin(s)`, false, true);
+          commitHeaps(nxt, `Removed ${om.removeCount}`, false, true);
         };
       }
     } else if (variant === 'nim' || variant === 'poker-nim') {
@@ -361,14 +378,33 @@ export function TakeAndBreakEngine({
             commitHeaps(nxt, `Take ${d} from ${h}`, false, currentNimber === 0);
           };
         }
-      } else if (isPinRow) {
-        const minK = octalCode === '.07' ? 2 : 1;
-        if (h >= minK) {
-          return () => {
-            const nxt = [...heaps];
-            nxt[i] = h - minK;
-            commitHeaps(nxt, `Remove ${minK} from row ${i + 1}`, false, currentNimber === 0);
-          };
+      } else if (isPinRow || (variant === 'rims-rayles' && rimsRaylesMode === 'rayles')) {
+        const activeCode = isPinRow ? octalCode : '.77';
+        const { digits } = parseOctalCode(activeCode);
+        for (let k = 1; k <= Math.min(h, digits.length); k++) {
+          const mask = digits[k - 1];
+          const rem = h - k;
+          if (rem === 0 && (mask & 1) !== 0) {
+            return () => {
+              const nxt = [...heaps];
+              nxt[i] = 0;
+              commitHeaps(nxt, `Removed ${k} from heap ${i + 1}`, false, currentNimber === 0);
+            };
+          }
+          if (rem > 0 && (mask & 2) !== 0) {
+            return () => {
+              const nxt = [...heaps];
+              nxt[i] = rem;
+              commitHeaps(nxt, `Removed ${k} from heap ${i + 1}`, false, currentNimber === 0);
+            };
+          }
+          if (rem > 1 && (mask & 4) !== 0) {
+            return () => {
+              const nxt = [...heaps];
+              nxt.splice(i, 1, 1, rem - 1);
+              commitHeaps(nxt, `Removed ${k} & split ${h} → 1+${rem - 1}`, false, currentNimber === 0);
+            };
+          }
         }
       } else {
         return () => {
@@ -976,10 +1012,55 @@ export function TakeAndBreakEngine({
                       </div>
                     )}
 
+                    {variant === 'rims-rayles' && rimsRaylesMode === 'rayles' && (
+                      <>
+                        {[1, 2]
+                          .filter((k) => k <= h)
+                          .flatMap((k) => {
+                            const rem = h - k;
+                            const btns = [
+                              <button
+                                key={`ray-take-${k}`}
+                                type="button"
+                                onClick={() => {
+                                  const nxt = [...heaps];
+                                  nxt[hIdx] = rem;
+                                  commitHeaps(nxt, `Rayles loop through ${k} adjacent dot(s) in region ${hIdx + 1} (${h} → ${rem})`, true);
+                                }}
+                                className="btn-secondary text-[11px] px-2 py-0.5"
+                              >
+                                -{k} → {rem}
+                              </button>,
+                            ];
+                            for (let a = 1; a <= Math.floor(rem / 2); a++) {
+                              btns.push(
+                                <button
+                                  key={`ray-split-${k}-${a}`}
+                                  type="button"
+                                  onClick={() => {
+                                    const nxt = [...heaps];
+                                    nxt.splice(hIdx, 1, a, rem - a);
+                                    commitHeaps(
+                                      nxt,
+                                      `Rayles split ${h} (-${k}) → ${a}+${rem - a}`,
+                                      true
+                                    );
+                                  }}
+                                  className="text-[11px] px-2 py-0.5 rounded bg-blue-50 border border-blue-300 text-blue-800 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-200"
+                                >
+                                  -{k} → {a}+{rem - a}
+                                </button>
+                              );
+                            }
+                            return btns;
+                          })}
+                      </>
+                    )}
+
                     {(variant === 'nim' ||
                       variant === 'poker-nim' ||
                       variant === 'lasker' ||
-                      variant === 'rims-rayles' ||
+                      (variant === 'rims-rayles' && rimsRaylesMode === 'rims') ||
                       isMisere) && (
                       <>
                         {Array.from({ length: h }, (_, newSize) => (

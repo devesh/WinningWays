@@ -10,7 +10,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Because every jump touches ALL THREE color classes (`removing 1 from two colors and adding 1 to the third`), how do the three color counts `(c₀, c₁, c₂) mod 2` change on EVERY turn — and why does Central Solitaire (`32 pegs, missing (3,3)`) trap the final single peg?',
         options: [
-          'Every jump flips ALL THREE parities `(c₀, c₁, c₂)` mod 2 simultaneously! Thus single-peg endings (`one 1, two 0s`) MUST match the starting parity — restricting the final peg of Central Solitaire strictly to `{center (3,3)}` or the `4` edge-centers (`0,3; 6,3; 3,0; 3,6`)!',
+          'Every jump flips ALL THREE parities `(c₀, c₁, c₂)` mod 2 simultaneously',
           'Color parities stay completely unchanged (`0, 0, 0`)',
           'Any of the 33 holes can host the final peg',
         ],
@@ -19,12 +19,27 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Intersecting both `(r+c) mod 3` AND `(r−c) mod 3` partitions the 33 holes into Reiss classes: any single surviving peg must match Central Solitaire’s starting parity class (`only 5 symmetric holes out of 33`)!',
         followUp: {
           prompt: 'When a peg at residue class `0` jumps over class `1` into empty class `2`, which of the three class counts `(c₀, c₁, c₂)` change by `±1 (flipping odd/even parity)`?',
-          options: ['Only two of them', 'ALL THREE (`c₀ − 1`, `c₁ − 1`, `c₂ + 1` — every parity flips mod 2!)'],
+          options: ['Only two of them', 'ALL THREE'],
           correctIndex: 1,
           correctFeedback: 'Flipping all 3 mod-2 parities (`a, b, c → a+1, b+1, c+1`) keeps `(a − b, b − c) mod 2` invariant forever!',
         },
         directExplanation:
           'Every orthogonal jump flips all three mod-3 diagonal parity bits simultaneously (`±1` across `0, 1, 2`), restricting single-peg finishes from Central Solitaire (`missing (3,3)`) strictly to `(3,3)` or the 4 edge centers `(0,3), (6,3), (3,0), (3,6)`.',
+        followUpsByOption: {
+          1: {
+            prompt: 'Every jump deletes two pegs (colors `a, b`) and adds one peg (color `c`). Does each count change by 0 or ±1?',
+            options: ['Each of the 3 colors changes by ±1, flipping all 3 parities mod 2', 'None of them change'],
+            correctIndex: 0,
+            correctFeedback: 'Since every color count changes by ±1, all 3 parities flip on every move!',
+          },
+          2: {
+            prompt: 'Check the parities `(c₀, c₁, c₂) mod 2` of Central Solitaire: starting from `(0, 1, 1)` (missing `(3,3)` in class 0?), wait — can a single final peg in class 1 match a finish in class 0?',
+            options: ['No — changing color class flips the invariant difference `(a − b) mod 2`', 'Yes — any class can win'],
+            correctIndex: 0,
+            correctFeedback: 'Reiss parity allows single-peg finishes only in the center `(3,3)` or the 4 edge-centers!',
+          },
+        },
+        postCheck: { prompt: 'How many pegs are removed net on every single Peg Solitaire jump?', numeric: { answer: 1, unit: 'peg' }, explanation: 'Each jump removes 2 pegs and places 1 peg: net change = −1 peg.' },
         discoveredTakeaway: 'Reiss 3-Color Theorem: each jump flips ALL 3 mod-3 class parities; Central Solitaire finishes ONLY at `(3,3)` or 4 edge-centers!',
       },
     },
@@ -38,19 +53,24 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'Total Pagoda Value strictly increases each jump',
           'Pagoda values measure only peg count',
-          'The Total Pagoda Value `Σ w` can **NEVER INCREASE**! So if `Target > Start Pagoda`, the goal is 100% IMPOSSIBLE regardless of moves!',
+          'Sum `Σ w` never increases',
         ],
         correctIndex: 2,
         correctExplanation:
           '`w(C) − w(A) − w(B) ≤ 0` guarantees total Pagoda sum monotonically **non-increases** (`Monovariant`) — ruling out edge-clearing traps and half-plane goals in one line of arithmetic!',
         followUp: {
           prompt: 'Suppose jumping peg `A` (weight `1`) over `B` (weight `1`) to `C` (weight `2`) yields change `2 − 1 − 1 = 0`, and every other jump gives `≤ 0`. Can the sum EVER rise from `12` up to `13`?',
-          options: ['Yes, after 5 jumps', 'Never (`Δ ≤ 0` on every possible jump — non-increasing monovariant!)'],
+          options: ['Yes, after 5 jumps', 'Never'],
           correctIndex: 1,
           correctFeedback: 'A non-increasing Pagoda function acts like conservation/entropy: any target requiring more weight than you start with is provably impossible!',
         },
         directExplanation:
           'Any weighting obeying `w(A) + w(B) ≥ w(C)` on all triples `A,B,C` prevents `Σ w` from ever increasing, proving impossibility whenever `w(target) > Σ w(start)`.',
+        postCheck: {
+          prompt: 'Start with 4 pegs at Pagoda weights 4, 3, 2, and 2. What is the maximum possible Pagoda sum Σ w reachable after any sequence of legal jumps?',
+          numeric: { answer: 11 },
+          explanation: 'Initial Σ w = 4 + 3 + 2 + 2 = 11, and Σ w never increases on legal jumps, so it can never exceed 11.',
+        },
         discoveredTakeaway: 'Pagoda Invariant: `w(A) + w(B) ≥ w(C)` ⇒ `Σ w` NEVER increases (`proving impossible finishes`)!',
       },
     },
@@ -63,7 +83,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'Can the 5-peg Plus (`Pagoda = 12`) finish with ONE single peg standing at the **CENTER `(3, 3)` (`w = 4 ≤ 12`)**? Since `(3, 3)` and all four orthogonally adjacent holes start occupied, how must Plus begin?',
         options: [
           'Pagoda drops below `4` immediately',
-          'By jumping center `(3, 3)` outward over `(3, 2)` onto `(3, 1)` (`weight 4+2 → 2`, leaving `Pagoda = 8 ≥ 4`), then sweeping around and jumping back into `(3, 3)`!',
+          'Jump center `(3, 3)` outward first (`Pagoda = 8`)',
           'Plus (`5` pegs) is impossible because `(3,3)` starts occupied',
         ],
         correctIndex: 1,
@@ -90,13 +110,13 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       targetHint: 'Click center peg `(3, 3)`, then click an empty distance-2 green hole like `(3, 1)` or `(1, 3)`!',
       socratic: {
         question: 'When center peg `(3, 3)` (weight `4`) jumps over an adjacent peg (weight `2`) onto an outer distance-2 hole (weight `2`), by how much does the board’s total Pagoda value drop (`from 12`)?',
-        options: ['Drops by `4` (`4 + 2 → 2`, leaving `12 − 4 = 8` — well above center target `4`)!', 'Drops by `0` (`Pagoda stays 12`)', 'Drops below `4` (`impossible!`)'],
+        options: ['Drops by `4`', 'Drops by `0` (`Pagoda stays 12`)', 'Drops below `4` (`impossible!`)'],
         correctIndex: 0,
         correctExplanation:
           'Removing `4 + 2` and adding `2` subtracts `4`, bringing `12 → 8`, cleanly preserving budget `≥ 4` (`to reach (3, 3)` at the end)!',
         followUp: {
           prompt: 'Compute `w(removed: 4 + 2) − w(placed: 2)` when `(3,3)` jumps out onto `(3,1)`:',
-          options: ['`2` lost', '`6 − 2 = 4` lost (`12 → 8`)!'],
+          options: ['`2` lost', '`6 − 2 = 4` lost'],
           correctIndex: 1,
           correctFeedback: 'Now click center peg `(3, 3)` and jump outward to watch total Pagoda update `12 → 8`!',
         },
@@ -126,14 +146,14 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'Because `σ = 1/2` gives sum `1`',
           'Because `σ² = 2` makes forward jumps increase weight',
-          'Because `σ² + σ = 1` makes **forward jumps EXACTLY conserve Pagoda weight (`Δ = 0`)**, while every sideways or backward jump STRICTLY DECREASES total weight (`Δ < 0`)!',
+          'Because `σ² + σ = 1` makes **forward jumps EXACTLY conserve Pagoda weight (`Δ = 0`)**',
         ],
         correctIndex: 2,
         correctExplanation:
           'Factoring out `σ^d` gives `σ^d(1 − σ − σ²) = 0`! Every forward jump toward the target costs **ZERO** Pagoda loss (`leaving a razor-sharp bound`!), whereas retreating loses potential!',
         followUp: {
           prompt: 'Verify what happens on a SIDEWAYS jump (`(r, c)` at dist `d`, `(r, c±1)` at dist `d+1` or `d`, landing on `d`): if `A` and `B` stay at distance `≥ d` and land at `d + 2`? No: e.g. `σ^{d+1} + σ^d → σ^{d+1}` loses `-σ^d < 0`! Only jumping CLOSER (`d+2` over `d+1` → `d`) gives `σ^d(1 − σ − σ²)` — what root `(0 < σ < 1)` makes `1 − σ − σ² = 0`?',
-          options: ['`σ = 0.5`', '`σ = (√5 − 1)/2 ≈ 0.618` (inverse Golden Ratio `φ − 1 = 1/φ`)!'],
+          options: ['`σ = 0.5`', '`σ = (√5 − 1)/2 ≈ 0.618`'],
           correctIndex: 1,
           correctFeedback: 'Setting `σ² + σ = 1` turns forward moves into exact lossless Pagoda exchanges (`Δ = 0`)!',
         },
@@ -157,7 +177,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'Summing `c = 0` (`σ⁵ + σ⁶ + … = σ⁵/(1−σ)`) plus symmetric wings `c = ±1, ±2…` gives `Σ_infinite = σ⁵/(1 − σ) × (1 + 2σ/(1 − σ))`. Using `1 − σ = σ²` and `σ + 1 = σ⁻¹`, what does `Σ_infinite` for **Row 5** simplify to?!',
         options: [
           '`0.5` (even Row 4 is impossible!)',
-          'EXACTLY **`1.000000`**! Since ANY real game starts with ONLY FINITELY MANY soldiers, total weight is **STRICTLY `< 1`** — so reaching weight `1` at Row 5 is IMPOSSIBLE!!',
+          'EXACTLY **`1.000000`**',
           'Infinite (`∞`) — Row 5 just needs more soldiers',
         ],
         correctIndex: 1,
@@ -194,7 +214,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Because `(σ² + σ³) + (σ³ + σ⁴) = σ + σ² = 1.0000` holds with zero slack, even a single backward or orthogonal jump drops total weight below `1` and makes `(2, 0)` unreachable!',
         followUp: {
           prompt: 'Check `σ² + 2σ³ + σ⁴` using `σ² + σ = 1`: `(σ² + σ³) = σ(σ² + σ) = σ`, and `(σ³ + σ⁴) = σ²(σ² + σ) = σ²`. What is `σ + σ²`?',
-          options: ['`0.5`', '`1` (`EXACTLY 1.0000 — zero spare Pagoda to waste!`)'],
+          options: ['`0.5`', '`1`'],
           correctIndex: 1,
           correctFeedback: 'Zero margin! Every move (`(-1,0)→(1,0)`, then `(0,-2)→(0,0)`, then `(0,0)→(2,0)`) preserves `1.0000`!',
         },
@@ -219,7 +239,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'Jump `(0, 0)` sideways away from `(2, 0)`',
           'Jumping `(0, 0)` onto `(0, 2)` increases Pagoda above 1',
-          'Jump **`(-1, 0) → (1, 0)`** straight up Column 0! Then jump `(0, -2) → (0, 0)` over `(0, -1)`, and finally `(0, 0) → (2, 0)` over `(1, 0)`!',
+          'Jump **`(-1, 0) → (1, 0)`** straight up Column 0',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -247,7 +267,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'Every single tile slide swaps two entries (1 transposition, flipping permutation parity!) AND moves the blank `0` 1 step (flipping its taxicab/checkerboard color!). Therefore, whenever `0` returns to its home bottom-right corner, which permutations of `1..15` are EVER reachable?',
         options: [
           'Only cyclic shifts of `1..15`',
-          'ONLY **even permutations** (the Alternating Group `A₁₅`, exact half `15!/2`!) — making Sam Loyd’s single odd swap `(14 ↔ 15)` 100% IMPOSSIBLE!',
+          'ONLY **even permutations**',
           'All `15!` arrangements can be solved with enough slides',
         ],
         correctIndex: 1,
@@ -255,7 +275,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Walking the blank on a bipartite grid from `(3,3)` back to `(3,3)` ALWAYS takes an **even** number of slides — composing an even number of transpositions! Swapping `14 ↔ 15` alone is a `1`-transposition (odd permutation), forever locked out!',
         followUp: {
           prompt: 'On a checkerboard, can you walk a rook 1 step at a time from a white corner `(3, 3)` back onto that exact same corner `(3, 3)` in an **ODD** number of steps?',
-          options: ['Yes — in 15 steps', 'Never — every round trip on a bipartite checkerboard takes an EVEN number of steps (`forcing even permutations A₁₅`)!'],
+          options: ['Yes — in 15 steps', 'Never'],
           correctIndex: 1,
           correctFeedback: 'Even round trips = even transpositions (`A₁₅`), forever separating solvable states from Sam Loyd’s `(14, 15)` component!',
         },
@@ -281,7 +301,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'On any even-width `n × n` (`like 4×4`), sliding horizontally leaves both terms fixed, while sliding vertically flips BOTH `BlankRowFromBottom` (`±1`) and `Inversions` (`3` tiles jumped = odd flip, cancelling `±1 + ±1 ≡ 0 mod 2`!), conserving `(Inv + BlankRowFromBottom) mod 2`!',
         followUp: {
           prompt: 'How many inverted out-of-order pairs exist in `[1,2,3,4, 5,6,7,8, 9,10,11,12, 13,15,14,0]`?',
-          options: ['`2` inversions', 'Exactly `1` inversion (`15 > 14`), giving `1 + 1 = 2` (EVEN — wrong parity vs solved `0 + 1 = 1` ODD!)'],
+          options: ['`2` inversions', 'Exactly `1` inversion'],
           correctIndex: 1,
           correctFeedback: 'On even `n` (`4×4`), a vertical slide crosses `n − 1 = 3` tiles (odd!) + `1` row change = `4` (even), keeping `(Inv + BlankRowFromBottom) mod 2` strictly invariant!',
         },
@@ -300,7 +320,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'Because `3×3` boards allow diagonal slides',
           'Because `3×3` has `3!` states only',
-          'A vertical step on `3×3` crosses **`n − 1 = 2` (EVEN!)** tiles in reading order — changing `Inversions` by an EVEN number (`±2` or `0`), so `Inversions mod 2` NEVER changes on `3×3` regardless of blank row!!',
+          'A vertical step on `3×3` crosses **`n − 1 = 2` (EVEN!)** tiles in reading order',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -328,7 +348,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'In `[1..14, 0, 15]`, `0` is left of `15` (so `BlankRowFromBottom = 1`). Remember we ignore `0` when counting tile inversions `1..15`! What are `Inversions` and `(Inv + BlankRowFromBottom)` right now?',
         options: [
           'Unsolvable (`Sum = 2`)',
-          '`Inversions = 0` (`1..15` are ALREADY sorted ascending!) and `BlankRowFromBottom = 1` → Sum = `1` (ODD → **Solvable in 1 slide**!)',
+          '`Inversions = 0` (`1..15` are ALREADY sorted ascending!) and `BlankRowFromBottom = 1` → Sum = `1`',
           '`Inversions = 1` (`0` counts before `15`)',
         ],
         correctIndex: 1,
@@ -336,7 +356,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Yes! Zero (`the blank`) NEVER counts toward `Inversions`: `1..15` have `0` inversions, making `0 + 1 = 1` (odd → solvable)! Click Tile `15` to slide left and watch it solve!',
         followUp: {
           prompt: 'Check strictly ascending order among the **numbered tiles** `[1, 2, …, 14, 15]` (skipping `0`): are ANY numbered tiles out of order right now?',
-          options: ['One inversion (`14, 15`)', 'None (`0` inversions!) — only `0` needs to slide right via clicking Tile `15`!'],
+          options: ['One inversion (`14, 15`)', 'None (`0` inversions!)'],
           correctIndex: 1,
           correctFeedback: 'With `0` inversions + `BlankRowFromBottom = 1` (`= 1` ODD), click Tile `15` to solve!',
         },
@@ -356,7 +376,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'If sequence `A` disturbs **only the bottom-right corner/slot** of the Top (`U`) layer (`leaving the rest of U untouched!`), and `B = U` rotates the Top layer `90°`, WHY does the commutator **`[A, U] = A · U · A⁻¹ · U⁻¹`** twist/cycle ONLY ~3 cubies while leaving the ENTIRE rest of the cube solved?!',
         options: [
-          'Because ANY cubie NOT touched by BOTH `A` and `U` cancels cleanly (`X · X⁻¹ = I`!) — only their small **overlap** inside Layer `U` fails to cancel!',
+          'Because ANY cubie NOT touched by BOTH `A` and `U` cancels cleanly',
           'Because `U` undoes `A` automatically',
           'Because every cube macro has order 2',
         ],
@@ -383,15 +403,15 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'Every quarter face turn (`90°`) cycles 4 corners (`a 4-cycle = ODD perm!`) AND cycles 4 edges (`ODD perm!`) simultaneously. What THREE conservation laws MUST every reachable cube state satisfy?',
         options: [
           'Corner twist `≡ 0 (mod 2)` and edges rotate `mod 3`',
-          'Corner permutations are always even',
-          '1) Corner twists `≡ 0 (mod 3)`,  2) Edge flips `≡ 0 (mod 2)`,  3) `Corner Perm Parity === Edge Perm Parity` (impossible to swap just 2 edges without also swapping 2 corners!)',
+          'Corner permutation parity stays strictly even overall',
+          'Twist `≡ 0 (3)`, flip `≡ 0 (2)`, same perm parity',
         ],
         correctIndex: 2,
         correctExplanation:
           'One `90°` turn does ONE 4-cycle on corners AND ONE 4-cycle on edges (`odd + odd = both change parity together`!), while preserving mod-3 corner twists and mod-2 edge flips — leaving only `1/12` of all naive assemblies solvable!',
         followUp: {
           prompt: 'Why is it impossible to swap ONLY two edge pieces on a Rubik’s Cube while keeping all 8 corners fixed (`no corners moved`)?',
-          options: ['Because edge swaps change twists mod 3', 'Because every `90°` turn changes BOTH corner parity and edge parity together — keeping `sgn(Corners) === sgn(Edges)` locked!'],
+          options: ['Because edge swaps change twists mod 3', 'Because every `90°` turn changes BOTH corner parity and edge parity together'],
           correctIndex: 1,
           correctFeedback: 'A single 2-edge transposition (`odd` edges, `even` corners) breaks `sgn(C) = sgn(E)` parity — impossible (`only 3-cycles of edges or 2-edges+2-corners are legal!`)!',
         },
@@ -409,7 +429,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'If a friend pops out ONE corner cubie on a solved Rubik’s Cube and snaps it back twisted `120°` clockwise (`leaving all 7 other corners and all 12 edges untouched`), what happens when you try to solve it?',
         options: [
           'Flipping 2 edges compensates for 1 corner twist',
-          'Mathematically IMPOSSIBLE (`corner twist sum = +1 ≢ 0 mod 3`) — unless you physically twist one corner `−120°` (or two other corners `+120°`)!',
+          'Mathematically IMPOSSIBLE',
           'Repeating `[R, U]` solves it cleanly',
         ],
         correctIndex: 1,
@@ -417,7 +437,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Corner orientation mod 3 is independent of edge orientation (`mod 2`) and permutation parity (`±1`): twisting 1 corner puts the cube into one of the `2/3` unreachable orientation orbits!',
         followUp: {
           prompt: 'In any valid move sequence from Solved, what MUST the sum of all 8 corner orientations (`0 = solved, 1 = +120° CW, 2 = −120° CCW`) equal modulo `3`?',
-          options: ['`1 (mod 3)`', '`0 (mod 3)` (`either 0 twists, two opposite twists 1+2≡0, or three equal twists 1+1+1≡0`)!'],
+          options: ['`1 (mod 3)`', '`0 (mod 3)`'],
           correctIndex: 1,
           correctFeedback: 'Twisting 1 single corner gives `1 ≢ 0 (mod 3)`, guaranteed unsolvable by legal face turns!',
         },
@@ -446,7 +466,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Every 3-cycle decomposes into `2` transpositions (`EVEN`!) so edge parity matches the fixed corners (`EVEN`), leaving `8` corners solved!',
         followUp: {
           prompt: 'How many transpositions (`2-swaps`) compose one 3-cycle `(A, B, C)` — is a 3-cycle an EVEN or ODD permutation?',
-          options: ['ODD (`1` swap)', 'EVEN (`2` swaps), so it leaves corner parity EVEN (`0` corner swaps needed)!'],
+          options: ['ODD (`1` swap)', 'EVEN'],
           correctIndex: 1,
           correctFeedback: 'EVEN 3-cycles conserve `sgn(Corners) = sgn(Edges)` cleanly — click **3-Edge Cycle** on the board now to see!',
         },
@@ -468,14 +488,14 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'The `V`-piece (`3:0`)',
           'All 7 pieces have equal black and white cubes',
-          'The **`T`-piece** (`3` cubes of one color + `1` cube of the other = excess `±2`!), forcing `T` into `3 Black + 1 White` (paired with `V` as `1B + 2W` to match `14 − 13 = +1`)!',
+          'The **`T`-piece**',
         ],
         correctIndex: 2,
         correctExplanation:
           'Let’s check BOTH `V` (`3` cells → `2:1`, diff `±1`) and `T` (`4` cells → **`3:1`, diff `±2`**!). Because `14 − 13 = +1`, `L, Z, A, B, P` ALL have `diff = 0` (`2 Black, 2 White`), leaving **`diff(T) + diff(V) = +1`**, which forces **`T` to take `3 Black + 1 White` (`diff = +2`) AND `V` to take `1 Black + 2 White` (`diff = −1`)** EVERY SINGLE TIME!!',
         followUp: {
           prompt: 'Check the checkerboard split of `T` (`crossbar of 3 + middle stem of 1`): the 3 collinear crossbar cells alternate `(Black, White, Black)` (`or W, B, W`), and the central stem touching the middle cell has the SAME color as the two ends! What is `diff(T)`?',
-          options: ['`2 − 2 = 0`', '`3 − 1 = ±2` (`while every other 4-piece L, Z, A, B, P has 2 Black + 2 White = 0`!)!'],
+          options: ['`2 − 2 = 0` (equal split)', '`3 − 1 = ±2`'],
           correctIndex: 1,
           correctFeedback: 'Because `T` contributes `±2` and `V` (`3` cubes) contributes `±1` to achieve `14 − 13 = +1`, `T` MUST ALWAYS be `+2` (`3 Black`) and `V` MUST be `−1` (`1 Black, 2 White`)!',
         },
@@ -493,7 +513,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'Corner cells sit at the ends of 3-cell outer edges (`(0,0,0), (2,0,0), …`), so the flat 3-cell crossbar of `T` covers either `2` corners (along an outer edge) or `0` corners (inside a face). Since `T` must be `3B + 1W` (`crossbar ends = Black`), if `T` sat inside a face (`0` corners), what happens to the remaining 6 pieces (`V, L, Z, A, B, P`)?',
         options: [
           '`V` covers `3` corners at once',
-          'They can cover at most `7` corners total (`V(1)+L(2)+Z(1)+A(1)+B(1)+P(1) = 7 < 8`) when constrained by checkerboard parity — forcing **`T` to cover `2` outer corners along a `3`-edge** (`T`’s **Corner Parity** dividing all 240 solutions in Conway’s **SOMAP**)!',
+          'They can cover at most `7` corners total (`V(1)+L(2)+Z(1)+A(1)+B(1)+P(1) = 7 < 8`) when constrained by checkerboard parity',
           '`T` can cover `3` corners at once',
         ],
         correctIndex: 1,
@@ -501,7 +521,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Conway’s famous **Corner Parity** counts how many of the `8` cube corners each placement covers: `T` covers `2` (or `0` when face-centered), anchoring Conway, Berlekamp & Guy’s celebrated **SOMAP** (`all 240 solutions connected by local 2/3-piece swaps`)!',
         followUp: {
           prompt: 'Why can the `T`-piece NEVER cover an **ODD** number (`1` or `3`) of `3×3×3` cube corners?',
-          options: ['`T` covers `1` corner cleanly', 'Look at `T`’s 4 cells (`3 in a line + 1 middle bud`): in a `3×3×3` cube, every outer corner sits at the end of a 3-cell edge (`2` corners along that line) — the middle bud CANNOT reach another corner (`dist 2`), so `T` covers `0` or `2` corners ALWAYS!'],
+          options: ['`T` covers `1` corner cleanly', 'Look at `T`’s 4 cells'],
           correctIndex: 1,
           correctFeedback: 'Even-corner parity (`0` or `2`) of `T` (alongside checkerboard parity!) eliminates huge branches of dead-end Soma searches immediately!',
         },
@@ -518,7 +538,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Since ALL `8` outer corners of the `3×3×3` cube (`(0,0,0), (2,0,0), (0,2,0), …`) have EVEN coordinate sum (`0, 2, 4, 6` → **Black!**), what is IMPOSSIBLE for Piece `V` (whose 3 cells must total `1 Black + 2 White`)?',
         options: [
-          'Piece `V` can **NEVER** sit with BOTH its wing tips on outer cube corners (`because both wings share the same color = Black, forcing 2 Black + 1 White = +1 — breaking `14B vs 13W`!!`)!',
+          'Both wings cannot touch outer cube corners',
           'Piece `V` can never touch any corner (`it must cover 0 corners`)',
           'Piece `V` uses `3` Black cells',
         ],
@@ -549,14 +569,14 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'Anywhere covering `3 White + 1 Black` (`−2`)',
           'At the middle `(1, 1, 1)` (`cannot touch Layer 1 edges`)',
-          'Sticking inward from White `(1, 0)` onto **`(1, 1)`** (`which has 1+1+0 = 2 BLACK!`), giving `T` **3 Black + 1 White** (`+2`!) cleanly!',
+          'Inward onto **`(1, 1)`**',
         ],
         correctIndex: 2,
         correctExplanation:
           'Along a Layer-1 edge `(0,0)–(1,0)–(2,0)`, the bud at `(1, 1)` lands cleanly on Black `(1, 1, 0)`, giving `T` `3` Blacks `(0,0), (2,0), (1,1)` + `1` White `(1,0)` — satisfying BOTH Parity and SOMAP! Place `T` now!',
         followUp: {
           prompt: 'Check coordinates on Layer `z = 1` (`z=0` 0-indexed): `(0,0)` is Black, `(1,0)` is White, `(2,0)` is Black, and `(1,1)` (`1+1+0 = 2`) is...?',
-          options: ['White', '**Black**! Giving `T` its required `3 Black + 1 White` split!'],
+          options: ['White (`(x+y+z)` odd)', 'Black'],
           correctIndex: 1,
           correctFeedback: 'Orient `T` flat and place its crossbar along Layer 1’s outer corners `(0,0)-(1,0)-(2,0)`!',
         },
@@ -577,7 +597,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'Look at how **adjacent single-bit Gray codes** step one bit at a time (`0 → 1 → 3 → 2 → 6 → 7…`): why does flipping bit `k` in a Reflected Binary Gray Code match toggling Ring `k` ONLY when bit `k−1 = 1` and `1..k−2 = 0`?',
         options: [
           'Because every ring state allows 5 different toggles',
-          'Because removing Rings `1..n` follows the unique Hamiltonian path through `2^n` states (`Gray Code`!), where converting Gray `[b_n…b₁]` to binary `[c_n…c₁]` via prefix XOR (`c_i = c_{i+1} ⊕ b_i`) gives the EXACT number of optimal moves left to clear ALL rings!',
+          'Unique Gray Hamiltonian path via prefix XOR',
           'Because ring removals multiply by 2 every turn',
         ],
         correctIndex: 1,
@@ -585,7 +605,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'At every position (`except 00000 and 10000`), ONLY TWO moves exist (`one increments Gray→Binary by +1, one decrements it by −1`) — so you can NEVER lose your way as long as you never undo your immediately preceding move!',
         followUp: {
           prompt: 'How many total legal ring toggles (`moves`) exist from `[1, 1, 1, 1, 1]` on Move 1: check Ring `1` (`always legal!`), Ring `2` (`Ring 1 = ON`, legal!), Ring `3..5` (`Ring 1 is STILL ON! Illegal!`)?',
-          options: ['All 5 rings', 'ONLY `2` rings (`Ring 1` or `Ring 2`), turning the entire puzzle into a `1`-dimensional Gray-Code line where one steps toward solved (`−1`) and the other steps away (`+1`)!'],
+          options: ['All 5 rings toggle', 'Only `2` rings'],
           correctIndex: 1,
           correctFeedback: 'A puzzle graph of maximum degree `2` (`1` straight chain!) decodes directly via Gray-to-Binary prefix XOR!',
         },
@@ -602,7 +622,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Run `g = g ⊕ b_i` across `[1, 1, 1, 1, 1]` from `R₅` down to `R₁`: `1` → `1⊕1=0` → `0⊕1=1` → `1⊕1=0` → `0⊕1=1`, yielding binary **`10101₂`**! What decimal number is `10101₂` (`16 + 4 + 1`)?',
         options: [
-          '**`21`** moves (`⌊2^6 / 3⌋ = 21`)! And which legal toggle drops `21` down to **`20`** (`10100₂`), toggling `R₁` (`1→0`) vs `R₂` (`→ 22`)?',
+          '**`21`** moves (`⌊2^6 / 3⌋ = 21`)',
           '`31` moves (`2⁵ − 1`, same as Tower of Hanoi)',
           '`15` moves',
         ],
@@ -611,7 +631,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           '`16 + 4 + 1 = 21`! Dropping **Ring 1 (`OFF`)** updates `[1, 1, 1, 1, 0]` whose decoded binary is `10100₂ = 20` (`−1` step!), whereas dropping Ring 2 gives `[1, 1, 1, 0, 1] → 10110₂ = 22` (`WRONG direction!`)!',
         followUp: {
           prompt: 'Decode `[1, 1, 1, 1, 0]` (`R₁ = OFF`): prefix-XOR from left `1 → 0 → 1 → 0 → 0` = `10100₂`. Compare `10100₂` (`20`) with `21` (`[1,1,1,1,1]`): did turning Ring 1 OFF move CLOSER to solved (`0`) or FARTHER (`22`)?',
-          options: ['Farther (`22`)', 'CLOSER (`21 → 20`! Ring 1 is optimal!)'],
+          options: ['Farther (`22`)', 'CLOSER'],
           correctIndex: 1,
           correctFeedback: 'Always pick the move changing `GrayToBinary(rings)` from `N` to `N − 1` (`never N + 1`!)!',
         },
@@ -630,14 +650,14 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'Rings can move two at a time in Chinese Rings',
           'Hanoi takes fewer moves than Chinese Rings (`15 < 21` for `n=4`? Check: `n=4` Hanoi `= 15`, Rings `= ⌊32/3⌋ = 10 < 15`!)',
-          'To free Ring `n`, you only clear `n − 2` rings (`keeping Ring n−1 ON!` → `C(n−2)`), pop Ring `n` (`+1`), put `n − 2` back (`+ C(n−2)`), and finish `n − 1` (`+ C(n−1)`), giving `21` instead of `31`!',
+          'To free Ring `n`, you only clear `n − 2` rings (`keeping Ring n−1 ON!` → `C(n−2)`), pop Ring `n` (`+1`), put `n − 2` back (`+ C(n−2)`), and finish `n − 1`',
         ],
         correctIndex: 2,
         correctExplanation:
           'Leaving Ring `n−1` ON while toggling Ring `n` saves clearing the top `n−1` stack twice (`you only clear n−2 twice + n−1 once!`), giving `n=4 → 10` vs Hanoi’s `15`, and `n=5 → 21` vs Hanoi’s `31`!',
         followUp: {
           prompt: 'When unlocking Ring `n`, must Ring `n − 1` be cleared OFF first (`like Hanoi`), or kept **ON** (`only clearing 1..n−2`)?',
-          options: ['Cleared OFF first', 'Kept **ON**! Clearing only `1..n−2` twice instead of `1..n−1` cuts steps cleanly from `2^n − 1` down to `⌊2^{n+1}/3⌋`!'],
+          options: ['Cleared OFF first', 'Kept **ON**'],
           correctIndex: 1,
           correctFeedback: 'Keeping `n−1` ON saves an entire sub-recursion every level (`H(4)=15` vs `Rings(4)=10`)!',
         },
@@ -660,7 +680,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           'Toggling **Ring 1** OFF drops decoded remaining moves from `21` down to `20` (`next move: Ring 3, then Ring 1 back ON, Ring 2 OFF…`)!',
         followUp: {
           prompt: 'Toggling Ring 2 raised the Gray-Code counter from `21` up to `22` (moving away from solved!). Only two rings were legal (`Ring 1` and `Ring 2`); toggle **Ring 1** instead!',
-          options: ['Click **Ring 1** (`drops 21 → 20`)!', 'Click Ring 2 again'],
+          options: ['Click **Ring 1**', 'Click Ring 2 again'],
           correctIndex: 0,
           correctFeedback: 'Click **Ring 1** (`leftmost highlighted ring`) to step cleanly `21 → 20`!',
         },
@@ -681,15 +701,15 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'Why does the **Gosper Glider Gun** (`firing 1 glider every 30 generations`) + **Glider** (`1 = present, 0 = missing`) act as a universal digital wire in Conway’s Life?',
         options: [
           'Still-lifes move diagonally across the grid',
-          'Life has built-in integer memory cells',
-          'Gliders travel cleanly across empty space (`c/4 diagonal speed`) carrying binary pulses (`1 = glider, 0 = gap`), and meeting at `90°` lets one glider annihilate another cleanly into void!',
+          'Life has built-in integer memory cells in grids',
+          'Gliders carry bits at `c/4` and cancel at `90°`',
         ],
         correctIndex: 2,
         correctExplanation:
           'A steady Glider Gun acts as a digital clock (`1, 1, 1, …`), while `90°` head-on collisions cleanly annihilate both gliders (`turning 1 + 1 → 0`), giving ALL primitives needed for digital logic gates!',
         followUp: {
           prompt: 'How fast and in what direction does a Conway Glider translate across empty space every `4` generations (`repeating its shape shifted`)?',
-          options: ['1 cell diagonally (`speed c/4`) — serving as an intact traveling signal bit!', 'It stays stationary like a Blinker'],
+          options: ['1 cell diagonally (`speed c/4`)', 'It stays stationary like a Blinker'],
           correctIndex: 0,
           correctFeedback: 'Diagonal propagation at `c/4` lets distant guns wire signals across arbitrarily large Logic Gates!',
         },
@@ -707,7 +727,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         question: 'If you collided TWO gliders cleanly without an Eater, one stray output might leave debris or block later signals! Why is **Eater-1** (`a 7-cell still life`) essential inside Life Logic Gates and Turing Registers?',
         options: [
           'Eater-1 explodes into a Glider Gun',
-          'Eater-1 swallows incoming gliders completely and **REPAIRS ITSELF BACK TO IDENTICAL FORM** within 4 generations — ready to absorb an infinite sequence of future signals without cluttering the wire!',
+          'Eater-1 swallows incoming gliders completely and **REPAIRS ITSELF BACK TO IDENTICAL FORM** within 4 generations',
           'Eater-1 reflects gliders at `180°`',
         ],
         correctIndex: 1,
@@ -721,6 +741,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         },
         directExplanation:
           'Eater-1 temporarily sparks upon glider impact and restores its exact 7-cell still-life structure in 4 steps, silently terminating spare signal streams.',
+        postCheck: { prompt: 'How many cells make up a restored Eater-1 still life after digesting a glider?', numeric: { answer: 7, unit: 'cells' }, explanation: 'Eater-1 repairs itself cleanly back to its original 7 cells.' },
         discoveredTakeaway: 'Eater-1 = Self-Healing Digital Sink (`absorbs gliders in 4 ticks with zero debris`).',
       },
     },
@@ -732,16 +753,16 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'To build **`NOT A` (`output a glider iff input stream A has NO glider`)**: aim a steady Glider Gun clock stream (`1, 1, 1…`) perpendicular (`90°`) across Input Stream `A`. When `A` sends a glider (`1`), it hits the clock glider (`vanishing into empty space → output 0!`); when `A` sends a gap (`0`), the clock glider passes untouched (`output 1!`)! Now how do you make an **`AND` gate (`output 1 iff A=1 AND B=1`)**?',
         options: [
-          'First invert `A` to `¬A` using a Gun, crash `¬A` across `B` (`killing B’s glider iff ¬A = 1`, so `B` survives ONLY when `A=1 AND B=1`!), catching spent clock gliders with Eaters!',
+          'Invert `A` to `¬A`, then crash `¬A` across `B`',
           'Add 3 blinkers together in a row',
-          'AND gates require `B36/S23` HighLife',
+          'AND gates require `B36/S23` HighLife ruleset',
         ],
         correctIndex: 0,
         correctExplanation:
           '`B ∧ ¬(¬A) = A ∧ B`! Inverting `A` via Gun #1 to get `¬A`, then crashing `¬A` at 90° across `B` wipes out `B` unless `A` arrived first to wipe `¬A` — giving clean `AND` (`+ NOT = Universal NAND`, plus `Eaters` to swallow leftover `A`s)!',
         followUp: {
           prompt: 'In that `AND` circuit: if Input `A` sends a `1` (glider), it crashes and DESTROYS `Gun #1`’s glider (`so ¬A = 0!`), letting Input `B` (`if 1`) travel unobstructed to Output! What if `A = 0` (`no glider in A`)?',
-          options: ['`Gun #1`’s glider survives cleanly (`¬A = 1`) and crashes into `B`, blocking `B` (`Output = 0` whenever `A = 0`!)!', 'Output is `1`'],
+          options: ['`Gun #1`’s glider survives cleanly (`¬A = 1`) and crashes into `B`, blocking `B`', 'Output is `1`'],
           correctIndex: 0,
           correctFeedback: 'Universal `NOT + AND` (`NAND`) + sliding-block glider counters (`register machine`) prove Conway’s Life is Turing-Complete!',
         },
@@ -763,7 +784,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         options: [
           'A permanent expanding explosion (`Methuselah`)',
           'Empty vacuum (`Eater destroys itself`)',
-          'ONLY the intact `7`-cell **Eater-1** itself — ready immediately to eat future gliders too!',
+          'ONLY the intact `7`-cell **Eater-1** itself',
         ],
         correctIndex: 2,
         correctExplanation:

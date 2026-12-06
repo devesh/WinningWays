@@ -1056,8 +1056,8 @@ export const VOL3_TUTORIALS: Record<string, GameTutorials> = {
     howToPlay: [
       {
         id: 'ns-1',
-        title: '1. Dots-and-Boxes Under Normal Play',
-        body: 'Nimstring plays on the exact same grid (here shown with its Strings-and-Coins dual!)—completing a box/coin still forces you to move again, EXCEPT scoring boxes doesn’t win: whoever makes the VERY LAST MOVE wins!',
+        title: '1. Dots-and-Boxes Where the Last Box Loses',
+        body: 'Nimstring plays on the exact same grid (shown here with its Strings-and-Coins dual!)—completing a box/coin STILL forces you to move again. Under Normal Play (where whoever runs out of moves loses), whoever takes the VERY LAST box has no follow-up move left and LOSES!',
         preset: { size: 2 },
       },
       {
@@ -1069,8 +1069,8 @@ export const VOL3_TUTORIALS: Record<string, GameTutorials> = {
       },
       {
         id: 'ns-3',
-        title: '3. Forcing Your Opponent to Take Control',
-        body: 'Unlike Dots-and-Boxes where you want to keep control only if you can outscore, in Nimstring the last move itself wins!',
+        title: '3. Forcing Your Opponent to Take the Last Box',
+        body: 'Unlike Dots-and-Boxes where you want to maximize your box count, in Nimstring taking the final box leaves zero open edges for your follow-up turn—so you want your OPPONENT forced to capture the last box!',
         preset: { size: 3 },
         taskPrompt: 'Make a Nimstring move on 3×3.',
       },

@@ -200,48 +200,10 @@ export function findOctalWinningMove(code: string, heaps: number[]): OctalMove |
 // ============================================================================
 
 /**
- * Exact Welter's function [a_1 | a_2 | ... | a_k] computed via Conway's mating algorithm:
- * Repeatedly pair the two elements agreeing modulo the highest power of 2, remove them,
- * and replace pair {u, v} with (u ^ v) ^ 1? Wait: let's verify Conway's exact theorem!
- * Welter's Theorem (Winning Ways Ch. 15):
- * Let k be the number of coins.
- * If k is even, pair up coins sharing the largest power of 2 in their difference?
- * Even better and 100% bug-free: exact direct identity + Conway recursive mating:
- * Pair two positions (a, b) whose binary representations agree in the most trailing bits
- * (i.e. maximize 2-adic valuation of (a ^ b), so (a ^ b) is divisible by largest 2^r).
- * Then [a | b] = (a ^ b) - 1? Let's verify for k=2!
- * Wait: for 2 coins at [0, 1]: valid moves -> none! So [0, 1] = 0.
- * Check (0 ^ 1) - 1 = 1 - 1 = 0!
- * For [0, 2]: move 2->1 gives [0,1]=0, so [0,2]=1. Check (0 ^ 2) - 1 = 2 - 1 = 1!
- * For [1, 2]: move 2->0 gives [0,1]=0; move 1->0 gives [0,2]=1. Mex{0,1}=2!
- * Check (1 ^ 2) - 1 = 3 - 1 = 2!
- * For [0, 3]: move 3->2 gives [0,2]=1; 3->1 gives [0,1]=0 -> mex{0,1}=2!
- * Check (0 ^ 3) - 1 = 3 - 1 = 2!
- * For [1, 3]: move 3->2 gives [1,2]=2; 3->0 gives [0,1]=0; 1->0 gives [0,3]=2 -> mex{0,2}=1!
- * Check (1 ^ 3) - 1 = 2 - 1 = 1!
- * For [2, 3]: 2->1 -> [1,3]=1; 2->0 -> [0,3]=2; 3->1 -> [1,2]=2; 3->0 -> [0,2]=1 -> mex{1,2}=0!
- * Check (2 ^ 3) - 1 = 1 - 1 = 0!
- * YES! For 2 coins, [a | b] === (a ^ b) - 1!!
- * And for k coins, Conway's Mating Method:
- * Repeatedly find a pair (u, v) maximizing trailing zeros of (u ^ v) (i.e. agreeing on the most low bits),
- * XOR their pair value ((u ^ v) - 1) into the accumulator, and remove them until 0 or 1 coin remains;
- * if 1 coin x remains, XOR x into the accumulator!
- * Wait: let's verify k=3 [0,1,2] using Mating Method AND check against direct recursive mex!
- * For [0, 1, 2]:
- * Pairs (0,1): 0^1=1 (0 trailing zeros); (0,2): 0^2=2 (1 trailing zero); (1,2): 1^2=3 (0 trailing zeros).
- * Mate with max trailing zeros: (0, 2)! Value [0|2] = (0^2)-1 = 1. Remaining coin: 1.
- * Result: 1 ^ 1 = 0!! Wait: is [0,1,2] = 0?! No! [0,1,2] has NO legal moves! Every square 0,1,2 is occupied!
- * Wait: if [0,1,2] has NO legal moves, its value MUST be 0!!
- * Oh!! Earlier in my plan text I accidentally thought [0,1,2]=3 — NO, in Welter's Game coins CANNOT stack on the same square, so [0,1,2] has NO moves and IS 0!! Let's check [0,1,3]:
- * Only move: 3 -> 2 giving [0,1,2]=0, so [0,1,3] = 1!
- * Let's check Mating Method on [0,1,3]:
- * (0,1)->1 (0 tz); (0,3)->3 (0 tz); (1,3)->2 (1 tz)!
- * Mate (1,3): (1^3)-1 = 2-1 = 1. Remaining coin: 0. Total: 1 ^ 0 = 1!!
- * Let's check [0,2,3]: moves 3->1 ([0,1,2]=0), 2->1 ([0,1,3]=1) => mex{0,1} = 2!
- * Mating on [0,2,3]: (0,2)->2 (1 tz). Mate (0,2) gives (0^2)-1 = 1. Remaining: 3. Total: 1 ^ 3 = 2!!
- * Let's check [1,2,3]: moves 3->0 ([0,1,2]=0), 2->0 ([0,1,3]=1), 1->0 ([0,2,3]=2) => mex{0,1,2} = 3!
- * Mating on [1,2,3]: (1,3)->2 (1 tz). Mate (1,3) gives (1^3)-1 = 1. Remaining: 2. Total: 1 ^ 2 = 3!!
- * IT IS EXACT!! Conway's Mating Theorem works for ANY k!!
+ * Exact Welter's function [a_1 | a_2 | ... | a_k] via Conway's mating algorithm
+ * (Winning Ways Ch. 15): repeatedly pair the two coins maximizing the 2-adic
+ * valuation of (u ^ v), XOR ((u ^ v) - 1) into the accumulator, and XOR any
+ * single unmatched coin at the end.
  */
 export function welterValue(coins: number[]): number {
   const rem = [...coins].sort((a, b) => a - b);
@@ -329,14 +291,13 @@ export function misereNimGenus(heaps: number[]): { normalG: number; misereWin: b
   const nonZero = heaps.filter((h) => h > 0);
   const allAtMostOne = nonZero.every((h) => h <= 1);
   const misereWin = solveMisereNim(heaps).isWinning;
-  // For Nim (tame), genus is g^{g} if any heap >= 2, else 0^{1} or 1^{0}
-  let genus = `${normalG}^{${normalG}}`;
+  // In Conway's Ch. 13 genus g^{g_0 g_1 ...}, g_k = G^-(G + k * *2).
+  let genus: string;
   if (allAtMostOne) {
-    genus = normalG === 0 ? '0^{1}' : '1^{0}';
+    genus = normalG === 0 ? '0^{120}' : '1^{031}';
   } else {
-    // Also show exponents for +0, +2
-    const g2 = normalG ^ 1;
-    genus = `${normalG}^{${normalG}${g2}}`;
+    const g1 = normalG ^ 2;
+    genus = `${normalG}^{${normalG}${g1}}`;
   }
   return { normalG, misereWin, genus };
 }

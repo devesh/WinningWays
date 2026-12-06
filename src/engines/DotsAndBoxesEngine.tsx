@@ -165,7 +165,7 @@ export function DotsAndBoxesEngine({
 
     if (byUser && onMoveMade) {
       onMoveMade({
-        action: allDone ? 'win' : scored > 0 ? 'capture' : 'draw-edge',
+        action: allDone ? (isNimstring ? 'lose' : 'win') : scored > 0 ? 'capture' : 'draw-edge',
         valid: true,
         isOptimal: isOpt,
         summary: `Drew ${kind === 'h' ? 'horizontal' : 'vertical'} edge`,
@@ -250,7 +250,7 @@ export function DotsAndBoxesEngine({
   const gameOver = availableMoves.length === 0;
   const winnerText = gameOver
     ? isNimstring
-      ? `${lastScorer === 'L' ? 'Player 1' : 'Player 2'} wins Nimstring (made last move)!`
+      ? `${lastScorer === 'L' ? 'Player 2' : 'Player 1'} wins Nimstring (${lastScorer === 'L' ? 'Player 1' : 'Player 2'} took the last box and has no follow-up move)!`
       : scores.L > scores.R
         ? `Player 1 wins ${scores.L} – ${scores.R}!`
         : scores.R > scores.L

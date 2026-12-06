@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Calculator, Eye, EyeOff, Play } from 'lucide-react';
 import { GameMeta, GameTutorials, TutorialMoveEvent } from '../types/game';
 import { CHAPTERS } from '../data/volumes';
@@ -19,12 +19,29 @@ export function GameStudio({
 }) {
   const [mode, setMode] = useState<'play' | 'learn' | 'analyze'>(initialMode);
   const [stepIdx, setStepIdx] = useState(0);
-  const [manualShowAnalysis, setManualShowAnalysis] = useState(false);
+  const [hudOverride, setHudOverride] = useState<boolean | null>(null);
+  const [, setSearchParams] = useSearchParams();
   const [lastMoveEvent, setLastMoveEvent] = useState<TutorialMoveEvent | null>(null);
   const [demoTrigger, setDemoTrigger] = useState(0);
   const [socraticResolved, setSocraticResolved] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const { markLearnDone, markAnalyzeDone, markPlayed } = useProgress();
+
+  const switchMode = useCallback(
+    (next: 'play' | 'learn' | 'analyze') => {
+      setMode(next);
+      setSearchParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          if (next === 'play') p.delete('tab');
+          else p.set('tab', next);
+          return p;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   const chapterMeta = CHAPTERS.find((c) => c.number === game.chapter);
   const activeSteps =
@@ -51,6 +68,7 @@ export function GameStudio({
   useEffect(() => {
     setMode(initialMode);
     setStepIdx(0);
+    setHudOverride(null);
     setLastMoveEvent(null);
     setSocraticResolved(false);
     setRetryNonce(0);
@@ -58,29 +76,26 @@ export function GameStudio({
 
   useEffect(() => {
     setStepIdx(0);
+    setHudOverride(null);
     setLastMoveEvent(null);
     setSocraticResolved(false);
     setRetryNonce(0);
-    if (mode === 'analyze') {
-      const firstHasSocratic = Boolean(tutorials.howToAnalyze[0]?.socratic);
-      setManualShowAnalysis(!firstHasSocratic);
-    } else if (mode === 'learn') {
-      setManualShowAnalysis(false);
-    }
   }, [mode, tutorials.howToAnalyze]);
 
   useEffect(() => {
+    setHudOverride(null);
     setSocraticResolved(false);
     setRetryNonce(0);
   }, [stepIdx]);
 
-  const effectiveShowAnalysis = isSocraticStep
-    ? socraticResolved || activeStep?.showAnalysis === true || manualShowAnalysis
+  const defaultShowAnalysis = isSocraticStep
+    ? socraticResolved || activeStep?.showAnalysis === true
     : mode === 'analyze'
       ? activeStep?.showAnalysis ?? true
       : mode === 'learn'
-        ? activeStep?.showAnalysis ?? manualShowAnalysis
-        : manualShowAnalysis;
+        ? activeStep?.showAnalysis ?? false
+        : false;
+  const effectiveShowAnalysis = hudOverride ?? defaultShowAnalysis;
 
   const effectivePreset = useMemo(
     () => (activeStep?.preset ? { ...activeStep.preset, _retry: retryNonce } : undefined),
@@ -134,7 +149,7 @@ export function GameStudio({
           <div className="inline-flex rounded-lg p-1 bg-[var(--surface-alt)] border border-[var(--border)]">
             <button
               type="button"
-              onClick={() => setMode('play')}
+              onClick={() => switchMode('play')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 mode === 'play'
                   ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm'
@@ -145,7 +160,7 @@ export function GameStudio({
             </button>
             <button
               type="button"
-              onClick={() => setMode('learn')}
+              onClick={() => switchMode('learn')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 mode === 'learn'
                   ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm'
@@ -156,7 +171,7 @@ export function GameStudio({
             </button>
             <button
               type="button"
-              onClick={() => setMode('analyze')}
+              onClick={() => switchMode('analyze')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 mode === 'analyze'
                   ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm'
@@ -169,9 +184,9 @@ export function GameStudio({
 
           <button
             type="button"
-            onClick={() => setManualShowAnalysis((v) => !v)}
+            onClick={() => setHudOverride(!effectiveShowAnalysis)}
             title={
-              isSocraticStep && !socraticResolved && !manualShowAnalysis
+              isSocraticStep && !socraticResolved && !effectiveShowAnalysis
                 ? 'Hidden during Socratic inquiry — unlocks when solved, or click to peek'
                 : 'Toggle live CGT Analysis HUD'
             }

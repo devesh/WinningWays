@@ -54,21 +54,7 @@ export function evaluateBlueRedString(colors: ('B' | 'R')[]): {
   if (idx >= colors.length) {
     return { value: dyadic(intPart), steps };
   }
-  // Color changed at idx: start binary expansion after point
-  // Note: Berlekamp's rule treats each B as +1/2^(k) and R as -1/2^(k)?
-  // Equivalently: integer part is (intPart - sign), wait: check B,R:
-  // B -> +1, then R -> -1/2 => +1 - 1/2 = 1/2!
-  // B, R, R -> +1 - 1/2 - 1/4 = +1/4!
-  // B, R, B -> +1 - 1/2 + 1/4 = +3/4!
-  // R, B -> -1 + 1/2 = -1/2!
-  // R, B, B -> -1 + 1/2 + 1/4 = -1/4!
-  // Let's verify this! Wait: B, R, B, R -> +1 - 1/2 + 1/4 - 1/8 = 5/8!
-  // Check canonical form of [B, R, B, R]:
-  // L can chop bottom B (0) or 3rd B (gives [B, R] = 1/2).
-  // R can chop 2nd R (gives [B] = 1) or 4th R (gives [B, R, B] = 3/4).
-  // {0, 1/2 | 1, 3/4} = {1/2 | 3/4} = 5/8!!
-  // Wait: what about B, B, R? +1 + 1 - 1/2 = 3/2! Check: L={1, 0}=1, R={[B,B]=2}, {1 | 2} = 3/2!!
-  // That sign-decay sum is EXACT for EVERY Blue-Red string!!
+  // After the color change, each subsequent edge contributes ±1/2^k.
   let val = dyadic(intPart);
   let pow = 1;
   for (let i = idx; i < colors.length; i++) {
@@ -143,15 +129,18 @@ export function evaluateGreenHackenbush(nodes: HackNode[], edges: HackEdge[]): n
   }
   let mEdges: MEdge[] = liveEdges.map((e) => ({ u: mapNode(e.u), v: mapNode(e.v) }));
 
-  // Repeatedly find and fuse cycles via Tarjan / BFS cycle detection
+  // Repeatedly fuse cycles onto a representative vertex, tracking petal (self-loop) parity per vertex.
   let fused = true;
-  let selfLoops = 0;
+  const petals = new Map<string, number>();
+  const togglePetal = (u: string) => {
+    petals.set(u, (petals.get(u) ?? 0) ^ 1);
+  };
   while (fused) {
     fused = false;
-    // Count and strip self-loops first (each self-loop has nimber *1)
+    // Strip self-loops onto their endpoint vertex (a loop on u toggles a *1 petal at u).
     const nonSelf: MEdge[] = [];
     for (const e of mEdges) {
-      if (e.u === e.v) selfLoops ^= 1;
+      if (e.u === e.v) togglePetal(e.u);
       else nonSelf.push(e);
     }
     mEdges = nonSelf;
@@ -166,16 +155,14 @@ export function evaluateGreenHackenbush(nodes: HackNode[], edges: HackEdge[]): n
       adj.get(e.v)!.push({ to: e.u, idx: i });
     }
 
-    // BFS from every vertex to find a cycle
+    // BFS from every vertex to find a simple cycle and its exact edge set
     const parent = new Map<string, { p: string; eIdx: number } | null>();
-    const depth = new Map<string, number>();
     let cycleNodes: Set<string> | null = null;
-    let cycleEdgeCount = 0;
+    let cycleEdgeIndices: Set<number> | null = null;
 
     for (const start of adj.keys()) {
       if (parent.has(start)) continue;
       parent.set(start, null);
-      depth.set(start, 0);
       const q = [start];
       while (q.length > 0 && !cycleNodes) {
         const u = q.shift()!;
@@ -184,33 +171,37 @@ export function evaluateGreenHackenbush(nodes: HackNode[], edges: HackEdge[]): n
           if (pInfo && idx === pInfo.eIdx) continue;
           if (!parent.has(to)) {
             parent.set(to, { p: u, eIdx: idx });
-            depth.set(to, (depth.get(u) ?? 0) + 1);
             q.push(to);
           } else {
-            // Reconstruct simple cycle between u and to
-            const pathU = new Set<string>();
+            // Reconstruct the simple cycle between u and to
+            const chainU: Array<{ node: string; edgeIdx: number | null }> = [];
+            const nodeIndex = new Map<string, number>();
             let cur: string | null = u;
-            const seqU: string[] = [];
             while (cur !== null) {
-              pathU.add(cur);
-              seqU.push(cur);
-              cur = parent.get(cur)?.p ?? null;
+              const info: { p: string; eIdx: number } | null = parent.get(cur) ?? null;
+              nodeIndex.set(cur, chainU.length);
+              chainU.push({ node: cur, edgeIdx: info ? info.eIdx : null });
+              cur = info ? info.p : null;
             }
-            const seqV: string[] = [];
+            const cycNodes = new Set<string>();
+            const cycEdges = new Set<number>([idx]);
             let curV: string | null = to;
-            while (curV !== null && !pathU.has(curV)) {
-              seqV.push(curV);
-              curV = parent.get(curV)?.p ?? null;
+            while (curV !== null && !nodeIndex.has(curV)) {
+              const infoV = parent.get(curV);
+              if (!infoV) break;
+              cycNodes.add(curV);
+              cycEdges.add(infoV.eIdx);
+              curV = infoV.p;
             }
             const lca = curV!;
-            const cyc = new Set<string>([lca]);
-            for (const x of seqU) {
-              if (x === lca) break;
-              cyc.add(x);
+            const lcaIdx = nodeIndex.get(lca)!;
+            cycNodes.add(lca);
+            for (let ci = 0; ci < lcaIdx; ci++) {
+              cycNodes.add(chainU[ci].node);
+              if (chainU[ci].edgeIdx !== null) cycEdges.add(chainU[ci].edgeIdx!);
             }
-            for (const x of seqV) cyc.add(x);
-            cycleNodes = cyc;
-            cycleEdgeCount = cyc.size;
+            cycleNodes = cycNodes;
+            cycleEdgeIndices = cycEdges;
             break;
           }
         }
@@ -218,57 +209,23 @@ export function evaluateGreenHackenbush(nodes: HackNode[], edges: HackEdge[]): n
       if (cycleNodes) break;
     }
 
-    if (cycleNodes && cycleNodes.size >= 2) {
-      // Contract all vertices in cycleNodes into one vertex (groundId if cycle contains groundId)
+    if (cycleNodes && cycleEdgeIndices && cycleNodes.size >= 2) {
+      // Contract cycleNodes into one vertex (keeping groundId if present).
+      // Any unremoved chord or parallel edge remains as a self-loop on rep for the next pass.
       const rep = cycleNodes.has(groundId) ? groundId : Array.from(cycleNodes)[0];
-      if (cycleEdgeCount % 2 === 1) {
-        selfLoops ^= 1;
+      let mergedPetal = 0;
+      for (const v of cycleNodes) {
+        mergedPetal ^= petals.get(v) ?? 0;
+        petals.delete(v);
       }
-      // Replace cycle edges? Carefully remove ONLY the cycle edges (one per edge in cycle)
-      // Wait: contracting vertices in a cycle turns its cycle edges into self-loops,
-      // while leaving parallel non-cycle edges intact! Removing all cycle edges at once:
-      // Any edge with BOTH endpoints in cycleNodes becomes a self-loop on rep if not part of the fused cycle;
-      // Wait: in Fusion Principle, contracting an entire circuit deletes the circuit edges
-      // and adds 1 twig (self-loop) if circuit length is odd!
-      // Specifically, if there were extra parallel edges between two nodes in the cycle,
-      // wait: in a 2-cycle (2 parallel edges), cycleEdgeCount = 2 (even), and BOTH parallel edges form the cycle!
-      // Wait: if there are 3 parallel edges, only 2 of them should be deleted as the 2-cycle!
+      if (cycleEdgeIndices.size % 2 === 1) {
+        mergedPetal ^= 1;
+      }
+      if (mergedPetal) petals.set(rep, mergedPetal);
+
       const nextEdges: MEdge[] = [];
-      const cycArr = Array.from(cycleNodes);
-      // Delete exactly one edge per consecutive pair in the cycle
-      // Easier: pick one spanning-tree-plus-back-edge in cycleNodes:
-      // Actually in any multi-edge case (size === 2), delete 2 edges between them; for size >= 3,
-      // delete 1 edge per pair around the cycle!
-      const deleted = new Set<number>();
-      if (cycleNodes.size === 2) {
-        let count = 0;
-        for (let i = 0; i < mEdges.length; i++) {
-          const e = mEdges[i];
-          if (cycleNodes.has(e.u) && cycleNodes.has(e.v) && count < 2) {
-            deleted.add(i);
-            count++;
-          }
-        }
-      } else {
-        // Delete up to cycleNodes.size edges inside cycleNodes that form a cycle
-        // Re-find a specific edge list for the cycle by finding one edge per cycle vertex
-        const usedPairs = new Set<string>();
-        let delCount = 0;
-        for (let i = 0; i < mEdges.length && delCount < cycArr.length; i++) {
-          const e = mEdges[i];
-          if (cycleNodes.has(e.u) && cycleNodes.has(e.v)) {
-            const pk = e.u < e.v ? `${e.u}|${e.v}` : `${e.v}|${e.u}`;
-            if (!usedPairs.has(pk)) {
-              usedPairs.add(pk);
-              deleted.add(i);
-              delCount++;
-            }
-          }
-        }
-        // Adjust parity to actual deleted count if needed
-      }
       for (let i = 0; i < mEdges.length; i++) {
-        if (deleted.has(i)) continue;
+        if (cycleEdgeIndices.has(i)) continue;
         const e = mEdges[i];
         nextEdges.push({
           u: cycleNodes.has(e.u) ? rep : e.u,
@@ -280,7 +237,7 @@ export function evaluateGreenHackenbush(nodes: HackNode[], edges: HackEdge[]): n
     }
   }
 
-  // Now mEdges forms a tree rooted at groundId! Apply Colon Principle.
+  // The contracted graph is now a tree rooted at groundId; apply the Colon Principle.
   const treeAdj = new Map<string, string[]>();
   for (const e of mEdges) {
     if (!treeAdj.has(e.u)) treeAdj.set(e.u, []);
@@ -290,7 +247,7 @@ export function evaluateGreenHackenbush(nodes: HackNode[], edges: HackEdge[]): n
   }
 
   const dfs = (u: string, p: string | null): number => {
-    let val = 0;
+    let val = petals.get(u) ?? 0;
     for (const v of treeAdj.get(u) ?? []) {
       if (v === p) continue;
       val ^= dfs(v, u) + 1;
@@ -298,7 +255,7 @@ export function evaluateGreenHackenbush(nodes: HackNode[], edges: HackEdge[]): n
     return val;
   };
 
-  return selfLoops ^ dfs(groundId, null);
+  return dfs(groundId, null);
 }
 
 /**
@@ -535,52 +492,10 @@ export function pegSolitaireInvariants(
     else if (bc === 1) b1 ^= 1;
     else b2 ^= 1;
 
-    // Conway's classic central-target Pagoda on 7x7 English board (0..6, center (3,3))
+    // Central-target Pagoda on the 7x7 board using factorized weights w(r, c) = a[|r-3|] * a[|c-3|]
+    // with a = [2, 1, 1, 0], preserving w(A) + w(B) >= w(C) on every orthogonal jump.
     const dr = Math.abs(r - 3);
     const dc = Math.abs(c - 3);
-    // Standard center-1 pagoda weights:
-    // (3,3)=2; distance 1=(0); distance 2=(1,-1,2...):
-    // Let's use the exact classic 33-hole center-preserving Pagoda function from Winning Ways Ch. 23:
-    // Rows/cols relative to center (3,3):
-    //   (-1, -1,  0, -1, -1) etc. Specifically: w(r,c) = 0 if (r%2!==c%2),
-    //   Wait: standard symmetric Pagoda on (-3..3, -3..3):
-    //   dx, dy in {-3..3}:
-    //   if both even: (|dx|===0 && |dy|===0) -> 2, (|dx|===2 && |dy|===0 or vice versa) -> 2,
-    //   Wait: check jump rule w(A) + w(B) >= w(C)!
-    //   Simplest exact 1-D product / Winning Ways pagoda for center (3,3):
-    //   Let p(0)=1, p(±1)=1, p(±2)=0, p(±3)=-1? Wait: check jump (-3 -> -1 over -2): -1 + 0 >= 1? FALSE!
-    //   Exact Winning Ways Ch. 23 central pagoda:
-    //   Row weights symmetric around center (3):
-    //   Center cell (3,3) = 2? Let's check classic table:
-    //     r\c | 0   1   2   3   4   5   6
-    //     0   |         -1  0  -1
-    //     1   |          1  0   1
-    //     2   | -1  1   0  1   0  1  -1
-    //     3   |  0  0   1  2   1  0   0  <- check! 3->2->1? No, jump c=3..1: 2 + 1 >= 0 (ok), 1..3: 0+1>=2 (NO! 0+1<2!)
-    //   Wait! Check Winning Ways Ch. 23 actual Pagoda table (page 713 / standard 7x7):
-    //     Row 0 (y=3):         0  0  0
-    //     Row 1 (y=2):         1  0  1
-    //     Row 2 (y=1):  0  1  0  1  0  1  0  ? Check y=1, x=-3..-1: 0 + 1 >= 0; x=-2..0: 1+0 >= 1!
-    //     Row 3 (y=0):  0  0  1  1  1  0  0  ? Wait: jump x=1..3 in row 3: 1 + 0 >= 0 (ok). Jump x=-2..0: 0+1>=1!
-    //     Let's check ALL jumps on:
-    //       f(0) = 1, f(±1) = 1, f(±2) = 0, f(±3) = 0? No: jump (1)->(2)->(3): 1+0 >= 0! Jump (3)->(2)->(1): 0+0 >= 1 FALSE!
-    //     So let's define f_1D(d): d=0 -> 1, d=1 -> 1, d=2 -> 0, d=3 -> -1? Wait: (3)->(2)->(1): -1 + 0 >= 1 FALSE!
-    //     What satisfies w(x) + w(x+1) >= w(x+2) AND w(x+2) + w(x+1) >= w(x) for ALL triples?
-    //     Symmetric weights along cross (dr, dc):
-    //     Take w(r,c) = 1 if (r % 2 === 1 && c % 2 === 1) ?? No, at (3,3) both are odd!
-    //     Check Conway's actual Golden-like / Fibonacci-style weights:
-    //     Actually: a(0) = 2, a(1) = 1, a(2) = 1, a(3) = 0? Check: (3,2,1): 0+1 >= 1 (OK!), (2,1,0): 1+1 >= 2 (OK!), (0,1,2): 2+1 >= 1 (OK!), (1,2,3): 1+1 >= 0 (OK!)!
-    //     And what about (-1, 0, 1)? 1 + 2 >= 1 (OK!).
-    //     Wait: test product or max? Let's test w(dr, dc) = a(dr) * a(dc) with a = [2, 1, 1, 0]!
-    //     Wait: since a(x) >= 0 and a(x) + a(x+1) >= a(x+2) AND a(x+2) + a(x+1) >= a(x) for ANY row/col,
-    //     multiplying by non-negative a(dc) preserves BOTH inequalities along every horizontal and vertical line!!
-    //     Wait: verify for a = [2, 1, 1, 0]:
-    //       (3->2->1): 0+1=1 >= 1. (1->2->3): 1+1=2 >= 0.
-    //       (2->1->0): 1+1=2 >= 2. (0->1->2): 2+1=3 >= 1.
-    //       (1->0->-1): 1+2=3 >= 1.
-    //     Wait: that's awesome AND it's ALWAYS non-increasing on every valid orthogonal jump AND strictly positive (4) at the center (3,3)!!
-    //     Wait: can we use classic Winning Ways table with negative corners `w = [-1, 1, 0, 1]`? No, `[-1, 1, 0, 1]` fails `3->2->1`.
-    //     Using `a = [2, 1, 1, 0]`, `w(r, c) = a[dr] * a[dc]` gives `w(3,3) = 4`, and is a 100% mathematically valid Pagoda function (`w(A)+w(B) >= w(C)`) everywhere on the 7x7 board!
     const a = [2, 1, 1, 0];
     pagoda += (a[dr] ?? 0) * (a[dc] ?? 0);
   }

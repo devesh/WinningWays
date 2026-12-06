@@ -84,7 +84,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         followUp: {
           prompt: 'What position is described by `{ | 0}`?',
           options: [
-            'A single grounded Red edge (Right can move to `0`, Left cannot)',
+            'A single grounded Red edge',
             'The empty board',
             'A single grounded Blue edge',
           ],
@@ -107,7 +107,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: HB_HALF_PRESET,
       socratic: {
         question: 'Playing B–R next to a single grounded Red edge (−1), Left loses going first unless another identical B–R is added. What value does one B–R stalk carry?',
-        options: ['+1 (same as a lone Blue edge)', '0', '+1/2 (strictly between 0 and +1)'],
+        options: ['+1 (same as a lone Blue edge)', '0', '+1/2'],
         correctIndex: 2,
         correctExplanation:
           'Left chopping B leaves 0; Right chopping R leaves B (+1). By Conway’s Simplicity Rule, the simplest number between 0 and 1 is +1/2 — two B–R stalks exactly cancel −1!',
@@ -120,6 +120,20 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           ],
           correctIndex: 0,
           correctFeedback: 'Yes! You just formed {0 | 1} — a positive fraction strictly smaller than +1.',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'In +1 (a lone Blue stalk), Right has ZERO moves. On B–R, does Right have a legal chop?',
+            options: ['No moves for Right', 'Yes, R chops Red'],
+            correctIndex: 1,
+            correctFeedback: 'Right CAN chop the top Red edge to leave +1, making B–R strictly smaller than +1!',
+          },
+          1: {
+            prompt: 'If B–R equaled 0, the second player would win. On B–R alone, who wins regardless of who moves first?',
+            options: ['Second player wins whoever starts on B–R', 'Left wins B–R regardless of who starts'],
+            correctIndex: 1,
+            correctFeedback: 'Because Left wins moving 1st OR 2nd on B–R, its value must be strictly > 0!',
+          },
         },
         directExplanation:
           'On B–R, Left moves to 0 and Right moves to +1. Two copies of {0 | 1} exactly balance one −1 stalk, making B–R = +1/2.',
@@ -164,7 +178,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         followUp: {
           prompt: 'Your chop pushed the total below 0 so Right can win! Look at the three stalk values (+1/2, +1/4, −1/2): which stalk should Left delete to leave 0?',
           options: [
-            'Delete the middle +1/4 stalk, leaving +1/2 + (−1/2) = 0',
+            'Delete the middle +1/4 stalk',
             'Delete the top Blue of R–B (leaving −1)',
             'Delete the +1/2 stalk (leaving −1/4)',
           ],
@@ -186,13 +200,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { cells: ['.', '.', 'L', '.', '.'] },
       socratic: {
         question: 'With no Red skiers on the slope, what surreal value does L at index 2 hold?',
-        options: ['+1', '+3 (options 2, 1, 0)', '+2'],
+        options: ['+1', '+3', '+2'],
         correctIndex: 1,
         correctExplanation:
           'Left can reach distance 2, 1, or 0 moves from the edge with zero Right replies, so {0, 1, 2 | } = +3.',
         followUp: {
           prompt: 'Count step-by-step from index 2 to exiting off a 5-square strip [0..4]: how many maximum single-step slides can Left stretch it into?',
-          options: ['2 moves', '1 move', '3 moves (to 3, to 4, then off)'],
+          options: ['2 moves', '1 move', '3 moves'],
           correctIndex: 2,
           correctFeedback: 'Three uncontested moves correspond directly to +3.',
         },
@@ -209,7 +223,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'If Left and Right face across the empty gap in [L, ·, ·, R], who wins under optimal play?',
         options: [
-          'Second player wins (value = 0) because every move has an exact mirror',
+          'Second player wins (value = 0)',
           'First player wins',
           'Left wins because L can jump R',
         ],
@@ -219,7 +233,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         followUp: {
           prompt: 'Suppose Left slides from index 0 to index 1 ([·, L, ·, R]). Can Right still mirror that symmetrically?',
           options: [
-            'Yes — Right slides 3 → 2 ([·, L, R, ·]), freezing both skiers to 0!',
+            'Yes',
             'No — Right has no moves left',
           ],
           correctIndex: 0,
@@ -240,7 +254,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Two moves (one backward slide each)',
           'One jump each',
-          'Zero moves for either player — value is 0',
+          'Zero moves for either player',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -248,7 +262,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         followUp: {
           prompt: 'Are Ski-Jumps pieces allowed to move backward or hop over opponents?',
           options: [
-            'No — only forward into contiguous empty squares (or off the exit when clear)',
+            'No — only forward into contiguous empty squares',
             'Yes — forward or backward',
           ],
           correctIndex: 0,
@@ -275,7 +289,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           prompt: 'Exiting at index 4 let Right break through! Look instead at L(0) vs R(2): what happens if Left slides L(0) → 1?',
           options: [
             'R jumps over L',
-            'L(1) and R(2) deadlock to 0, leaving Left’s skier at 4 uncontested (+1)',
+            'L(1) and R(2) deadlock to 0',
           ],
           correctIndex: 1,
           correctFeedback: 'Locking R at index 2 freezes Right’s only skier while preserving +1 at index 4!',
@@ -303,13 +317,18 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           prompt: 'Check the simplest question first: in [L, R, ·, ·], how many legal moves does Right (R at index 1) have right now?',
           options: [
             'One — R jumps over L onto empty space',
-            'Zero! R faces L at index 0, and cannot jump off the left wall',
+            'Zero',
           ],
           correctIndex: 1,
           correctFeedback: 'Empty Right set `{ … | }` means Left holds a strictly positive integer advantage (+1)!',
         },
         directExplanation:
           'Because Right has zero legal moves in [L, R, ·, ·] while Left’s hop leaves a position ≥ 0, [L, R, ·, ·] = +1.',
+        postCheck: {
+          prompt: 'By symmetry, what is the value of [·, ·, L, R] (where Left has 0 moves and Right jumps 3 → 1)?',
+          numeric: { answer: -1 },
+          explanation: 'Left has 0 moves and Right jumps to symmetric [·, R, L, ·] = 0, giving { | 0 } = −1.',
+        },
         discoveredTakeaway: '[L, R, ·, ·] = +1 (empty Right options whenever all Left options are ≥ 0).',
       },
     },
@@ -322,7 +341,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Suppose Left steps 0 → 1 ([·, L, ·, R]). Right replies 3 → 2 ([·, L, R, ·]). What happens next, and who wins [L, ·, ·, R]?',
         options: [
           'First player wins (+1)',
-          'Left is forced to hop L over R to [·, ·, R, L], handing Right 2 free trailing steps (−2) — so 2nd player wins (= 0)!',
+          'Left is forced to hop L over R to [·, ·, R, L], handing Right 2 free trailing steps',
           'Left chooses not to move',
         ],
         correctIndex: 1,
@@ -350,7 +369,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'If Left plays 0 → 1 in [L, ·, R] ([·, L, R]), Right jumps to [R, L, ·] — check who STILL moves in [R, L, ·], and evaluate [L, ·, R]!',
         options: [
-          'L can still slide 1→2 from [R, L, ·] (+1!), making [·, L, R] = { | 1} = 0 and [L, ·, R] = {0 | 0} = * (First player wins!)',
+          'L can still slide 1→2 from [R, L, ·]',
           'Both end in 0 moves, so [L, ·, R] = 0',
           'Left always wins regardless of turn',
         ],
@@ -359,7 +378,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'From [R, L, ·], Left slides L(1→2)→[R, ·, L] (= 0), so [R, L, ·] = +1! Therefore [·, L, R] = { | 1} = 0 by Conway’s Simplicity Rule, giving [L, ·, R] = {0 | 0} = *! The star `* = {0 | 0}` is a first-player win: either player moves to `0`, leaving the other with no move.',
         followUp: {
           prompt: 'Look at [R, L, ·]: R at index 0 is stuck against the left wall, and square 2 is empty in front of L(1). What is [R, L, ·] worth?',
-          options: ['0 (nobody can move)', '+1 (Left moves to 0; Right has no moves)'],
+          options: ['0 (nobody can move)', '+1'],
           correctIndex: 1,
           correctFeedback: 'Because [R, L, ·] = +1, Right’s move in [·, L, R] leaves +1 — making [·, L, R] = { | 1} = 0!',
         },
@@ -382,7 +401,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Stepping L(0→1) leaves [·, L, R, ·, L]. Whether R steps right to 3 ([·, L, ·, R, L] → Left jumps!) or stays, Left secures +1/2 and wins!',
         followUp: {
           prompt: 'In [L, ·, R, ·, L], look at index 1 in front of L(0): is it open for L to advance?',
-          options: ['Yes — step L from 0 to 1!', 'No'],
+          options: ['Yes', 'No, blocked'],
           correctIndex: 0,
           correctFeedback: 'Stepping 0 → 1 puts Left right in front of R with a protected back-rank L at 4!',
         },
@@ -402,7 +421,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'If Left claims either vertical column of a 2×2 board, what remains — and what is the exact canonical form of 2×2?',
         options: [
-          'Left leaves +1 (one vertical spot) and Right leaves −1, so 2×2 = {1 | −1} = ±1',
+          'Left leaves +1 (one vertical spot) and Right leaves −1',
           'Left leaves 0 and Right leaves 0, so 2×2 = *',
           'It equals 0 because the board is square',
         ],
@@ -413,22 +432,36 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           prompt: 'When Left places a vertical 2×1 domino on column 0 of a 2×2 grid, how many cells remain in column 1, and who can move in them?',
           options: [
             'Only Right can play there (−1)',
-            'Two vertically stacked cells — only Left can play a vertical 2×1 domino there (+1)',
+            'Two vertically stacked cells',
             'Zero cells remain',
           ],
           correctIndex: 1,
           correctFeedback: 'Right! Column 1 is a 2×1 strip playable only by Left (+1).',
         },
+        followUpsByOption: {
+          1: {
+            prompt: 'After Left places one vertical 2×1 domino on 2×2, what remains in the other column?',
+            options: ['Zero empty squares remain', 'Two vertical squares'],
+            correctIndex: 1,
+            correctFeedback: 'Those two vertical squares form a spare +1 move exclusively for Left!',
+          },
+          2: {
+            prompt: 'If 2×2 equaled 0, the first player to move would lose. On an empty 2×2 board, who wins?',
+            options: ['Second player always wins 2×2', 'Whoever moves first wins 2×2'],
+            correctIndex: 1,
+            correctFeedback: 'Because whoever moves first claims the 2-cell strip and wins, 2×2 = ±1 is hot, not 0!',
+          },
+        },
         directExplanation:
-          'On 2×2, Left’s move leaves a spare 2×1 (+1) and Right’s leaves a spare 1×2 (−1), so 2×2 = {1 | −1}. In switch notation `±n = {n | −n}` this is `±1`: its mean value is 0 (the average) and its temperature is 1 (the bonus the first player gains by moving).',
-        postCheck: { prompt: 'What is the temperature of the switch {3 | −1}?', numeric: { answer: 2, unit: 'points' }, explanation: 'Temperature is half the spread: (3 − (−1)) / 2 = 2.' },
-        discoveredTakeaway: '2×2 Domineering = {1 | −1} = ±1 (Temperature 1 — huge incentive to claim first!).',
+          'On 2×2, Left’s move leaves a spare 2×1 (+1) and Right’s leaves a spare 1×2 (−1), so 2×2 = {1 | −1}. In switch notation `±n = {n | −n}` this is `±1`: whoever plays first gains a 1-move swing.',
+        postCheck: { prompt: 'Write the hot switch {3 | −3} in `±n` form: what integer is `n`?', numeric: { answer: 3 }, explanation: 'A symmetric switch {n | −n} is written ±n, so {3 | −3} = ±3.' },
+        discoveredTakeaway: '2×2 Domineering = {1 | −1} = ±1 (strong urge to play first!).',
       },
     },
     {
       id: 'dom-s2',
       title: '2. Half-Moves & 3×2 Boards',
-      body: 'Expand to a 3×2 board (3 rows high, 2 columns wide). Left’s vertical dominoes align naturally with its 3-cell height.',
+      body: 'Expand to a 3×2 board (3 rows high, 2 columns wide). Left’s vertical dominoes align naturally with its 3-cell height, shifting its **mean value** `m(G)` (its average value per copy once urgent moves cool down) strictly above zero.',
       preset: { rows: 3, cols: 2 },
       socratic: {
         question: 'Why does a vertical 3×2 rectangle strictly favor Left compared to a 2×2 square?',
@@ -442,34 +475,35 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'On 3×2, claiming one column vertically leaves the second 3×1 column open (+1) or playing across row 1 leaves two disjoint horizontal pairs while splitting column parity cleanly in Left’s favor!',
         followUp: {
           prompt: 'How many moves fit in an isolated 3×1 vertical strip for Left vs. for Right?',
-          options: ['Left fits 1 domino (+1); Right fits 0 dominoes', 'Both fit 1 domino'],
+          options: ['Left fits 1 domino', 'Both players fit 1 domino'],
           correctIndex: 0,
           correctFeedback: 'A 3×1 strip blocks Right completely while guaranteeing Left 1 move (+1)!',
         },
         directExplanation:
-          'Odd height 3 aligns with vertical 2×1 dominoes against 1-wide gaps, giving Left a strict positive surplus (> 0).',
+          'Odd height 3 aligns with vertical 2×1 dominoes against 1-wide gaps, giving Left a strict positive surplus (> 0) and positive average value `m(3×2) > 0`.',
         discoveredTakeaway: '3×1 = +1 (Right blocked); cutting across columns breaks the opponent’s horizontal alignment.',
       },
     },
     {
       id: 'dom-s3',
       title: '3. Checking the Remaining L-Tromino',
-      body: 'Imagine a 2×2 corner has ONE cell blocked, leaving a 3-cell L-tromino.',
+      body: 'Imagine a 2×2 corner has ONE cell blocked, leaving a 3-cell L-tromino. Contrast cold shapes with hot switches `{L | R}`, where temperature is the urgency bonus swing the first player gains by playing right away (`t(±1) = 1`, while cold `*` has `t(*) = 0`).',
       preset: { rows: 2, cols: 2, blocked: ['0,1'] },
       socratic: {
         question: 'What is the canonical game value of an L-shaped 3-square region?',
-        options: ['+1', '* = {0 | 0} (Whoever plays first wins!)', '0 (Second player wins)'],
+        options: ['+1', '* = {0 | 0}', '0 (Second player wins)'],
         correctIndex: 1,
         correctExplanation:
           'Only one vertical domino and one horizontal domino fit inside an L-tromino, overlapping at the corner! Whichever player claims the corner leaves zero moves: {0 | 0} = *.',
         followUp: {
           prompt: 'Once ANY domino (2 squares) is placed inside a 3-square shape, how many empty squares remain?',
-          options: ['1 single isolated square (value 0 for both sides!)', '2 empty squares'],
+          options: ['1 single isolated square', '2 empty squares'],
           correctIndex: 0,
           correctFeedback: '1 move leaves 1 dead cell (= 0) for either side → {0 | 0} = *!',
         },
         directExplanation:
           'Both Left and Right have 1 move in an L-tromino, each leaving a single dead square (= 0), yielding {0 | 0} = *.',
+        postCheck: { prompt: 'What is the temperature of the switch {3 | −1}?', numeric: { answer: 2, unit: 'points' }, explanation: 'Temperature is half the spread: (3 − (−1)) / 2 = 2.' },
         discoveredTakeaway: '3-cell L-tromino = {0 | 0} = *.',
       },
     },
@@ -509,14 +543,12 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { cakes: [{ id: 'c1', w: 3, h: 2 }] },
       socratic: {
         question: 'Test a 2×2 cake first: Left cuts 1×2 + 1×2 (−1 + −1 = −2), while Right cuts 2×1 + 2×1 (+1 + +1 = +2). By Conway’s Simplicity Rule, what is {−2 | +2}?',
-        options: ['+1/2', '0 (never a hot switch or fraction!)', '±2'],
-        correctIndex: 1,
         numeric: { answer: 0, unit: 'value' },
         correctExplanation:
           'Since Left’s option (−2) < Right’s option (+2), the game is cold: the simplest integer strictly between −2 and +2 is 0!',
         followUp: {
           prompt: 'On a 1×2 cake (width 1, height 2), Left has zero vertical cuts while Right slices it into two 1×1 crumbs. What value does 1×2 carry?',
-          options: ['+1', '0', '−1 (one free cut for Right)'],
+          options: ['+1', '0', '−1'],
           correctIndex: 2,
           correctFeedback: 'One 1×2 piece = −1, so Left’s 2×2 cut into 1×2 + 1×2 equals −2!',
         },
@@ -533,7 +565,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Which vertical cut preserves the HIGHEST score for Left on 4×2, and what does 4×2 equal?',
         options: [
-          'Cutting evenly into 2×2 + 2×2 leaves 0 + 0 = 0, giving {0 | 6} = +1!',
+          'Cutting evenly into 2×2 + 2×2 leaves 0 + 0 = 0',
           'Cutting 1+3 gives +3',
           '4×2 = 0',
         ],
@@ -542,7 +574,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Cutting evenly 2+2 gives 0 + 0 = 0 (better than 1×2 + 3×2 = −1 + 0 = −1!), while Right gives +6. By the Simplicity Rule, {0 | 6} = +1!',
         followUp: {
           prompt: 'Consider a single 4×1 horizontal strip alone (width 4, height 1: Left gets 3 vertical cuts, Right gets 0): what is its value?',
-          options: ['+1', '+3 (so two 4×1 strips equal +6)', '−3'],
+          options: ['+1', '+3', '−3'],
           correctIndex: 1,
           correctFeedback: 'Two 4×1 pieces equal +6, so Left only needs ≥ 0 from cutting vertically to win +1!',
         },
@@ -559,16 +591,16 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'In G = {x | y} with integers x < y, which rule defines the exact surreal value of {x | y}?',
         options: [
-          'The average (x + y)/2',
-          'Switch ±(y−x)/2',
-          'Simplest integer strictly between x and y (0 whenever x < 0 < y; otherwise closest to 0)',
+          'The arithmetic average `(x + y)/2`',
+          'Symmetric switch `±(y − x)/2`',
+          'Simplest integer in `(x, y)`',
         ],
         correctIndex: 2,
         correctExplanation:
           'Whenever max(G^L) < min(G^R), Conway’s Simplicity Rule picks the earliest-born dyadic in the open interval (x, y) — integers first, and 0 before ±1!',
         followUp: {
           prompt: 'Is {−2 | +2} cold (Left option −2 < Right option +2) or hot (Left > Right)?',
-          options: ['Hot', 'Cold (−2 < +2, so 0 fits strictly inside!)'],
+          options: ['Hot', 'Cold'],
           correctIndex: 1,
           correctFeedback: 'Because Left’s option (−2) < Right’s (+2), 0 sits cleanly in between!',
         },
@@ -591,7 +623,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Either cut produces 1×2 (−1) + 2×2 (0) = −1, confirming 3×2 = {−1 | +4} = 0 (2nd player win)!',
         followUp: {
           prompt: 'In `1×2 + 2×2`, what are the exact values of `1×2` and `2×2`?',
-          options: ['1×2 = −1 and 2×2 = 0 (sum = −1)', 'Both equal +1'],
+          options: ['1×2 = −1 and 2×2 = 0', 'Both equal +1'],
           correctIndex: 0,
           correctFeedback: 'Yes — so Left cannot escape leaving −1 on 3×2 (= 0)!',
         },
@@ -612,21 +644,21 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Given `↑ = {0 | *}` (atomic weight +1) and `* = {0 | 0}` (atomic weight 0), compare `↑ + *` vs `↑ + ↑ + *`: which one is STRICTLY > 0?',
         options: [
           'Both are > 0',
-          '`↑ + * > 0`, while `2↑ + * || 0`',
-          'Only `2↑ + *` (> 0, Left wins even going 2nd!), whereas `↑ + *` is fuzzy (|| 0, Next player wins)!',
+          '`↑ + * > 0`, whereas `2↑ + *` loses to Right',
+          'Only `2↑ + *`',
         ],
         correctIndex: 2,
         correctExplanation:
           'Right going first in `↑ + *` moves ↑ → *, creating `* + * = 0` and winning! Yet with `2↑ + *` (aw = +2), Right can at best reduce to `↑ + *` or `↑` — both allowing Left to win!',
         followUp: {
           prompt: 'If Right moves first in `↑ + *` (remember `↑ = {0 | *}`), what happens when Right replaces `↑` with its Right option `*`?',
-          options: ['The sum becomes `* + * = 0`, so Right wins!', 'Left still moves to +1'],
+          options: ['Total equals `* + * = 0`', 'Left guarantees +1 overall'],
           correctIndex: 0,
-          correctFeedback: 'Right neutralizes `↑ + *` via `↑ → *`, proving `↑ + * || 0` (unless Left holds `2↑`)!',
+          correctFeedback: 'Right neutralizes `↑ + *` via `↑ → *`, proving Next player wins `↑ + *` (unless Left holds `2↑`)!',
         },
         directExplanation:
           'Conway’s Atomic Weight Theorem states that for all-small G, aw(G) ≥ 2 guarantees G > 0 even when clouded by *, whereas aw(G) = 1 only beats 0 if no * is nearby.',
-        discoveredTakeaway: 'Atomic Weight Theorem (Ch. 8): aw(↑) = +1, aw(*) = 0;  ↑ + * || 0, while 2↑ + * > 0!',
+        discoveredTakeaway: 'Atomic Weight Theorem (Ch. 8): aw(↑) = +1, aw(*) = 0;  ↑ + * lets Next win, while 2↑ + * > 0!',
       },
     },
     {
@@ -638,7 +670,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'First evaluate the parallel loop `R ∥ G`: Left chopping G leaves `R (−1)`. Right can chop R (leaving `G = *`) OR chop G (leaving `R = −1 < *`). So `R ∥ G = {−1 | −1} = −1 + *`. Add `(1+*) + (1+*) + (−1+*)`!',
         options: [
           '`−1`',
-          '`1 + *`! (The two `1+*` stalks give `2`, leaving `2 + (−1 + *) = 1 + * > 0`!)',
+          '`1 + *`!',
           '`*`',
         ],
         correctIndex: 1,
@@ -663,7 +695,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Why does Tiny `+_1 = {0 | {0 | −1}}` have Atomic Weight 0 (strictly smaller than ↑ = {0 | *})?',
         options: [
-          'If Right plays in `+_1`, Right lands on `{0 | −1}`, forcing Left to waste a move just to escape −1!',
+          'If Right plays in `+_1`, Right lands on `{0 | −1}`',
           '`+_1` is negative (< 0)',
           '`+_1` equals *',
         ],
@@ -673,7 +705,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         followUp: {
           prompt: 'Is Tiny `+_1` positive (`> 0`) or negative (`< 0`) when played alone against 0?',
           options: [
-            'Positive (> 0 — if Left goes first Left moves to 0; if Right goes first to {0|−1}, Left moves to 0!)',
+            'Positive',
             'Negative (< 0)',
           ],
           correctIndex: 0,
@@ -687,7 +719,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'aw-s4',
       title: '4. Find Left’s Clean Winning Chop',
-      body: 'Here stands `1 + *` (`(1+*) + (1+*) + (−1+*)`). Play Left’s optimal chop leaving the highest positive control without losing!',
+      body: 'Unlike **fuzzy** games (`↑ + * || 0`, written `G || H` when incomparable with 0 so the next player wins), here stands `1 + *` (`(1+*) + (1+*) + (−1+*)`). Play Left’s optimal chop leaving the highest positive control without losing!',
       preset: { presetId: 'up-vs-star' },
       requireOptimalMove: true,
       taskPrompt: 'Play Left’s optimal chop on the Up-vs-Star board!',
@@ -698,7 +730,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Chopping a Green edge atop Stalk 1 or 2 trims off `*`, turning total `1 + *` cleanly into `+1` (while chopping Stalk 1’s Blue base leaves `0`, also winning!).',
         followUp: {
           prompt: 'If total is `1 + *`, what does removing ONE `*` (by chopping the top Green petal of a `B–G` stalk) turn the sum into?',
-          options: ['0', 'Pure `+1` (no more fuzzy `*` parity!)'],
+          options: ['0', 'Pure `+1`'],
           correctIndex: 1,
           correctFeedback: 'Clearing `*` turns `1 + *` into the pure integer `+1`!',
         },
@@ -718,7 +750,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'How many vertical divisor moves does Left have on a 4×2 cake versus a prime-width 5×2 cake?',
         options: [
-          'Two choices on w = 4 (d=2 giving two 2×2s, or d=4 giving four 1×2s); only ONE forced explosion (d=5) on w = 5!',
+          'Two choices on w = 4',
           'Same number of cuts (w − 1) as in Cutcake',
           'Zero moves on prime widths',
         ],
@@ -727,7 +759,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Composite widths give choices (d=2 saves moves for later!), whereas prime widths force splitting all the way to width 1 immediately!',
         followUp: {
           prompt: 'Which integers d ≥ 2 divide 5 evenly?',
-          options: ['d = 2 and d = 5', 'Only d = 5 itself'],
+          options: ['d = 2 and d = 5', 'Only d = 5'],
           correctIndex: 1,
           correctFeedback: 'Prime width 5 leaves Left only the drastic d=5 split into five thin 1×2 strips.',
         },
@@ -746,14 +778,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Both players get 1 move per piece',
           'Three 4×1 cakes sum to 0',
-          'Right has 0 moves per piece, while each 4×1 gives Left free splits (= +2 each, +6 total!)',
+          'Right has 0 moves per piece',
         ],
         correctIndex: 2,
         correctExplanation:
           'Height 1 gives Right zero divisors, while width 4 gives Left two future splits (4→2×2→four 1×1s) per piece—making Right’s move disastrous!',
         followUp: {
           prompt: 'If a Maundy cake has height h = 1 (a 4×1 horizontal strip), can Right slice it horizontally any further?',
-          options: ['Yes — Right can split it in half', 'No — height 1 has no divisor d ≥ 2!'],
+          options: ['Yes — Right can split h = 1 in half', 'No, height 1 has no divisors'],
           correctIndex: 1,
           correctFeedback: 'A height-1 piece is pure +Left value because Right is completely locked out.',
         },
@@ -771,7 +803,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Between d = 2 and d = 4 on a 4×4 cake, why does splitting by the SMALLEST prime factor (d = 2) strictly dominate d = 4?',
         options: [
           'd = 4 scores higher points',
-          'd = 2 preserves two 2×4 subcakes with future width splits instead of creating four zero-width 1×4 strips favoring Right!',
+          'd = 2 leaves playable 2×4s',
           'd = 4 is illegal on square cakes',
         ],
         correctIndex: 1,
@@ -779,7 +811,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Splitting by d = 4 skips intermediate states and immediately hands Right four 1×4 strips!',
         followUp: {
           prompt: 'How many vertical moves remain on two 2×4 pieces vs. four 1×4 pieces?',
-          options: ['Four 1×4s have more moves', 'Two 2×4s still have vertical moves (w=2); four 1×4s give Left ZERO vertical moves!'],
+          options: ['Four 1×4s have more moves', 'Two 2×4s still have vertical moves'],
           correctIndex: 1,
           correctFeedback: 'Always pick the smallest prime divisor d=2 to avoid manufacturing width-1 strips for Right!',
         },
@@ -798,7 +830,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Which vertical divisor of 6 gives Left the best continuation on 6×4?',
         options: [
-          'd = 2 (two 3×4 cakes — preserves odd width 3 vs. d=3 leaving 2×4s, avoiding d=6 width-1 suicide)',
+          'd = 2',
           'd = 6 (six 1×4 strips)',
           'Width 6 cannot be divided',
         ],
@@ -807,7 +839,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Splitting by 2 avoids 1-wide strips (unlike d=6) and leaves two 3×4 cakes—remember in Maundy Cake, small divisor splits outperform greedy 1-stripping!',
         followUp: {
           prompt: 'What happens to Left’s future vertical moves if Left immediately picks d = 6 on 6×4?',
-          options: ['Left gets 6 extra moves', 'All six pieces become 1×4 — Left gets ZERO vertical moves on any of them!'],
+          options: ['Left gets 6 extra moves', 'Six pieces become 1×4'],
           correctIndex: 1,
           correctFeedback: 'Yes! Rule out d=6 right away and choose a small prime factor like d=2 or d=3.',
         },
@@ -829,19 +861,38 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Blue locks B for Left (+1)',
           'Neither player can ever color B',
-          'Blue is banned from B forever, turning B into an exclusive −1 advantage for Red unless another Red neighbor blocks it!',
+          'Blue is banned from B forever',
         ],
         correctIndex: 2,
         correctExplanation:
           'Because only Left is banned from A’s neighbor B, B turns into a Red-only region! Helping your opponent like this keeps moves cool (never hot).',
         followUp: {
           prompt: 'On Path-4 [A–B–C–D], if vertex A is Blue, who is allowed to color vertex B next?',
-          options: ['Only Red (Left cannot have two adjacent Blues)', 'Only Blue', 'Both players'],
+          options: ['Only Red', 'Only Blue', 'Both players'],
           correctIndex: 0,
           correctFeedback: 'Every Blue node shields its neighbors against Blue while leaving them open for Red!',
         },
+        followUpsByOption: {
+          0: {
+            prompt: 'After A is colored Blue, can Left later color neighbor B Blue too?',
+            options: ['Yes, adjacent colors can match', 'No — same color is banned'],
+            correctIndex: 1,
+            correctFeedback: 'Exactly — neighboring A=Blue blocks Blue from B, leaving B exclusively for Red!',
+          },
+          1: {
+            prompt: 'If A is Blue, is Red forbidden from coloring B in Col?',
+            options: ['Yes, Red cannot touch Blue', 'No — unlike colors touch'],
+            correctIndex: 1,
+            correctFeedback: 'Opposite colors CAN be neighbors in Col — only adjacent identical colors are banned!',
+          },
+        },
         directExplanation:
           'Coloring A Blue blocks Blue from A’s neighbors while leaving them open to Red, creating Red-tinted regions.',
+        postCheck: {
+          prompt: 'If a 4-leaf Star-5 has its center Hub colored Blue in Col, how many of the 4 outer leaves may Red still color?',
+          numeric: { answer: 4, unit: 'leaves' },
+          explanation: 'In Col only same-color neighbors are banned, so all 4 outer leaves remain legal for Red.',
+        },
         discoveredTakeaway: 'In Col, coloring a region blocks YOUR OWN color on neighbors—never the opponent’s!',
       },
     },
@@ -852,13 +903,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { presetId: 'path4', colors: ['L', null, null, null] },
       socratic: {
         question: 'In `[L, ·, ·, ·]`, Right can play at B (leaving `[L, R, ·, ·]`) or D (`[L, ·, ·, R]`). Meanwhile Left can only play C (`-2`) or D (`-1`). What number does `[L, ·, ·, ·]` settle to?',
-        options: ['−1/2 (negative fraction favoring Right!)', '+1', '0', '±2 (hot switch)'],
+        options: ['−1/2', '+1', '0', '±2 (hot switch)'],
         correctIndex: 0,
         correctExplanation:
           'Left’s best option is D (leaving `[L, ·, ·, L]`, value −1 since B & C turn Red-only!). Right playing B leaves `C–D` with B=R blocking Red at C (`value = 0`), giving `{-1 | 0} = −1/2`!',
         followUp: {
           prompt: 'Check the simplest benchmark first: since A is already Blue, is `[L, ·, ·, ·]` positive (`> 0`), negative (`< 0`), or `0`?',
-          options: ['Positive (> 0)', 'Strictly negative (< 0) because Left already handed B over to Red!'],
+          options: ['Positive (> 0)', 'Negative (< 0)'],
           correctIndex: 1,
           correctFeedback: 'Right owns an extra Red-tinted neighbor B, pulling `[L, ·, ·, ·]` to −1/2!',
         },
@@ -904,7 +955,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         followUp: {
           prompt: 'Coloring the Hub Blue blocked Blue from ALL THREE remaining outer leaves (−3!). What happens to Hub instead if Left claims an open OUTER leaf (NE, SW, or SE)?',
           options: [
-            'Hub touches both Red (NW) and Blue, freezing Hub and leaving two isolated leaves (`* + * = 0`)!',
+            'Hub touches both Red (NW) and Blue, freezing Hub and leaving two isolated leaves',
             'Right gets 4 extra moves',
           ],
           correctIndex: 0,
@@ -926,7 +977,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'If Left claims the center Hub on an empty 5-node Star in Snort, what happens to the 4 outer leaves — and what is Star-5’s canonical value?',
         options: [
-          'All 4 leaves become Left-only (`+4`), so Star-5 = `{4 | −4}` (Mean 0, Temperature 4)!',
+          'All 4 leaves become Left-only (`+4`)',
           'All 4 leaves become Red-only (`−4`), same as Col',
           'Star-5 = 0',
         ],
@@ -941,6 +992,11 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         },
         directExplanation:
           'Claiming Star-5’s Hub reserves all 4 leaves exclusively for your color, evaluating to `{4 | −4}` (Temperature 4).',
+        postCheck: {
+          prompt: 'If Left claims the center Hub of Star-5 (4 leaves) in Snort, how many leaves become exclusive free moves for Left?',
+          numeric: { answer: 4, unit: 'leaves' },
+          explanation: 'Red cannot border Blue across an edge, so all 4 outer leaves belong exclusively to Left (+4).',
+        },
         discoveredTakeaway: 'Snort reverses Col: claiming nodes RESERVES empty neighbors for you, creating huge hot switches!',
       },
     },
@@ -954,14 +1010,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           '0 (both sides remain symmetric)',
           '−1/2 (favors Right)',
-          '`{2 | 1}` (strictly positive! Left holds A and C-access `= 2` if moving again, while Right at D leaves `+1`!)',
+          '`{2 | 1}`',
         ],
         correctIndex: 2,
         correctExplanation:
           'Claiming center B leaves `{2 | 1}` (Mean = `3/2`, strictly positive — since A becomes Left-only `+1` and `[C–D]` is `+1` after R plays D), dominating leaf A (`{2 | −1}`)!',
         followUp: {
           prompt: 'How many empty neighbors does B touch on `[A–B–C–D]` versus end node A?',
-          options: ['B reserves TWO neighbors (A and C); A reserves only ONE (B)!', 'Both touch one neighbor'],
+          options: ['B reserves two neighbors', 'Both touch only one neighbor'],
           correctIndex: 0,
           correctFeedback: 'Higher-degree inner nodes guard two borders at once, beating leaf moves!',
         },
@@ -979,7 +1035,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'In a sum of Snort Path-4 (`{{2|1}|{−1|−2}}`, temperature ≈ 3/2) and Star-5 (`{4 | −4}`, temperature = 4), which component must you move in first?',
         options: [
           'Either one gives the exact same score',
-          'Star-5! Temperature 4 (`±4` swing) dwarfs Path-4!',
+          'Star-5',
           'Path-4 because it has more nodes linearly',
         ],
         correctIndex: 1,
@@ -987,7 +1043,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Playing first where temperature is highest (`t = 4`) captures the biggest stop swing before any opponent steals it!',
         followUp: {
           prompt: 'How much does Left lose in `{4 | −4}` if Left ignores Star-5 and lets Right grab Hub?',
-          options: ['A full 8-point swing (from +4 down to −4)!', 'Only 1 point'],
+          options: ['A full 8-point swing', 'Only 1 point'],
           correctIndex: 0,
           correctFeedback: 'Higher temperature directly measures half that urgent swing — always prioritize hottest components!',
         },
@@ -1012,7 +1068,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           prompt: 'If Left settles for an outer leaf (like NW) instead of Hub, what can Red do immediately on its turn?',
           options: [
             'All 4 other nodes lock for Blue',
-            'Red claims nothing at Hub, wait — Red STILL can claim NE/SW/SE because Red only avoids NW! Claiming a leaf only blocks ONE neighbor (Hub)!',
+            'Red claims nothing at Hub, wait',
           ],
           correctIndex: 1,
           correctFeedback: 'Only Hub neighbors all four leaves — take Hub first to fence off the whole pasture!',
@@ -1034,7 +1090,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Compare Chair #1 (next to L) and Chair #5 (next to R) on `[L, ·, ·, ·, ·, ·, R]`: who is allowed to sit in Chair #1, and who in Chair #5?',
         options: [
           'Boys can sit next to Girls if an edge chair is empty',
-          'Only Boys (`L`) can ever sit at Chair #1 (next to L); only Girls (`R`) can ever sit at Chair #5 (next to R)!',
+          'Only Boys (`L`) can ever sit at Chair #1 (next to L)',
           'Both sides can sit in any empty chair',
         ],
         correctIndex: 1,
@@ -1058,13 +1114,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { cells: ['.', '.', '.', '.', '.'] },
       socratic: {
         question: 'In `[L, ·, ·, R]`, if Left takes Chair 1, neither Left (blocked by R at 3) nor Right (adjacent to L at 1) can take Chair 2 (`= 0`)! Symmetrically Right leaves `0`. What is `[L, ·, ·, R]`?',
-        options: ['* = {0 | 0}', '0', '+1'],
+        options: ['* = {0 | 0}', '0 (balanced symmetry)', '+1 (Left advantage)'],
         correctIndex: 0,
         correctExplanation:
           'Taking your reserved chair simultaneously poisons the remaining neighbor for your opponent, leaving `{0 | 0} = *`!',
         followUp: {
           prompt: 'When `[L, ·, ·, R]` changes to `[L, L, ·, R]`, who can legally sit in the lone gap between L and R?',
-          options: ['Left', 'Neither player — it touches both L and R (= 0)!'],
+          options: ['Left', 'Neither player'],
           correctIndex: 1,
           correctFeedback: 'One gap between L and R is worth 0, so `[L, ·, ·, R] = {0 | 0} = *`!',
         },
@@ -1083,7 +1139,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Worth 0',
           'Worth −2 (favors Right)',
-          'Strictly POSITIVE (`+1`)! Left playing center Chair 2 blocks Right out of both gaps (`+2`), whereas Right playing Chair 2 leaves `0`, giving `{2 | 0} = +1`!',
+          'Strictly POSITIVE',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -1135,7 +1191,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Left gets two bonus couples',
           'Placing `(R, L)` there is always illegal',
-          'Putting `[L, ·, R, L, ·, R]` isolates two dead single gaps (`L[1]R` and `L[1]R`), leaving ZERO moves (`= *` overall for `[L, 4-empty, R]`)!',
+          'Putting `[L, ·, R, L, ·, R]` isolates two dead single gaps',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -1160,7 +1216,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'In `[L, ·, ·, ·, ·, R]`, compare Left seating `(L, R)` at `[1, 2]` (`[L, L, R, ·, ·, R]` → `R[2]R`) vs seating `(L, R)` at `[2, 3]` (`L[1]R + L[1]R = 0`) vs `[3, 4]`! Why is Left placing `(L, R)` at `[1, 2]` worse than `[2, 3]`?',
         options: [
           '`R[2]R` is positive for Left',
-          'At `[1, 2]`, Chair 3’s neighbor to the left is `R`, leaving `[R, ·, ·, R]` (`R[2]R < 0` for Right!), whereas `[2, 3]` leaves `0`!',
+          'At `[1, 2]`, Chair 3’s neighbor to the left is `R`',
           'Both leave `+1`',
         ],
         correctIndex: 1,
@@ -1168,7 +1224,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           '`L` playing `[1, 2]` puts the R half toward the open gap (`R[2]R = −1`), giving Right a free couple! Playing `[2, 3]` gives `0`, strictly dominating `−1`!',
         followUp: {
           prompt: 'Which side of Left’s `(L, R)` couple (Left-edge or Right-edge) allows Right to continue adjacent to it without touching L?',
-          options: ['The Right (`R`) side — wait: wait! In Seating Couples, can Right seat `(R, L)` next to `R`? YES, `R` touches `R`, whereas `(R, L)` needs `R` on its left edge, matching `R`!', 'The Left (`L`) side'],
+          options: ['Right (`R`) edge', 'The Left (`L`) side'],
           correctIndex: 0,
           correctFeedback: 'Matching flanks permit adjacent couples, so facing your opponent’s color toward wide gaps hands them free moves!',
         },
@@ -1185,7 +1241,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'When simplifying `{G^L | G^R}`, when may we bypass (reverse) a Left option `A ∈ G^L`?',
         options: [
-          'Whenever `A` has some Right option `A^R ≤ G` (Right immediately punishes `A` to `≤ G`, so substitute `A^R`’s Left options!)',
+          'Whenever `A` has some Right option `A^R ≤ G`',
           'Whenever `A` is smaller than another Left option',
           'Whenever `A = 0`',
         ],
@@ -1194,7 +1250,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'A smaller Left option is *dominated*; a Left option whose immediate Right reply drops at or below `G` is *reversible* and gets bypassed directly to `(A^R)^L`!',
         followUp: {
           prompt: 'What is the OTHER simplification rule alongside Bypassing Reversible Options when pruning `{G^L | G^R}`?',
-          options: ['Deleting Dominated Options (drop any Left move worse than another Left move)', 'Doubling all fractions'],
+          options: ['Pruning Dominated Options', 'Doubling all dyadic fractions'],
           correctIndex: 0,
           correctFeedback: 'Dominance (delete `A` if `A ≤ B`) + Reversibility (bypass if `A^R ≤ G`) uniquely produce the canonical form!',
         },
@@ -1217,7 +1273,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Seating `(L, R)` at `[2, 3]` creates `[L, ·, L, R, ·, R]` — leaving two single empty chairs `[L, ·, L]` and `[R, ·, R]`, neither fitting a 2-chair couple (`= 0`)!',
         followUp: {
           prompt: 'That left a 2-chair open space for Right! Look at `[L, ·, ·, ·, ·, R]` (indices 1,2,3,4 empty): which adjacent pair `(L, R)` leaves NO two adjacent empty chairs anywhere?',
-          options: ['Indices [1, 2]', 'Indices [2, 3] (leaving only solitary chairs 1 and 4 empty)'],
+          options: ['Indices [1, 2]', 'Indices [2, 3]'],
           correctIndex: 1,
           correctFeedback: 'Indices [2, 3] isolate Chair 1 and Chair 4 cleanly so neither player can move again!',
         },
@@ -1237,7 +1293,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'First note a pure `[L, L, L]` row equals `+3` (`nibble 1 outward at a time`). Now inspect `[L, R, L]`: Left knocking outer `L(2)` right leaves `[L, R] = 0`, while Right knocking `R` leaves `[L] = +1`. What is `{0 | +1}`?',
         options: [
-          '+1/2! (`[L, R] = {-1 | +1} = 0`, so `[L, R, L] = {0 | +1} = +1/2`!)',
+          '+1/2!',
           '0 (Second player wins)',
           '±1 (Hot switch)',
         ],
@@ -1246,7 +1302,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'In symmetric `[L, R]`, Left leaves `[R] = −1` and Right leaves `[L] = +1`, giving `{−1 | +1} = 0`. Therefore on `[L, R, L]`, Left knocking an outer L outward leaves `0`, while Right knocking middle `R` leaves `[L] = +1` — yielding `{0 | 1} = +1/2`!',
           followUp: {
           prompt: 'Evaluate symmetric `[L, R]` first: Left topples L outward left (`→ [R] = −1`), Right topples R outward right (`→ [L] = +1`). What is `{−1 | +1}`?',
-          options: ['±1', '`0` — so from `[L, R, L]`, Left knocking outer `L` outward leaves `0` while Right leaves `+1`!'],
+          options: ['±1 (hot switch)', '`0`'],
           correctIndex: 1,
           correctFeedback: '`[L, R] = 0`, making `[L, R, L] = {0 | +1} = +1/2`!',
         },
@@ -1265,14 +1321,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Value is −1/4',
           'Value is +3',
-          'Toppling outer `L(4)` right leaves symmetric `[L, R, L, R] = 0` (`vs. center L(2) leftward leaving 0`): `[L, R, L, R, L]` equals `+1/4` (strictly positive!)',
+          'Toppling outer `L(4)` right leaves symmetric `[L, R, L, R] = 0`',
         ],
         correctIndex: 2,
         correctExplanation:
           'With alternating lengths `[L, R, L, …]`, each extra `R–L` pair halves the dyadic advantage (`1, 1/2, 1/4, …`) when knocking from the inside or trimming!',
         followUp: {
           prompt: 'Which side has the 3-to-2 domino count majority in `[L, R, L, R, L]`: Left or Right?',
-          options: ['Right', 'Left (3 Blues vs. 2 Reds → positive `+1/4`!)'],
+          options: ['Right', 'Left'],
           correctIndex: 1,
           correctFeedback: 'Left holds the extra end domino, keeping `[L, R, L, R, L] = +1/4 > 0`!',
         },
@@ -1287,19 +1343,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       body: 'Verify why pure monochrome domino strips behave identically to pure Hackenbush stalks.',
       preset: { cells: ['L', 'R', 'L'] },
       socratic: {
-        question: 'In `[L, L, L]` (3 Blue dominoes), how many moves can Left extract, and which direction maximizes moves?',
-        options: [
-          '2 moves (`+2`)',
-          '3 moves (`+3`): knock only the OUTERMOST L outward each turn (`[L,L,L] → [L,L] → [L] → 0`)',
-          '1 move (`+1`): sweep all 3 inward at once',
-        ],
-        correctIndex: 1,
+        question: 'In `[L, L, L]` (3 Blue dominoes), what is the maximum number of moves Left can extract?',
         numeric: { answer: 3, unit: 'moves' },
         correctExplanation:
           'Knocking inward wastes multiple dominoes in one fell swoop, whereas knocking the end domino outward nibbles just 1 per turn (= +3)!',
         followUp: {
           prompt: 'If Left knocks the leftmost `L` of `[L, L, L]` to the RIGHT, how many dominoes remain?',
-          options: ['Two dominoes', 'Zero! Knocking inward wipes out the entire row!'],
+          options: ['Two dominoes', 'Zero'],
           correctIndex: 1,
           correctFeedback: 'Always nibble from the outer edge outward when preserving friendly moves!',
         },
@@ -1322,7 +1372,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Either knocking an outer `L` outward (leaving symmetric `[R, L, R, L]` or `[L, R, L, R]`, which evaluate to `0` so Right loses moving next!) or clearing `[L(2) → R]` / `[L(2) → L]` cleanly leaves `0`!',
         followUp: {
           prompt: 'If you knocked an inner Blue domino INWARD and left an isolated `[R]` (`−1`) or `[R, L, R]` (`−1/2`), Right wins! What should you aim to leave after Left’s move in a `+1/4` game?',
-          options: ['Symmetric `[L, R, L, R]` or `[R, L]` (`0`!), forcing Right to move into a losing P-position!', 'Leaves `-1`'],
+          options: ['Symmetric `[L, R, L, R]` or `[R, L]`', 'Leaves `-1`'],
           correctIndex: 0,
           correctFeedback: 'A symmetric alternating even-length row (`[L, R, L, R]` or `[R, L]`) equals 0 — handing Right a lost P-position!',
         },
@@ -1343,7 +1393,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Look at the RIGHT stalk of the Arch & Tree board (`g3–d` Blue bottom, `d–e` Red top). In Childish Hackenbush, who can chop FIRST on that isolated stalk, and what is `{ | +1}`?',
         options: [
           'Value is +1/2 just like normal Hackenbush',
-          'Only Right can chop the Red top (leaving Blue = +1), so the locked B–R stalk equals `{ | +1} = 0`!',
+          'Only Right can chop the Red top',
           'Left chops Blue to leave 0 (+1/2)',
         ],
         correctIndex: 1,
@@ -1368,7 +1418,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Can Left chop `g1–a` (bottom-left Blue leg) in Childish Hackenbush WITHOUT dropping anything?',
         options: [
-          'YES! The arch stays connected through the right foot `g2`!',
+          'YES',
           'No — because `a–c` sits above `a`',
           'Only if `c` is chopped first',
         ],
@@ -1403,7 +1453,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Even though `B–R` has value `0` overall, touching `d–e` activates `+1` for Left, so both sides compete on the arch while refusing to unlock the stalk!',
         followUp: {
           prompt: 'Before Right unlocks `d–e`, what is the value of the `B–R` stalk alone?',
-          options: ['0 (Right hates touching it because it gives Left +1!)', '+1'],
+          options: ['0', '+1'],
           correctIndex: 0,
           correctFeedback: 'Unlocking your opponent’s base creates a +1 gift, so players avoid the stalk as long as the arch stays alive!',
         },
@@ -1444,45 +1494,57 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'nim-s1',
       title: '1. Why Equal Twin Heaps Cancel',
-      body: 'Start with Bouton’s simplest case: imagine TWO equal Nim heaps `[4, 4]` and a third heap `[3, 4, 4]`. We write `*n` for a Nim heap of size `n` (a nimber), so `*0 = 0`, `*1 = *`, and heaps combine by `⊕`.',
+      body: 'Start with Bouton’s simplest case: imagine TWO equal Nim heaps `[4, 4]` and a third heap `[3, 4, 4]`. We write `*n` for a Nim heap of size `n` (a **nimber**), so `*0 = 0` and `*1 = *`.',
       preset: { heaps: [3, 4, 5] },
       socratic: {
-        question: 'Suppose you face `[3, 4, 5]`. Why does removing ONE heap to leave `[4, 4]` guarantee you win, and in binary what do equal pairs do under XOR (`⊕`)?',
+        question: 'Suppose you face `[3, 4, 5]`. Why does removing heap `3` to leave `[4, 4]` turn the game into `*0` (guaranteed second-player win)?',
         options: [
           'Equal heaps add up (`4 + 4 = 8`)',
-          'The first player always loses on `[4, 4]` only if k is odd',
-          'Any two equal heaps `[k, k]` satisfy `k ⊕ k = 0` — every move in one can be copied identically in the other until no counters remain!',
+          'The first player loses on `[4, 4]` only when `k` is odd',
+          'Any two equal heaps `[k, k]` pair off completely',
         ],
         correctIndex: 2,
         correctExplanation:
-          'Under binary XOR (`⊕`), identical bits cancel (`k ⊕ k = 0`). Physically, copying your opponent’s exact move on the twin heap (Tweedledum–Tweedledee) guarantees you take the final counter!',
+          'Identical twin heaps cancel cleanly to zero! Physically, copying your opponent’s exact move on the twin heap (Tweedledum–Tweedledee) guarantees you take the final counter!',
         followUp: {
           prompt: 'If the board is `[4, 4]` and your opponent reduces the first heap from 4 to 1, what guarantees you win?',
-          options: ['Clear the second heap completely to 0', 'Reduce the second heap from 4 to 1 as well, leaving `[1, 1]`!'],
+          options: ['Clear the second heap completely to 0', 'Mirror heap 2 down from 4 to 1'],
           correctIndex: 1,
-          correctFeedback: 'Mirroring leaves `[1, 1]`, and equal pairs cancel identically (`k ⊕ k = 0`)!',
+          correctFeedback: 'Mirroring leaves `[1, 1]`, and equal pairs always cancel identically to `*0`!',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'If you have `[4, 4]` and Player 1 takes all 4 from the first heap, how does Player 2 immediately win?',
+            options: ['Take 2 from the other heap', 'Take all 4 counters'],
+            correctIndex: 1,
+            correctFeedback: 'Copying the exact move leaves [0, 0], so [4, 4] behaves like zero counters, not 8!',
+          },
+          1: {
+            prompt: 'Does the mirroring strategy on `[3, 3]` require the heap size `k = 3` to be even?',
+            options: ['Yes, only even heaps work', 'No, mirror any parity'],
+            correctIndex: 1,
+            correctFeedback: 'Whether k is odd or even, repeating the opponent’s move on the twin heap always wins!',
+          },
         },
         directExplanation:
-          'Twin heaps `[k, k]` cancel completely (`k ⊕ k = 0`), forming the atomic building block of Bouton’s Nim-sum.',
-        postCheck: { prompt: 'What is 4 ⊕ 4?', numeric: { answer: 0, unit: 'Nim-sum' }, explanation: 'Equal heaps cancel: 4 ⊕ 4 = 0.' },
-        discoveredTakeaway: 'Bouton’s XOR rule works because equal powers of 2 pair off cleanly (`2^j ⊕ 2^j = 0`).',
+          'Twin heaps `[k, k]` cancel completely (`*0`), forming the atomic building block of Bouton’s Nim theory.',
+        postCheck: { prompt: 'Twin equal heaps `[k, k]` evaluate to `*n`. What is `n` for `[4, 4]`?', numeric: { answer: 0 }, explanation: 'Mirroring makes every equal pair `[k, k]` equivalent to `*0`.' },
+        discoveredTakeaway: 'Bouton’s strategy works because equal powers of 2 pair off cleanly to `*0`.',
       },
     },
     {
       id: 'nim-s2',
       title: '2. Decomposing `[3, 4, 5]` Into Powers of 2',
-      body: 'Look at `[3, 4, 5]` on the board. Split every heap into powers of 2: `3 = 2 + 1`, `4 = 4`, `5 = 4 + 1`.',
+      body: 'Look at `[3, 4, 5]` on the board. Split every heap into powers of 2: `3 = 2 + 1`, `4 = 4`, `5 = 4 + 1`. Combine heaps with the **nim-sum** `⊕` (bitwise **XOR** / exclusive-or), where identical bits cancel (`k ⊕ k = 0`).',
       preset: { heaps: [3, 4, 5] },
       socratic: {
         question: 'Pair off matching powers of 2 across `[3 (2+1), 4 (4), 5 (4+1)]`: the two `4`s cancel, and the two `1`s cancel! Which single unpaired power of 2 remains (the Nim-sum)?',
-        options: ['0 (balanced)', '6', '2 (`010₂`, from heap 3!)', '4'],
-        correctIndex: 2,
         numeric: { answer: 2, unit: 'Nim-sum' },
         correctExplanation:
           '`3 ⊕ 4 ⊕ 5 = 011 ⊕ 100 ⊕ 101 = 010₂ = 2`! Because only one `2`-coin is unpaired, toggling the 2-bit on heap 3 (`3 → 3 ⊕ 2 = 1`) pairs everything off!',
         followUp: {
           prompt: 'Count how many times each power of 2 appears in `3 = 2 + 1`, `4 = 4`, `5 = 4 + 1`: which power (`4`, `2`, or `1`) appears an ODD number of times?',
-          options: ['Both `4` and `2`', 'Only `2` appears once (odd)! Both `4` and `1` appear twice (even)!'],
+          options: ['Both `4` and `2` appear once', 'Only `2` appears once'],
           correctIndex: 1,
           correctFeedback: 'Since `2` appears once (`3 ⊕ 4 ⊕ 5 = 2`), removing that unpaired `2` from heap 3 (`3 → 1`) balances every bit!',
         },
@@ -1499,7 +1561,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'On `[3, 5, 7]`, what is `3 ⊕ 5 ⊕ 7`, and which single move reduces the Nim-sum to `*0`?',
         options: [
-          'Nim-sum = `1`, so toggle the `1`-bit (`7 → 6`, `5 → 4`, or `3 → 2`, all leaving `XOR = 0`!)',
+          'Nim-sum = `1`',
           'Nim-sum = `0` already',
           'Reduce `5 → 3` (`[3, 3, 7]`)',
         ],
@@ -1508,7 +1570,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           '`3 ⊕ 5 ⊕ 7 = 011 ⊕ 101 ⊕ 111 = 001 = 1`! Because bit `1` is set in ALL three heaps (`3, 5, 7`), dropping ANY of them by 1 (`2`, `4`, or `6`) yields `XOR = 0`!',
         followUp: {
           prompt: 'Check the binary XOR of `3 (011)`, `5 (101)`, and `7 (111)`: `4`-bit count is 2 (even), `2`-bit count is 2 (even), `1`-bit count is 3 (odd!). So what is `3 ⊕ 5 ⊕ 7`?',
-          options: ['3', '1 (only the 1s column is odd!)'],
+          options: ['3', '1'],
           correctIndex: 1,
           correctFeedback: 'With Nim-sum `1`, subtracting `1` from any odd heap leaves even counts everywhere!',
         },
@@ -1531,7 +1593,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Reducing Heap #1 from `3 → 1` leaves `[1, 4, 5]` (`1 ⊕ 4 ⊕ 5 = 0`), a losing P-position for Player 2!',
         followUp: {
           prompt: 'That move left a non-zero Nim-sum! Check `h ⊕ 2` for each heap: `4 ⊕ 2 = 6` (too big!), `5 ⊕ 2 = 7` (too big!). What is `3 ⊕ 2`?',
-          options: ['1 (`3 → 1` leaves `[1, 4, 5]` with Nim-sum `0`!)', '5'],
+          options: ['1', '5'],
           correctIndex: 0,
           correctFeedback: 'Now shrink Heap #1 from 3 down to 1 on the board!',
         },
@@ -1551,16 +1613,16 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Your opponent pushed `[1, 4, 5] → [2, 4, 5]` using a pocket chip. How should you reply?',
         options: [
-          'Immediately take that exact 1 chip right back (`2 → 1`), restoring `[1, 4, 5]` (`XOR = 0`) while burning their pocket reserve!',
-          'Add 1 chip to Heap 4 too',
-          'Clear Heap 5 to 0',
+          'Take that 1 chip right back',
+          'Add 1 pocket chip to Heap 4 too',
+          'Clear Heap 5 completely to 0',
         ],
         correctIndex: 0,
         correctExplanation:
           'Adding chips is a strictly REVERSIBLE move! Every time your opponent increases a heap, simply remove the added chips right back — their pocket chips are finite, so they must eventually drop downward!',
         followUp: {
           prompt: 'If the opponent added 3 chips onto Heap 1, can they do that infinitely forever?',
-          options: ['No — their pocket chips are finite! Deleting those 3 chips right back keeps `XOR = 0`!', 'Yes — infinite loops occur'],
+          options: ['No — their pocket chips are finite', 'Yes — infinite loops occur'],
           correctIndex: 0,
           correctFeedback: 'Reversing every addition wastes their finite chips without ever altering the underlying Nim outcome!',
         },
@@ -1579,7 +1641,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Yes — turning `[4, 4]` into `[5, 4]` wins',
           'Only if you add to all heaps',
-          'Never — the opponent just removes whatever you added right back, leaving you back at `[4, 4]` with fewer pocket chips!',
+          'Never',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -1604,15 +1666,15 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'What is the Winning Ways Bogus Move Principle?',
         options: [
           'Bogus moves double the Nim-sum',
-          'Extra moves that a player can only use to go "backward" (`G → H` with an instant opponent return `H → G`) never alter the game value!',
-          'Extra moves always create draws',
+          'Backward reversible moves never alter value',
+          'Extra backward moves always create draws',
         ],
         correctIndex: 1,
         correctExplanation:
           'So long as the game stays finite (no endless cycle, like finite pocket chips or finite board width in Northcott), reversible backward moves collapse cleanly!',
         followUp: {
           prompt: 'Why doesn’t Poker-Nim turn into an infinite loopy draw even though chips can go UP?',
-          options: ['Because each player starts with FINITELY many pocket chips, so upward moves eventually run out!', 'Because taking downward moves is banned'],
+          options: ['Because each player starts with FINITELY many pocket chips', 'Because taking downward moves is banned'],
           correctIndex: 0,
           correctFeedback: 'Finite pocket reserve guarantees termination while keeping XOR identical to Nim!',
         },
@@ -1635,7 +1697,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Reducing `3 → 1` leaves `[1, 4, 5]` with Nim-sum `0` — even if the AI adds a pocket chip, simply remove it back!',
         followUp: {
           prompt: 'Adding a pocket chip (`+1`) just hands control away! What XOR should `[3, 4, 5]` leave after your move?',
-          options: ['`7`', '`0` — reduce `3 → 1`!'],
+          options: ['`7`', '`0`'],
           correctIndex: 1,
           correctFeedback: 'Reduce Heap #1 (`3`) down to `1` to leave `[1, 4, 5]` (`*0`)!',
         },
@@ -1650,23 +1712,37 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'sub-s1',
       title: '1. Discovering Periodicity Under `{1, 2, 3}`',
-      body: 'When moves are restricted to removing `{1, 2, 3}` counters per turn, compute `g(n)` using the Mex Rule from small heaps up. The Grundy value `g(n)` is the `mex` (minimum excluded value): the smallest nonnegative integer NOT reachable in one move, and a position is a loss exactly when `g(n) = 0`.',
+      body: 'When moves are restricted to removing `{1, 2, 3}` counters per turn, compute the **Grundy value** `g(n)` (the heap’s Nim-value) from small heaps up: `g(n)` is the smallest nonnegative integer NOT appearing among reachable next heaps `g(n − s)` in one move, and a heap is a loss exactly when `g(n) = 0`.',
       preset: { heaps: [10, 7], subSet: [1, 2, 3] },
       socratic: {
         question: 'For single heap subtraction `{1, 2, 3}`: `g(0)=0, g(1)=1, g(2)=2, g(3)=3`. From heap 4 you reach `3, 2, 1` (`*3, *2, *1`). What is `g(4)` and `g(n)` in general?',
         options: [
           '`g(n) = n mod 3`',
-          '`g(4) = 0`, repeating with Period 4: `g(n) = n mod 4`!',
+          '`g(4) = 0`, repeating with Period 4',
           '`g(4) = 4`, always `g(n) = n`',
         ],
         correctIndex: 1,
         correctExplanation:
-          'From 4 you cannot reach 0 directly (max take is 3!), so `mex{1, 2, 3} = 0`, starting the clean Period-4 cycle `0, 1, 2, 3, 0, 1, 2, 3…`!',
+          'From 4 you cannot reach 0 directly (max take is 3!), so the smallest missing value from `{1, 2, 3}` is `0`, starting the clean Period-4 cycle `0, 1, 2, 3, 0, 1, 2, 3…`!',
         followUp: {
           prompt: 'Which heap sizes can you move to in 1 turn from heap 4 when the subtraction set is `{1, 2, 3}`?',
-          options: ['4, 3, 2, 1, and 0', '3, 2, and 1 (NOT 0!)'],
+          options: ['4, 3, 2, 1, and 0', '3, 2, and 1'],
           correctIndex: 1,
-          correctFeedback: 'Since 0 is missing from `{g(3)=1, g(2)=2, g(1)=3}`, `mex = 0` (`g(4) = 0`)!',
+          correctFeedback: 'Since 0 is missing from `{g(3)=1, g(2)=2, g(1)=3}`, `g(4) = 0`!',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'Test n = 3 directly: starting at heap 3 with subtraction set {1, 2, 3}, can you empty the heap to 0 in one move?',
+            options: ['No, heap 0 stays unreachable', 'Yes, take 3 to hit 0'],
+            correctIndex: 1,
+            correctFeedback: 'Because heap 3 CAN reach 0, g(3) = 3 ≠ 0 — so the cycle period must be 4, not 3!',
+          },
+          2: {
+            prompt: 'From heap 4 taking at most 3 counters, can you reach heap 0 in a single move?',
+            options: ['No, smallest is heap 1', 'Yes, take all 4 at once'],
+            correctIndex: 0,
+            correctFeedback: 'Since 0 is unreachable from heap 4, 0 is missing among next positions — giving g(4) = 0, not 4!',
+          },
         },
         directExplanation:
           'Max take `k = 3` forces period `k + 1 = 4`: `g(n) = n mod 4`!',
@@ -1676,17 +1752,17 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'sub-s2',
       title: '2. Computing Non-Contiguous Subtraction `{1, 3, 4}`',
-      body: 'Change the subtraction set to `{1, 3, 4}` (`2` is illegal!). Let us apply `g(n) = mex{ g(n − s) }` step-by-step from `n = 0`.',
+      body: 'Change the subtraction set to `{1, 3, 4}` (`2` is illegal!). Write **`mex`** for the **minimum excluded value** of a set — the smallest nonnegative integer missing from `{g(n − s)}` — so `g(n) = mex{ g(n − s) }`.',
       preset: { heaps: [9], subSet: [1, 3, 4] },
       socratic: {
         question: 'Under `{1, 3, 4}`: `g(0)=0`, `g(1)=1` (moves to 0), `g(2)=0` (moves ONLY to 1!). Now check `g(3)` (moves to `2, 0`) and `g(4)` (moves to `3, 1, 0`) — what are `(g(3), g(4))`?',
-        options: ['`g(3) = 1`, `g(4) = 2` (`mex{g(3)=1, g(1)=1, g(0)=0} = 2`)', '`g(3) = 2`, `g(4) = 3`', '`g(3) = 0`, `g(4) = 1`'],
+        options: ['`g(3) = 1`, `g(4) = 2`', '`g(3) = 2`, `g(4) = 3`', '`g(3) = 0`, `g(4) = 1`'],
         correctIndex: 0,
         correctExplanation:
           'From 3 you reach `2` (`*0`) and `0` (`*0`) → `mex{0} = 1`. From 4 you reach `3` (`*1`), `1` (`*1`), `0` (`*0`) → `mex{0, 1} = 2`! Continuing gives Period 7: `0, 1, 0, 1, 2, 3, 2…`!',
         followUp: {
           prompt: 'Check `n = 2` first: subtracting `2` is NOT allowed in `{1, 3, 4}`, so from 2 you can ONLY take 1 (leaving heap `1` with `g(1)=1`). What is `mex{1}`?',
-          options: ['`2`', '`0`! (`g(2) = 0` — heap 2 is a P-position!)'],
+          options: ['`2`', '`0`'],
           correctIndex: 1,
           correctFeedback: 'Because `2` is a P-position (`g(2)=0`), the full sequence twists to `0, 1, 0, 1, 2, 3, 2` (Period 7)!',
         },
@@ -1705,14 +1781,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'You add `10 + 7 = 17` first',
           'Heaps over 4 split in half',
-          'Every impartial heap equals `*(g(h))` by Sprague–Grundy: `g(10) = 10 mod 4 = 2` and `g(7) = 7 mod 4 = 3`, giving `*2 + *3`!',
+          'Every impartial heap equals `*(g(h))` by Sprague–Grundy',
         ],
         correctIndex: 2,
         correctExplanation:
           'Independent impartial components ALWAYS compose by XORing their individual Grundy nimbers: `g(10) ⊕ g(7) = 2 ⊕ 3 = 1 ≠ 0`!',
         followUp: {
           prompt: 'Under `{1, 2, 3}` (`g(n) = n mod 4`), what are `g(10)` and `g(7)`?',
-          options: ['`g(10) = 1` and `g(7) = 3`', '`g(10) = 2` and `g(7) = 3` (XOR = `1`)'],
+          options: ['`g(10) = 1` and `g(7) = 3`', '`g(10) = 2` and `g(7) = 3`'],
           correctIndex: 1,
           correctFeedback: '`*2 + *3` shrinks to `*2 + *2 = *0` when you drop `7 → 6`!',
         },
@@ -1736,7 +1812,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         followUp: {
           prompt: 'That left a nonzero Nim-sum! Recall `10 mod 4 = 2` and `7 mod 4 = 3`. Both `7 → 6` (`-1`, leaving `*2 ⊕ *2`) AND `10 → 7` (`-3`, leaving `*3 ⊕ *3`) drop to `*0` — pick either winning take!',
           options: [
-            'Yes — BOTH `7 → 6` (`*2 ⊕ *2`) AND `10 → 7` (`*3 ⊕ *3`) leave `XOR = 0`! Pick either!',
+            'Yes',
             'Only taking 2 from Heap 7 works',
           ],
           correctIndex: 0,
@@ -1760,16 +1836,30 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Because rows start with 7 or 77 pins',
           'Because period = 77',
-          'Digit `7 = 1 + 2 + 4` allows leaving `0`, `1`, or `2` piles when taking 1 pin (first `7`) AND when taking 2 adjacent pins (second `7`)!',
+          'Digit `7 = 1 + 2 + 4` allows leaving `0`, `1`, or `2` piles when taking 1 pin (first `7`) AND when taking 2 adjacent pins',
         ],
         correctIndex: 2,
         correctExplanation:
           'In octal coding, digit position `k` encodes taking `k` pins, and `7 = 1 + 2 + 4` permits 0 heaps (clearing), 1 heap (end take), or 2 heaps (middle split)!',
         followUp: {
           prompt: 'When you knock 1 pin out of the middle of `[5]`, how many separate pin rows remain?',
-          options: ['2 smaller rows (say `[2, 2]` or `[1, 3]`)', 'Still 1 continuous row'],
+          options: ['2 smaller rows', 'Still 1 continuous row'],
           correctIndex: 0,
           correctFeedback: 'Splitting creates 2 independent components whose Grundy nimbers combine by XOR!',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'Does Kayles restrict starting rows to lengths of 7 or 77 pins?',
+            options: ['Yes, only 7-pin multiples work', 'No, rows can have any length n'],
+            correctIndex: 1,
+            correctFeedback: 'Octal code `.77` describes legal moves (taking 1 or 2 pins), never board size!',
+          },
+          1: {
+            prompt: 'In Guy–Smith octal notation, what does the 1st digit vs 2nd digit after the decimal point specify?',
+            options: ['Taking 1 pin, then taking 2', 'Period lengths of the sequence'],
+            correctIndex: 0,
+            correctFeedback: 'Digit position k encodes removing k counters (1st digit = take 1, 2nd = take 2)!',
+          },
         },
         directExplanation:
           'Removing 1 or 2 adjacent pins can leave 0, 1, or 2 remaining piles (`1+2+4 = 7`), encoding Kayles as `.77`.',
@@ -1785,15 +1875,15 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Knocking #4 and #5 out of `[8]` leaves `[3, 3]`. Why does THAT trick guarantee Player 1 wins EVERY non-empty single row `n ≥ 1` of Kayles (even if `n = 1,000,000`)?',
         options: [
           'Because `g(3) = 0`',
-          'Leaving two identical twins `[k, k]` lets Player 1 copy every move symmetrically (`g(k) ⊕ g(k) = 0`), without computing any octal tables!',
-          'Only even rows can be won that way',
+          'Twin `[k, k]` lets Player 1 mirror moves',
+          'Because symmetry only works on even rows',
         ],
         correctIndex: 1,
         correctExplanation:
           'Knocking center 1 pin (for odd `n`) or center 2 pins (for even `n`) leaves `[k, k]` (`*0`), letting Player 1 win ANY single row by pure mirror pairing!',
         followUp: {
           prompt: 'Splitting `[8] → [3, 3]` works for even `n = 8`. What does removing the single center pin of an ODD row `n = 7` leave?',
-          options: ['Also `[3, 3]` — two exact twin halves!', '`[3, 4]`'],
+          options: ['Twins `[3, 3]`', 'Unequal `[3, 4]`'],
           correctIndex: 0,
           correctFeedback: 'Because you can choose 1 OR 2 center pins, EVERY `n ≥ 1` splits symmetrically into `[k, k]`!',
         },
@@ -1810,7 +1900,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'From what heap size does Kayles (`.77`) become strictly periodic (repeating every 12 values forever)?',
         options: [
-          'Preperiod `n = 72`, Period `12`! (Checkable live in CGT Lab’s Octal solver by setting max `n = 110`!)',
+          'Preperiod `n = 72`, Period `12`!',
           'Period 12 starting immediately at n = 0',
           'Kayles is never periodic',
         ],
@@ -1819,7 +1909,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Up to `n = 71`, occasional anomalies appear (making the last exception at 71), after which `.77` locks permanently into a 12-number cycle!',
         followUp: {
           prompt: 'Remember `g(0..8) = [0, 1, 2, 3, 1, 4, 3, 2, 1]`! Does `g(n)` equal `g(n + 4)` right from `n = 1`, or is there a long preperiod before Period 12 settles in?',
-          options: ['A preperiod up to `n = 71` (Period 12 settles at `n = 72`)!', 'Period 4 from the start'],
+          options: ['Preperiod up to `n = 71`', 'Period 4 from the very start'],
           correctIndex: 0,
           correctFeedback: 'Guy and Smith discovered Kayles locks into Period 12 starting at `n = 72`!',
         },
@@ -1842,7 +1932,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Knocking the single center pin #4 leaves `[3, 3]` (`*3 ⊕ *3 = *0`) — mirror every opponent move in the twin row to win!',
         followUp: {
           prompt: 'That didn’t leave `*0`! Since `n = 7` is odd, which pin lies symmetrically in the middle?',
-          options: ['Pins #3 and #4 together (leaving `[2, 3]`)', 'Pin #4 alone (leaving `[3, 3]`, two equal halves!)'],
+          options: ['Pins #3 and #4 together (leaving `[2, 3]`)', 'Pin #4 alone'],
           correctIndex: 1,
           correctFeedback: 'Center pin #4 leaves twin 3-pin rows `[3, 3]` (`*0`)!',
         },
@@ -1862,7 +1952,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Look at `[5]`: can Player 1 knock the middle 1 pin? NO (`1`-pin moves are banned!). If Player 1 knocks pins #2–#3 (`[1, 2]`) or #1–#2 (`[3]`), what happens?',
         options: [
-          '`[1]` is dead (`*0`), while `[2]` and `[3]` are each 1 move (`*1`)! EVERY move from `[5]` leaves `*1`, making `[5]` a losing `*0` P-position!!',
+          '`[1]` is dead (`*0`)',
           '`[5]` is an N-position like Kayles',
           '`[5]` can still leave `[2, 2]`',
         ],
@@ -1871,7 +1961,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Unlike Kayles, odd lengths cannot drop 1 center pin! Every pair cut on `[5]` leaves either `[3]` (`*1`) or `[1, 2]` (`*0 ⊕ *1 = *1`), so `g_{.07}(5) = mex{1} = 0`!',
         followUp: {
           prompt: 'What is `g(1)` in Dawson’s Kayles when 1 isolated pin cannot be knocked by itself?',
-          options: ['`1`', '`0` (zero legal moves!)'],
+          options: ['`1`', '`0`'],
           correctIndex: 1,
           correctFeedback: 'Because `g(1) = 0` and `[5]` only moves to `[3]` or `[1, 2]`, `g(5)` becomes `0` too!',
         },
@@ -1887,13 +1977,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { heaps: [5] },
       socratic: {
         question: 'Compute `g(6)` in `.07`: from `6` pins, taking pairs at ends leaves `[4]` (`*2`), at 2–3 leaves `[1, 3]` (`0⊕1=1`), and at center 3–4 leaves `[2, 2]` (`1⊕1=0`). What is `g(6)`?',
-        options: ['`*0`', '`*1`', '`*3` (`mex{0, 1, 2} = 3`!)'],
+        options: ['`*0`', '`*1`', '`*3`'],
         correctIndex: 2,
         correctExplanation:
           'Knocking `[6]` reaches `*2` (`[4]`), `*1` (`[1, 3]`), and `*0` (`[2, 2]`), hitting 0, 1, 2 — so `g_{.07}(6) = mex{0, 1, 2} = *3`!',
         followUp: {
           prompt: 'Which pair move out of `[6]` creates two symmetric `[2, 2]` rows (worth `*1 ⊕ *1 = *0`)?',
-          options: ['End pair #1 and #2 (`6 → [4]`)', 'Middle pair #3 and #4 (`6 → [2, 2]`)'],
+          options: ['End pair #1 and #2 (`6 → [4]`)', 'Middle pair #3 and #4'],
           correctIndex: 1,
           correctFeedback: 'Right: center pair #3–#4 leaves `[2, 2]` (`*0`), while `[1,3]` gives `*1` and `[4]` gives `*2`, yielding `g(6)=*3`!',
         },
@@ -1911,7 +2001,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Why does EVEN-row center-mirroring (`[2k] → [k−1, k−1]`) STILL guarantee Player 1 wins EVERY even row `n ≥ 2` in Dawson’s Kayles (even though odd rows like `n=5, 9` can lose)?',
         options: [
           'Because `g(n) = n mod 2`',
-          'Removing 2 adjacent center pins ALWAYS splits any even row `2k` into twin halves `[k−1, k−1]` (`*0`), leaving 0 for Player 2!',
+          'Removing 2 adjacent center pins ALWAYS splits any even row `2k` into twin halves `[k−1, k−1]`',
           'Odd rows are the ones that always win',
         ],
         correctIndex: 1,
@@ -1942,7 +2032,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Knocking the center pair `#3–#4` splits `[6]` cleanly into twin rows `[2, 2]` (`*1 ⊕ *1 = *0`), guaranteeing victory!',
         followUp: {
           prompt: 'That left a non-zero nimber! Compare `[4]` (`g(4)=2`), `[1,3]` (`0⊕1=1`), and `[2,2]` (`1⊕1=0`). Which pair produces `[2, 2]`?',
-          options: ['Pair #3–#4 (middle two pins)!', 'Pair #1–#2 (end pins)'],
+          options: ['Pair #3–#4', 'Pair #1–#2 (end pins)'],
           correctIndex: 0,
           correctFeedback: 'Center pair #3–#4 creates twin 2-pin rows `[2, 2]` (`*0`)!',
         },
@@ -1963,7 +2053,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Why does a 3×n board of opposing pawns reduce identically to Dawson’s Kayles (`.07`, removing pairs of adjacent pins)?',
         options: [
           'Each column acts independently like Nim',
-          'Every opening pawn advance forces a capture chain wiping out BOTH that file and an adjacent file (leaving 0, 1, or 2 separated sub-blocks), while isolated 1-column standoffs deadlock to `0`!',
+          'Every opening pawn advance forces a capture chain wiping out BOTH that file and an adjacent file',
           'Pawns can jump backward',
         ],
         correctIndex: 1,
@@ -1987,13 +2077,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { heaps: [6] },
       socratic: {
         question: 'On `6` active columns (`[6]`), removing a central skirmish pair leaves `6 − 2 = 4` columns partitioned across left and right wings (`[4]`, `[1, 3]`, or `[2, 2]`). Which split evaluates to `*0`?',
-        options: ['`[2, 2]` (center pair) — NOT `[1, 3]` (`*1`) and NOT `[4]` (`*2`)!', '`[4]` (`g=2`)', '`[1, 3]`'],
+        options: ['`[2, 2]`', '`[4]` (`g=2`)', '`[1, 3]`'],
         correctIndex: 0,
         correctExplanation:
           'Because `g(2) ⊕ g(2) = 1 ⊕ 1 = 0`, knocking the central pair (`3–4`) wins cleanly by mirroring left and right flanks!',
         followUp: {
           prompt: 'If 6 columns lose 2 columns right out of the middle (`3–4`), what lengths remain on the left and right wings?',
-          options: ['`[2, 2]` — completely symmetric twin wings (`*0`)!', '`[3, 1]`'],
+          options: ['`[2, 2]`', '`[3, 1]`'],
           correctIndex: 0,
           correctFeedback: 'Symmetric wings `[2, 2]` cancel to `*0`, guaranteeing a win by copycat moves!',
         },
@@ -2009,13 +2099,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { heaps: [7] },
       socratic: {
         question: 'Which octal rule matches Dawson’s 3×n Pawn Chess?',
-        options: ['Octal `.77` (Kayles)', 'Octal `.6` (Officers)', 'Octal `.07` (Dawson’s Kayles)'],
+        options: ['Octal `.77` (Kayles)', 'Octal `.6` (Officers)', 'Octal `.07`'],
         correctIndex: 2,
         correctExplanation:
           'Dawson originally invented this chess variant in 1934; Guy and Smith later cataloged its pair-deletion rule as `.07`!',
         followUp: {
           prompt: 'Are isolated single-pin (`k=1`) removals allowed directly in Dawson’s rule?',
-          options: ['No (first octal digit after the decimal is `0`, so `.07`!)', 'Yes (digit `7`, making `.77`)'],
+          options: ['No', 'Yes (digit `7`, making `.77`)'],
           correctIndex: 0,
           correctFeedback: 'First digit `0` (forbid isolated 1-removals) + second digit `7` = Octal `.07`!',
         },
@@ -2038,7 +2128,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Removing the central pair `#3–#4` leaves two equal flanks `[2, 2]` (`*1 ⊕ *1 = *0`) — mirror your opponent on the opposite wing to win!',
         followUp: {
           prompt: 'Check the remaining lengths after your move: we want two identical wings `[2, 2]`. Which two adjacent columns lie in the dead center of `[1, 2, 3, 4, 5, 6]`?',
-          options: ['Columns 1 and 2', 'Columns 3 and 4!'],
+          options: ['Columns 1 and 2', 'Columns 3 and 4'],
           correctIndex: 1,
           correctFeedback: 'Removing 3–4 leaves columns `[1, 2]` and `[5, 6]` — twin 2-column wings (`*0`)!',
         },
@@ -2060,14 +2150,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           '`g(5) = *0`',
           '`g(5) = *1`',
-          '`5 → 1+4 (0⊕0 = 0)` and `5 → 2+3 (0⊕1 = 1)`, so `g(5) = mex{0, 1} = *2`!',
+          '`5 → 1+4 (0⊕0 = 0)` and `5 → 2+3 (0⊕1 = 1)`',
         ],
         correctIndex: 2,
         correctExplanation:
           '`1+4` gives `*0` and `2+3` gives `*1`; with 0 and 1 both reachable, `mex{0, 1} = *2`!',
         followUp: {
           prompt: 'Why is splitting `4 → 2 + 2` illegal in Grundy’s Game?',
-          options: ['Because 2 is even', 'Because the two halves must be STRICTLY UNEQUAL (`a ≠ b`)!'],
+          options: ['Because 2 is even', 'Because the two halves must be STRICTLY UNEQUAL'],
           correctIndex: 1,
           correctFeedback: 'Equal splits are forbidden, leaving `4` with only `1+3` (`*1`), so `g(4) = 0`!',
         },
@@ -2085,7 +2175,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Check all three unequal splits of `7`: `1+6`, `2+5`, and `3+4`. What are their XOR nimbers, and why is `g(7) = 0`?',
         options: [
           'Heap 7 has `g(7) = *3`',
-          '`1+6` (`0⊕1=1`), `2+5` (`0⊕2=2`), `3+4` (`1⊕0=1`) — ZERO is never reached, so `mex{1, 2} = *0`!',
+          '`1+6` (`0⊕1=1`), `2+5` (`0⊕2=2`), `3+4`',
           '`3+4` equals `*0`',
         ],
         correctIndex: 1,
@@ -2093,7 +2183,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'All three moves land on `*1` or `*2` (`0` is completely unreachable!), making Heap 7 a famous P-position (`g(7) = 0`)!',
         followUp: {
           prompt: 'Check `3 + 4` in Grundy’s Game: recall `g(3) = 1` and `g(4) = 0`. What is `1 ⊕ 0`?',
-          options: ['`*0`', '`*1` (NOT `*0`!)'],
+          options: ['`*0`', '`*1`'],
           correctIndex: 1,
           correctFeedback: 'Neither `1+6 (*1)`, `2+5 (*2)`, nor `3+4 (*1)` hits `*0` — so `7` loses!',
         },
@@ -2112,7 +2202,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           '`*2`',
           '`*3` (you forgot `3+3` is banned!)',
-          '`*1` (splits are `1+5 → 0⊕2 = 2` and `2+4 → 0⊕0 = 0`; `mex{0, 2} = 1`!)',
+          '`*1`',
           '`*0`',
         ],
         correctIndex: 2,
@@ -2120,7 +2210,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Remember `3+3` is illegal (`a = b`!), so only `1+5 (*2)` and `2+4 (*0)` exist, giving `mex{0, 2} = *1`!',
         followUp: {
           prompt: 'Why is splitting `6 → 3 + 3` forbidden before computing `mex`?',
-          options: ['Equal splits are allowed', 'Equal splits are banned in Grundy’s Game, leaving ONLY `1+5` and `2+4`!'],
+          options: ['Equal splits are allowed', 'Equal splits are banned in Grundy’s Game'],
           correctIndex: 1,
           correctFeedback: 'Now check `g(1)⊕g(5) = 2` and `g(2)⊕g(4) = 0` — what smallest integer is missing from `{0, 2}`?',
         },
@@ -2143,7 +2233,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Splitting `8 → 1 + 7` gives `g(1) ⊕ g(7) = 0 ⊕ 0 = 0` (leaving `[1, 7]`, where `1` is dead and `7` is a P-position)!',
         followUp: {
           prompt: 'Your split left a nonzero Nim-sum (`2+6` leaves `0⊕1=1`, `3+5` leaves `1⊕2=3`)! Try `1 + 7`: remember `g(1)=0` and `g(7)=0` — what is `0 ⊕ 0`?',
-          options: ['`0` — split `8 → 1 + 7`!', '`1`'],
+          options: ['`0`', '`1`'],
           correctIndex: 0,
           correctFeedback: 'Since BOTH `1` and `7` are P-positions (`g=0`), `8 → 1 + 7` leaves `*0`!',
         },
@@ -2163,7 +2253,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'From `n = 3`, takes reach `0, 1 (*1), 2 (*2)`, AND splitting `3 → 1 + 2` gives `*1 ⊕ *2 = *3`! So `g(3) = *4`! What then does splitting `4 → 2 + 2` vs taking give for `g(4)`?',
         options: [
-          'From `4`, options are `0, *1, *2, *4` (heap 3!), `1+3 (*1⊕*4 = *5)`, and `2+2 (*2⊕*2 = *0)` — MISSING `*3`!! So `g(4) = *3`!',
+          'From `4`, options are `0, *1, *2, *4` (heap 3!), `1+3 (*1⊕*4 = *5)`, and `2+2 (*2⊕*2 = *0)`',
           '`g(4) = *5`',
           '`g(4) = *4`',
         ],
@@ -2172,7 +2262,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Because `3` leaped up to `*4`, heap `4` skips `*3` and lands at `*3`! That swaps `4k+3 ↔ 4k+4` across the entire integers!',
         followUp: {
           prompt: 'Check `3` first: what nim-value does splitting `3 → 1 + 2` create (`g(1)=1`, `g(2)=2`)?',
-          options: ['`1 ⊕ 2 = *3` (forcing `g(3) = mex{0, 1, 2, 3} = *4`!)', '`*0`'],
+          options: ['`1 ⊕ 2 = *3`', '`*0`'],
           correctIndex: 0,
           correctFeedback: 'Because `g(3) = *4`, heap `4` has options `{0, 1, 2, 4, 5}` — skipping `*3`!',
         },
@@ -2188,14 +2278,12 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { heaps: [3, 4] },
       socratic: {
         question: 'With `g(3) = *4` and `g(4) = *3` in Lasker’s Nim, what is the total Nim-sum of `[3, 4]`?',
-        options: ['`3 ⊕ 4 = *1`', '`0` (equal swaps cancel)', '`4 ⊕ 3 = *7 ≠ 0` (still an N-position, NOT `*0`!)'],
-        correctIndex: 2,
         numeric: { answer: 7, unit: 'Nim-sum' },
         correctExplanation:
           'Heap 3 acts as `*4` and Heap 4 acts as `*3` — their XOR is STILL `*7 ≠ 0`, so Player 1 has a winning move!',
         followUp: {
           prompt: 'Using Lasker’s swap rule (`4k+3 ↔ 4k+4`), what are `g(3)` and `g(4)` individually?',
-          options: ['`g(3) = 4` and `g(4) = 3` (whose XOR is `4 ⊕ 3 = 7`)', 'Both are `3`'],
+          options: ['`g(3) = 4` and `g(4) = 3`', 'Both are `3`'],
           correctIndex: 0,
           correctFeedback: 'Unlike equal heaps `[3, 3]`, `[3, 4]` holds distinct nimbers `*4` and `*3`!',
         },
@@ -2217,7 +2305,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           '`7 = 4(1) + 3` swaps with `8 = 4(1) + 4`, giving `g(7) = *8` and `g(8) = *7`!',
         followUp: {
           prompt: 'Which two remainders modulo 4 get swapped by Lasker’s Theorem (`0, 1, 2, 3`)?',
-          options: ['Remainders `3` and `0` (`(4k+3, 4k+4)` swap in every 4-block!)', 'Remainders `1` and `2`'],
+          options: ['Remainders `3` and `0`', 'Remainders `1` and `2`'],
           correctIndex: 0,
           correctFeedback: 'Each pair `(4k+3, 4k+4)` swaps: `(3,4), (7,8), (11,12)…`!',
         },
@@ -2240,7 +2328,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Reducing `4 → 3` leaves `[3, 3]` (`*4 ⊕ *4 = *0`) — or splitting `3 → 1 + 2` leaves `[1, 2, 4]` (`*1 ⊕ *2 ⊕ *3 = *0`!) — BOTH leave `*0`!!',
         followUp: {
           prompt: 'What simpler take move equalizes both heaps `[3, 4]` right away so Tweedledum–Tweedledee pairing takes over?',
-          options: ['Reduce `3 → 0` (leaving `[4] = *3`)', 'Reduce Heap `4 → 3`, leaving `[3, 3]` (`*4 ⊕ *4 = 0`)!'],
+          options: ['Reduce `3 → 0` (leaving `[4] = *3`)', 'Reduce Heap `4 → 3`'],
           correctIndex: 1,
           correctFeedback: 'Leaving equal twin heaps `[3, 3]` ALWAYS cancels to `*0` in any heap game!',
         },
@@ -2261,7 +2349,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Decode `.15`: bit `1` = 0 heaps, bit `2` = 1 heap, bit `4` = 2 heaps. What moves are legal in Guiles (`.15`)?',
         options: [
           'Take 1 or 5 pins',
-          'Take `1` ONLY if it leaves `0` heaps (isolated 1-pin!), and take `2` adjacent ONLY to leave `0` or split into `2` heaps (never chop 2 off the end of ≥ 3!)',
+          'Take `1` ONLY if it leaves `0` heaps (isolated 1-pin!), and take `2` adjacent ONLY to leave `0` or split into `2` heaps',
           'Take 1 or 2 pins anywhere freely like `.77`',
         ],
         correctIndex: 1,
@@ -2286,7 +2374,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'Can you make ANY legal move on Heap `3` in Guiles (`.15`)? Look carefully: taking 1 leaves `2` (1 heap — banned by digit `1`!), taking 2 leaves `1` (1 heap — banned by digit `5`!)!',
         options: [
-          'ZERO legal moves on `[3]`! So `g(3) = *0`!!',
+          'ZERO legal moves on `[3]`',
           '`g(3) = *1`',
           '`g(3) = *2`',
         ],
@@ -2295,7 +2383,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'With `3` pins, neither taking 1 (`→[2]`, 1 heap) nor taking 2 (`→[1]`, 1 heap) is legal — `[3]` is completely dead (`g(3) = *0`)!',
         followUp: {
           prompt: 'Try every candidate move on `[3]` under `.15`: taking 1 cannot leave 1 heap, and taking 2 cannot leave 1 heap. How many pairs exist INSIDE `[3]` that leave TWO non-empty heaps?',
-          options: ['One split', 'Zero — 3 pins aren’t enough to take 2 and leave 2 non-empty sides!'],
+          options: ['One split', 'Zero'],
           correctIndex: 1,
           correctFeedback: 'Since you need ≥ 4 pins (`1 + pair + 1`) to leave 2 heaps, `[3]` has ZERO moves (`g(3) = *0`)!',
         },
@@ -2314,14 +2402,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           '`g(6) = *3`',
           '`6` splits into `[1, 4]`',
-          '`1+3` gives `g(1)⊕g(3) = 1⊕0 = *1`, and `2+2` gives `1⊕1 = *0`, so `g(6) = mex{0, 1} = *2`!',
+          '`1+3` gives `g(1)⊕g(3) = 1⊕0 = *1`, and `2+2` gives `1⊕1 = *0`',
         ],
         correctIndex: 2,
         correctExplanation:
           '`6` only splits `6 − 2 = 4` into `1+3` (`1⊕0 = 1`) or `2+2` (`1⊕1 = 0`), hitting `{0, 1}` → `g(6) = *2`!',
         followUp: {
           prompt: 'When you knock an interior pair out of `6`, the two remaining piles sum to `6 − 2 = 4`. What are the distinct splits of `4` into two non-empty piles?',
-          options: ['`0 + 4`', '`1 + 3` (`*1`) and `2 + 2` (`*0`)!'],
+          options: ['`0 + 4`', '`1 + 3` (`*1`) and `2 + 2`'],
           correctIndex: 1,
           correctFeedback: 'Hitting `*0` and `*1` yields `mex{0, 1} = *2` for `g(6)`!',
         },
@@ -2344,7 +2432,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Knocking pair `#3–#4` (or symmetric `#6–#7`) leaves `[2, 5]`: since `g(2) = *1` and `g(5) = *1`, `1 ⊕ 1 = *0`!',
         followUp: {
           prompt: 'Not `0`! Using `g(1..6) = [1, 1, 0, 1, 1, 2]`: check `1+6` (`1⊕2=3`), `2+5` (`1⊕1=0`!), and `3+4` (`0⊕1=1`). Which split hits `*0`?',
-          options: ['`2 + 5` (knocks pins `#3–#4` or `#6–#7`)!', '`1 + 6`'],
+          options: ['`2 + 5`', '`1 + 6`'],
           correctIndex: 0,
           correctFeedback: 'Now bowl `#3–#4` (or `#6–#7`) on the 9-pin row to leave `[2, 5]` (`*0`)!',
         },
@@ -2366,14 +2454,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'Only the 1 square containing `X` (`Nim`)',
           'Three squares blocked total (`Octal .07`)',
-          'Five interior cells (`X` ± 2), which under `n = r + 2` removes 3 virtual counters per move — matching Octal `.007` (`1 + 2 + 4 = 7` at digit 3)!',
+          'Five interior cells (`X` ± 2), which under `n = r + 2` removes 3 virtual counters per move',
         ],
         correctIndex: 2,
         correctExplanation:
           'When a safe strip of length `r` splits after removing 5 squares (`l + r_2 = r − 5`), shifting every safe run to `n = r + 2` makes `(l + 2) + (r_2 + 2) = (r + 2) − 3` — exact Octal `.007`!',
         followUp: {
           prompt: 'Suppose an `X` stands at square 3 (`[·, ·, ·, X, ·, ·, ·]`). Which squares allow the opponent to reply immediately with `XXX` if you touch them?',
-          options: ['Squares 1, 2, 4, and 5 (within distance 1 or 2 of `X`)!', 'Only squares 2 and 4'],
+          options: ['Squares 1, 2, 4, 5', 'Only adjacent squares 2 and 4'],
           correctIndex: 0,
           correctFeedback: '`X · X` (distance 2) also loses immediately because the opponent fills the middle square to complete `XXX`!',
         },
@@ -2391,7 +2479,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'After `X` is placed at center index `3` (`[·, ·, ·, X, ·, ·, ·]`), which squares remain at safe distance `|i − 3| ≥ 3`?',
         options: [
           'Both `[0, 1]` and `[5, 6]` stay safe',
-          'Twin isolated endpoints `{0}` and `{6}` (`g_.007(1 + 2) = *1` each, totaling `*1 ⊕ *1 = *0`) — so you mirror any move `0 ↔ 6` and win!',
+          'Twin isolated endpoints `{0}` and `{6}`',
           'No safe squares remain anywhere on `[0..6]`',
         ],
         correctIndex: 1,
@@ -2399,7 +2487,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Because `|0 − 3| = 3` and `|6 − 3| = 3`, playing center `#3` knocks out `{1, 2, 3, 4, 5}` and leaves two symmetric `1`-square safe islands `{0}` and `{6}` (`*1 ⊕ *1 = *0`)!',
         followUp: {
           prompt: 'Check distances from center index `3`: `|0 − 3| = 3` (leaving two dots `1, 2` between `0` and `3`). If Opponent plays `X` at safe square `0`, what is your winning symmetric reply?',
-          options: ['Play `X` at safe square `6` (`[X, ·, ·, X, ·, ·, X]`), leaving only suicidal traps `1, 2, 4, 5`!', 'Play at square `1` immediately'],
+          options: ['Play `X` at safe square `6`', 'Play at square `1` immediately'],
           correctIndex: 0,
           correctFeedback: 'Mirroring `0 ↔ 6` forces your opponent into the four hazardous gap cells `{1, 2, 4, 5}`, guaranteeing your win!',
         },
@@ -2415,18 +2503,12 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { cells: ['.', '.', '.', '.', '.', '.', '.'] },
       socratic: {
         question: 'Which empty strip length `m` maps to the first non-trivial zero `.007(8) = 0` under `n = m + 2`, making `1×m` a `P`-position where Player 2 wins?',
-        options: [
-          '`1×6` (`m = 6` gives `n = 6 + 2 = 8`, where `g_.007(8) = 0`: any opening X on `[0..5]` leaves a single winning `1..3`-square safe strip on the far side!)',
-          '`1×4` (`g(4) = 1`)',
-          '`1×7` (`g(9) = 3`)',
-        ],
-        correctIndex: 0,
         numeric: { answer: 6, unit: 'squares' },
         correctExplanation:
           'On `1×6`, every move leaves one remaining safe segment of length `3` (from corner `0`), `2` (from `1`), or `1` (from `2`) — all having Grundy value `*1` (`g_.007(3..5) = 1`), so Player 2 wins every reply!',
         followUp: {
           prompt: 'Verify `1×6` (`[0, 1, 2, 3, 4, 5]`) explicitly: if Player 1 plays center-left at `index 2`, which safe squares remain at distance `≥ 3` from `2`?',
-          options: ['Only square `5` (`1`-square safe strip = `*1`), so Player 2 plays `5` and wins!', 'No safe squares remain'],
+          options: ['Only square `5`', 'No safe squares remain'],
           correctIndex: 0,
           correctFeedback: 'Whether Player 1 starts at `0`, `1`, or `2` on `1×6`, exactly one non-empty safe run (`length 3, 2, or 1`, all value `*1`) remains for Player 2 to claim!',
         },
@@ -2449,7 +2531,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Index `3` (`center`) splits `[0..6]` into twin safe points `[0]` and `[6]` (`*1 ⊕ *1 = *0`). Whichever endpoint your opponent picks, you mirror the other to win!',
         followUp: {
           prompt: 'That opening breaks left-right symmetry and leaves a non-zero nimber! On a 7-strip `[0, 1, 2, 3, 4, 5, 6]`, which square sits dead in the middle?',
-          options: ['Index 2', 'Index 3 (the 4th square)!'],
+          options: ['Index 2', 'Index 3'],
           correctIndex: 1,
           correctFeedback: 'Click the dead-center square `#3` on the strip!',
         },
@@ -2469,7 +2551,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'By the Jordan Curve Theorem, once you draw a closed loop dividing dots Inside vs. Outside (with future crossings banned), what happens to dots inside vs. outside?',
         options: [
-          'They become two completely independent heaps (`g(a) ⊕ g(b)`) — making Rayles 100% isomorphic to Kayles (`.77`) and Rims isomorphic to Nim!',
+          'They become two completely independent heaps',
           'Dots outside the loop are immediately eliminated',
           'Loops create cycles in C.A.B. Smith graphs',
         ],
@@ -2478,7 +2560,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'A non-intersecting curve partitions unvisited regions into independent interior/exterior components — mapping Rayles directly onto Octal `.77` and Rims onto Nim!',
         followUp: {
           prompt: 'In Rims, a loop can pass through ANY number ≥ 1 of dots in one region (leaving 1 region, or splitting? Actually Rims reduces directly to taking 1..k from Nim heaps!). In Rayles, loops pass through how many adjacent dots?',
-          options: ['Up to 7 dots', '1 or 2 adjacent dots — just like Kayles (`.77`)!'],
+          options: ['Up to 7 dots', '1 or 2 adjacent dots'],
           correctIndex: 1,
           correctFeedback: 'Taking 1 or 2 dots and partitioning the ring matches Kayles (`.77`) identically!',
         },
@@ -2497,7 +2579,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           '`g(4) = 0`',
           'In Rayles you can take from both regions at once',
-          'Two identical regions always cancel (`g(4) ⊕ g(4) = 1 ⊕ 1 = *0`) — Player 2 mirrors Player 1 in the twin region!',
+          'Two identical regions always cancel',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -2522,7 +2604,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'In `[5, 4]`: in RIMS (Nim) you clear 1 dot off `5` (`5 → 4`). What happens in RAYLES (`.77`, where `g(4)=1`, `g(5)=4`) if you instead knock 1 dot out of the MIDDLE of `5` (`→ [2, 2]`)?',
         options: [
           'Removing middle splits always win in Kayles',
-          '`[2, 2, 4]` gives `g(2) ⊕ g(2) ⊕ g(4) = 2 ⊕ 2 ⊕ 1 = *1 ≠ 0` — LOSING! Only taking `1` from an END (`5 → 4`) leaves `[4, 4]` (`*0`)!',
+          '`[2, 2, 4]` gives `g(2) ⊕ g(2) ⊕ g(4) = 2 ⊕ 2 ⊕ 1 = *1 ≠ 0`',
           'Both moves leave `*0`',
         ],
         correctIndex: 1,
@@ -2530,7 +2612,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           '`[2, 2]` cancels with ITSELF (`*0`), leaving the remaining `4`-region (`*1`) unmatched for your opponent to win!',
         followUp: {
           prompt: 'Since `[2, 2, 4]` leaves `[2, 2]` (`0`) plus `[4]` (`g(4)=1`), what is the Nim-sum of `0 ⊕ 1`?',
-          options: ['`0`', '`*1 ≠ 0` (your opponent wins `[2, 2, 4]` immediately!)'],
+          options: ['`0`', '`*1 ≠ 0`'],
           correctIndex: 1,
           correctFeedback: 'That proves why `5 → [2, 2]` loses on `[5, 4]`: ONLY `5 → 4` leaves `[4, 4]` (`*0`)!',
         },
@@ -2553,7 +2635,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Trimming 1 end dot off `5` leaves `[4, 4]` (`g(4) ⊕ g(4) = 1 ⊕ 1 = *0`) — mirror everything the AI does in the twin 4-dot region to win!',
         followUp: {
           prompt: 'Remember Step 3: splitting `[5] → [2, 2]` left `*1`, and clearing `5` leaves `[4]` (`*1`)! Which move turns `[5, 4]` into symmetric `[4, 4]`?',
-          options: ['Knock `1` end pin off Heap #1 (`5 → 4`), leaving `[4, 4]`!', 'Take 2 from Heap #2'],
+          options: ['Knock `1` end pin off Heap #1', 'Take 2 from Heap #2'],
           correctIndex: 0,
           correctFeedback: 'Click pin #1 (or #5) of the 5-dot heap to trim it down to `[4, 4]`!',
         },
@@ -2574,7 +2656,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Look at `.6` (Officers) and `.33`: what does `.6` permit when removing 1 counter, and what does `.33` permit when removing 1 or 2 counters?',
         options: [
           '`.33` forces splitting into 3 piles',
-          '`.6` (`6 = 2 + 4`): remove `1`, leaving `1` OR `2` non-empty piles (never `0`!). `.33` (`3 = 1 + 2`): remove `1` or `2` leaving `0` or `1` pile (NO splitting!).',
+          '`.6` (`6 = 2 + 4`)',
           '`.6` lets you remove 6 counters at once',
         ],
         correctIndex: 1,
@@ -2582,7 +2664,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Position `1` has digit `6 = 2 + 4` (leave 1 or 2 piles — impossible on heap `1`!), while `.33` only sets bits `1 + 2 = 3` (ordinary Subtraction `{1, 2}` with no splits)!',
         followUp: {
           prompt: 'Which bits sum to `6` using weights `{1 (0 piles), 2 (1 pile), 4 (2 piles)}`?',
-          options: ['`2 + 4` (leaving `1` pile or `2` piles, forbidding `0` piles!)', '`1 + 4`'],
+          options: ['`2 + 4`', '`1 + 4`'],
           correctIndex: 0,
           correctFeedback: 'Because bit `1` (`0` piles) is missing in `6 = 2+4`, taking the last counter of a `1`-heap is ILLEGAL in Officers (`.6`)!',
         },
@@ -2599,7 +2681,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'In Officers (`.6`), check `g(2)=1, g(3)=2`. What does `n = 4` reach: `3 (*2)` or `1+2 (0⊕1 = *1)` — why is `g(4) = *0`?!',
         options: [
-          'Every move from `4` reaches ONLY `*2` (`[3]`) or `*1` (`[1, 2]`), missing `*0` — so `g_.6(4) = 0` (`4` loses)!',
+          'Every move from `4` reaches ONLY `*2` (`[3]`) or `*1` (`[1, 2]`), missing `*0`',
           '`4` splits to `2+2` in `.6` (impossible: `4−1 = 3`!)',
           '`g_.6(4) = *3`',
         ],
@@ -2608,7 +2690,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'When taking `1` counter from `4`, the remaining sum is `4 − 1 = 3` (`[3]` = `*2` or `[1, 2]` = `*1`). Since `0` is unreachable, `g_.6(4) = 0`!',
         followUp: {
           prompt: 'When you take `1` from `4` in Officers (`.6`), what do the remaining piles sum to? Can you get `[2, 2]` (`sum = 4`)?',
-          options: ['They sum to `4 − 1 = 3`: ONLY `[3]` (`*2`) or `[1, 2]` (`*1`) exist!', 'They sum to `4`'],
+          options: ['They sum to `4 − 1 = 3`', 'They sum to `4`'],
           correctIndex: 0,
           correctFeedback: 'Always remember to subtract `1` first! From `3` remaining counters, no move reaches `*0`, so `g(4) = 0`!',
         },
@@ -2627,7 +2709,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'The game always ends in `period` turns',
           'All heaps smaller than `period` are `0`',
-          'Once `n ≥ preperiod`, `g(n + period) = g(n)` repeats identically forever — solving infinitely many heap sizes in O(1)!',
+          'Once `n ≥ preperiod`, `g(n + period) = g(n)` repeats identically forever',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -2679,14 +2761,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           'A stalk of length `1 + 1 = 2` (`*2`)',
           'Length `max(1, 1) = 1` (`*1`)',
-          'A single twig of length `1 ⊕ 1 = 0` (`*0`!), leaving ONLY the trunk itself (`+1`)!',
+          'A single twig of length `1 ⊕ 1 = 0`',
         ],
         correctIndex: 2,
         correctExplanation:
           'By Conway’s Colon Principle, replace branches `b₁, b₂, …` meeting at any node by a single twig of length `b₁ ⊕ b₂ ⊕ …`! Two 1-twigs satisfy `1 ⊕ 1 = 0`, leaving ONLY the base trunk (`1`)!',
         followUp: {
           prompt: 'Check the simplest tree at Tree 1 (`1`-trunk topped by TWO `1`-twigs): if you chop the trunk, you leave 0; chopping a twig leaves 1 trunk + 1 twig (= stalk of length `2`!). What is `mex` of reaching `*0` and `*2`?',
-          options: ['`*3`', '`*1`! (Which equals `0 + 1`, confirming `(1 ⊕ 1) + 1 = 1`!)'],
+          options: ['`*3`', '`*1`'],
           correctIndex: 1,
           correctFeedback: 'Colon Principle turns tree evaluation into instant bottom-up `1 + (child₁ ⊕ child₂ ⊕ …)` arithmetic!',
         },
@@ -2712,7 +2794,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Even cycles contract to empty (`*0`), while odd cycles leave 1 uncancelled self-loop (`*1`) because cycle edges pair off except for the odd parity remainder.',
         followUp: {
           prompt: 'Test the 3-edge grounded triangle alone: chopping a side leg leaves a 2-stalk (`*2`), while chopping the top crossbar (`t1–t2`) leaves two separate 1-edges (`*1 ⊕ *1 = *0`) — so `mex{0, 2} = *1`. What does chopping ANY 1 edge of the 4-square reach?',
-          options: ['A `*0` position', 'A 3-edge path anchored at both ends (two stalks `[1]+[2]` or `[3]`, both giving `*3 ≠ 0`), so the 4-Square itself equals `*0`!'],
+          options: ['A `*0` position', 'A 3-edge path anchored at both ends'],
           correctIndex: 1,
           correctFeedback: 'Every chop on a 4-square splits into lengths whose XOR is odd (`3` or `1⊕2=3`), missing `*0` — proving Even Cycle = `*0`!',
         },
@@ -2728,13 +2810,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { presetId: 'trees' },
       socratic: {
         question: 'Combine Tree 1 (`1`), Tree 2 (`3`), and Tree 3 (a `1`-trunk supporting a `3`-triangle `*1` above it → `1 + 1 = *2`!). What is `1 ⊕ 3 ⊕ 2`?',
-        options: ['`*0`! (`1 ⊕ 3 ⊕ 2 = 0` — Three Green Trees is a P-position!)', '`*6`', '`*1`'],
+        options: ['`*0`', '`*6`', '`*1`'],
         correctIndex: 0,
         correctExplanation:
           'Tree 1 = `1 + (1⊕1) = 1`; Tree 2 = `3`; Tree 3 = `1`-trunk + fused triangle (`*1`) = `2`! And `1 ⊕ 3 ⊕ 2 = 0`!',
         followUp: {
           prompt: 'Look at Tree 3: a `1`-edge trunk raises a fused `1`-loop triangle one step above the ground! Just like raising a `1`-twig on a `1`-trunk gives `1 + 1 = 2`, what is Tree 3’s value?',
-          options: ['`*1`', '`*2`! (And `1 ⊕ 3 ⊕ 2 = 0`!)'],
+          options: ['`*1`', '`*2`'],
           correctIndex: 1,
           correctFeedback: 'Raising `*1` atop a trunk adds 1 (`→ *2`), balancing Tree 1 (`*1`) and Tree 2 (`*3`) to `*0`!',
         },
@@ -2757,7 +2839,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Chopping the top crossbar `t1–t2` (`f2`) of the Triangle leaves TWO separate grounded 1-twigs (`*1 ⊕ *1 = *0`) alongside the `*0` Square (`total = *0`)!',
         followUp: {
           prompt: 'That left a non-zero nimber! Remember chopping a grounded LEG (`f1` or `f3`) leaves a `2`-edge bent stalk (`*2`), which fails against the Square (`*0`)! What edge splits the Triangle into TWO separate `1`-twigs (`*1 ⊕ *1 = *0`)?',
-          options: ['The top horizontal edge (`t1–t2`)!', 'Either ground leg'],
+          options: ['The top horizontal edge', 'Either ground leg'],
           correctIndex: 0,
           correctFeedback: 'Chopping `t1–t2` leaves two unlinked ground twigs (`*1 ⊕ *1 = *0`)!',
         },
@@ -2777,8 +2859,8 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'First evaluate Stalk 1 (`B` at base, `G` on top): Left chops `G → +1` (or `B → 0`, dominated); Right can ONLY chop `G → +1`! What is `{+1 | +1}`, and what about its mirror Red–Green Stalk 3?',
         options: [
-          'Stalk 1 (`B–G`) = `1 + *`, and Stalk 3 (`R–G`) = `−1 + *` — together `(1+*) + (−1+*) = 0`!',
-          'Stalk 1 = `↑`, Stalk 3 = `↓`',
+          'Stalk 1 (`B–G`) = `1 + *`, and Stalk 3 (`R–G`) = `−1 + *`',
+          'Stalk 1 = `+1/2`, Stalk 3 = `−1/2`',
           'Both equal `0` separately',
         ],
         correctIndex: 0,
@@ -2786,7 +2868,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Cutting the Green petal atop `B` leaves `+1` for BOTH players (`{1 | 1} = 1 + *`), and cutting the Green petal atop `R` leaves `−1` (`−1 + *`). Their sum `(1+*) + (−1+*)` cancels BOTH the integer and the `*` to `0`!',
         followUp: {
           prompt: 'If EITHER Left or Right chops the top Green edge of `B–G`, what single edge remains on the ground?',
-          options: ['One grounded Blue edge (`+1`)!', 'Nothing (`0`)'],
+          options: ['One grounded Blue edge', 'Nothing (`0`)'],
           correctIndex: 0,
           correctFeedback: '`{1 | 1}` is simply shifted Star `1 + *`, which cancels `R–G = −1 + *` cleanly to `0`!',
         },
@@ -2798,39 +2880,39 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'hh-s2',
       title: '2. Now Evaluate the Center Green-Rooted Fork!',
-      body: 'Focus on the middle stalk (`g2–c` Green base, branching into `c–d` Blue and `c–e` Red). Remember `j1+j2` and `j6+j7` already canceled to `0`!\n\nRecall the infinitesimal notation `↑ = {0 | *}` (“up”: a Left advantage smaller than every positive number) and `↓ = −↑ = {* | 0}` (“down”, its mirror for Right).',
+      body: 'Focus on the middle stalk (`g2–c` Green base, branching into `c–d` Blue and `c–e` Red). Remember `j1+j2` and `j6+j7` already canceled to `0`!\n\nRecall the infinitesimal notation `↑ = {0 | *}` (“up”: a Left advantage smaller than every positive number), while its mirror negative `−↑ = {* | 0}` belongs symmetrically to Right.',
       preset: { presetId: 'jungle' },
       socratic: {
         question: 'Consider the middle `G`-base topped by Blue (`c–d`) and Red (`c–e`). When Left chops `G` (`→ 0`) vs Blue (`→ G–R`), and Right chops `G` (`→ 0`) vs Red (`→ G–B`), what happens to the branch cuts?',
         options: [
           'Middle stalk = `±1`',
           'Middle stalk = `+1`',
-          'Chopping your own colored branch leaves `G–R = ↓ < 0` (worse for Left than `0`!) or `G–B = ↑ > 0` (worse for Right than `0`!), so rational play only chops `G → 0` — making Jungle total `{0 | 0} = *`!',
+          'Chopping your own colored branch leaves `G–R = −↑ < 0` (worse for Left than `0`!) or `G–B = ↑ > 0`',
         ],
         correctIndex: 2,
         correctExplanation:
-          'Since `G–R = {0 | *, 0} = ↓ < 0` is strictly worse for Left than `0` (and `G–B = ↑ > 0` hurts Right), chopping the base `G → 0` dominates both branch cuts, yielding `{0 | 0} = *`!',
+          'Since `G–R = {0 | *, 0} = −↑ < 0` is strictly worse for Left than `0` (and `G–B = ↑ > 0` hurts Right), chopping the base `G → 0` dominates both branch cuts, yielding `{0 | 0} = *`!',
         followUp: {
           prompt: 'Look closely at what Left leaves if Left cuts Blue branch `c–d` (`G` base + `R` top): is `G–R` better or worse for Left than `0` (chopping the `G` base)?',
-          options: ['Worse (`< 0` — Red owns the top branch `R` while `G` is contested!)', 'Better (`> 0`)'],
+          options: ['Worse', 'Better (`> 0`)'],
           correctIndex: 0,
-          correctFeedback: 'Cutting your own Blue branch atop `G` just leaves `G–R = ↓ < 0`! Chopping `G → 0` dominates it completely!',
+          correctFeedback: 'Cutting your own Blue branch atop `G` just leaves `G–R = −↑ < 0`! Chopping `G → 0` dominates it completely!',
         },
         directExplanation:
-          'Because `G–R = ↓ < 0` and `G–B = ↑ > 0`, cutting your own upper colored branch is strictly dominated by chopping `G → 0`, leaving Center = `*` and total Jungle = `*`.',
-        discoveredTakeaway: '`G–B = {0, * | 0} = ↑`,   `G–R = ↓`; in Hotchpotch, never prune your own branch off a Green base (`< 0`)!',
+          'Because `G–R = −↑ < 0` and `G–B = ↑ > 0`, cutting your own upper colored branch is strictly dominated by chopping `G → 0`, leaving Center = `*` and total Jungle = `*`.',
+        discoveredTakeaway: '`G–B = {0, * | 0} = ↑`,   `G–R = −↑`; in Hotchpotch, never prune your own branch off a Green base (`< 0`)!',
       },
     },
     {
       id: 'hh-s3',
       title: '3. Checkpoint: Mixing Green Bases With Colored Twigs',
-      body: 'Verify the exact distinction between `B–G` (Blue bottom, Green top) and `G–B` (Green bottom, Blue top).',
+      body: 'Verify the exact distinction between `B–G` (Blue bottom, Green top) and `G–B` (Green bottom, Blue top). Also write **`↓ = −↑`** (“down”) for the negative mirror stalk `G–R = {* | 0}`.',
       preset: { presetId: 'jungle' },
       socratic: {
         question: 'Compare `B–G` (Blue base, Green tip) with `G–B` (Green base, Blue tip). Which one equals `1 + *`, and which equals `↑ + *` (`{0, * | 0}`)?',
         options: [
           'Both equal `*`',
-          '`B–G = {1 | 1} = 1 + *`, while `G–B` lets Left chop `B → *` or `G → 0` and Right chop only `G → 0`, giving `{0, * | 0} = ↑ + *` (`> 0` and N-position since Right has `0`)!',
+          '`B–G = {1 | 1} = 1 + *`',
           '`B–G` = `↑`, `G–B` = `1 + *`',
         ],
         correctIndex: 1,
@@ -2838,7 +2920,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'In `G–B`, Left chops `B → G = *` (or `G → 0`) while Right only chops `G → 0`, giving `{0, * | 0} = ↑ + *` (`↑*` in Winning Ways shorthand — Left wins regardless of who starts!).',
         followUp: {
           prompt: 'In `G–B` (Green at ground, Blue on top), what happens when Left chops the top Blue edge?',
-          options: ['A single Green edge `*` remains (`{0, * | 0} = ↑*`)!', '`+1` remains'],
+          options: ['A single Green edge `*` remains', '`+1` remains'],
           correctIndex: 0,
           correctFeedback: 'A Green trunk supports Blue (`↑*`), whereas a Blue trunk supports Green (`1 + *`)!',
         },
@@ -2861,7 +2943,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Chopping ANY Green edge (`j2` atop Stalk 1, `j3` base of Center, or `j7` atop Stalk 3) drops the remaining graph to value `0` (winning P-position)!',
         followUp: {
           prompt: 'Whoa — that chop lost! Look: you cut a BLUE edge (`j1` or `j4`), which left `−1` or `↓*`! Which color edge eliminates `*` cleanly to leave `0`?',
-          options: ['Only the center Blue edge `j4`', 'Any of the three GREEN edges (`j2`, `j3`, or `j7`)!'],
+          options: ['Only the center Blue edge `j4`', 'Any of the three GREEN edges'],
           correctIndex: 1,
           correctFeedback: 'Every Green edge removes one `*` (leaving `0`), whereas both Blue chops lose!',
         },
@@ -2882,7 +2964,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'Why does `(1, 1)` lose immediately for Player 2? Now check `(1, 2)` and `(2, 1)`: from `(1, 2)`, can ANY move reach `(0, 0)` in 1 turn?',
         options: [
           '`(2, 2)` is the first P-position',
-          'No! Moves from `(1, 2)` hit `(0, 2)`, `(1, 1)`, `(1, 0)`, or `(0, 1)` — ALL of which let your opponent slide straight to `(0, 0)`! Thus `(1, 2)` and `(2, 1)` are the first non-zero P-positions!',
+          'No! Moves from `(1, 2)` hit `(0, 2)`, `(1, 1)`, `(1, 0)`, or `(0, 1)`',
           '`(1, 2)` moves SW straight to `(0, 0)`',
         ],
         correctIndex: 1,
@@ -2890,9 +2972,23 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Since `(1, 2)` cannot reach `(0, 0)` and every single move out of `(1, 2)` lands on row 0, col 0, or diagonal `r = c` (`(1, 1)`), Player 2 always reaches `(0, 0)` next turn!',
         followUp: {
           prompt: 'Can a Queen move diagonally from `(1, 2)` to `(0, 0)` in a single straight diagonal step?',
-          options: ['Yes — diagonal reaches any corner', 'No — diagonal moves must subtract the EXACT SAME amount `d` from both `r` and `c` (`(1−1, 2−1) = (0, 1)`)!'],
+          options: ['Yes — diagonal reaches any corner', 'No — diagonal moves must subtract the EXACT SAME amount `d` from both `r` and `c`'],
           correctIndex: 1,
           correctFeedback: 'Every move from `(1, 2)` hands `(0, 2)`, `(0, 1)`, `(1, 1)`, or `(1, 0)` — and all 4 lose in 1 move to `(0, 0)`!',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'From (2, 2), can a single diagonal Queen move jump directly to (0, 0)?',
+            options: ['No — only unequal moves work', 'Yes — subtract 2 from both'],
+            correctIndex: 1,
+            correctFeedback: 'Because (2, 2) reaches (0, 0) in 1 diagonal move, (2, 2) is an N-position, not a P-position!',
+          },
+          2: {
+            prompt: 'In Wythoff’s Nim, a diagonal step subtracts the SAME d from both coordinates. What does (1, 2) − (d, d) give for d = 1?',
+            options: ['Gives (0, 0)', 'Gives (0, 1)'],
+            correctIndex: 1,
+            correctFeedback: 'Since 1 ≠ 2, no single diagonal step can zero both coordinates simultaneously!',
+          },
         },
         directExplanation:
           'After `(0, 0)`, every move from `(1, 2)` or `(2, 1)` lands on row `0`, col `0`, or diagonal `r = c`, all 1-move wins to `(0, 0)`, establishing `(1, 2)` as P₁!',
@@ -2907,7 +3003,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'If two Cold pairs `(a, b)` and `(a′, b′)` ever shared the same difference `b − a = b′ − a′`, then a diagonal move could go from one P-pair straight to another P-pair (contradiction!). How do we build the `n`-th pair `(a_n, b_n)`?',
         options: [
-          'Set `a_n = smallest positive integer not yet used`, and `b_n = a_n + n`! Check `n=1 → (1, 2)`, `n=2 → (3, 5)`, `n=3 → (4, 7)`, `n=4 → (6, 10)`!',
+          'Set `a_n = smallest positive integer not yet used`, and `b_n = a_n + n`',
           'Double each previous pair: `(1,2), (2,4), (4,8)`',
           'Use prime numbers only',
         ],
@@ -2916,7 +3012,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Picking `a_n = mex(previous a_i, b_i)` forbids row/col collisions, and `b_n = a_n + n` forbids diagonal collisions — producing Beatty pairs `⌊nφ⌋, ⌊nφ²⌋` where `φ = (1 + √5)/2`!',
         followUp: {
           prompt: 'In `(0,0), (1,2), (3,5)`: the integers `{0, 1, 2, 3, 5}` have been used as coordinates. What is the SMALLEST unused integer for `a_3`, and what is `b_3 = a_3 + 3`?',
-          options: ['`a_3 = 5`, so `(5, 8)`', '`a_3 = 4`, so `(4, 7)`!'],
+          options: ['`a_3 = 5`, so `(5, 8)`', '`a_3 = 4`'],
           correctIndex: 1,
           correctFeedback: 'That greedy `mex` rule builds the entire Golden Ratio Wythoff sequence without square roots!',
         },
@@ -2942,12 +3038,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Dividing `φ + 1 = φ²` by `φ²` yields `1/φ + 1/φ² = 1` — the exact hypothesis of Beatty’s Complementary Sequences Theorem!',
         followUp: {
           prompt: 'Which quadratic equation defines the Golden Ratio `φ = (1 + √5)/2`?',
-          options: ['`φ² = 2`', '`φ² = φ + 1` (equivalently `1/φ + 1/φ² = 1`!)'],
+          options: ['`φ² = 2`', '`φ² = φ + 1`'],
           correctIndex: 1,
           correctFeedback: 'Dividing `φ² = φ + 1` by `φ²` gives Beatty’s `1/φ + 1/φ² = 1` immediately!',
         },
         directExplanation:
           '`φ² = φ + 1 ⇒ 1/φ + 1/φ² = 1`: Beatty’s Theorem implies every integer `≥ 1` occurs once as `a_n` or `b_n`.',
+        postCheck: { prompt: 'What is b_4 = a_4 + 4 for the 4th Wythoff P-pair (6, b_4)?', numeric: { answer: 10 }, explanation: 'b_4 = a_4 + 4 = 6 + 4 = 10, matching (6, 10).' },
         discoveredTakeaway: 'Beatty + Golden Ratio: `1/φ + 1/φ² = 1` prevents any coordinate overlap among Wythoff P-positions!',
       },
     },
@@ -2987,7 +3084,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           '`{2 | −1}` because Mean `(2 + (−1))/2 = +1/2 > 0`',
           'Move randomly between them',
-          '`{3 | −3}` (`t = 3`): playing there captures a 6-point swing vs. only 3 points in `{2 | −1}`!',
+          '`{3 | −3}` (`t = 3`)',
         ],
         correctIndex: 2,
         correctExplanation:
@@ -3012,15 +3109,15 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'In a thermograph with vertical temperature `t` (bottom `t = 0` up to `t = top`), what happens to Left-wall `L(t)` and Right-wall `R(t)` as cooling tax `t` rises?',
         options: [
           'Cooling multiplies `a` and `b` by `t`',
-          'Paying move-tax `t` cools `{a | b}` into `{a − t | b + t}`, narrowing Left’s advantage (`a−t` slopes right) and Right’s (`b+t` slopes left) until they meet on the vertical Mast at `t = Temperature`!',
-          'Both lines diverge outward forever',
+          'Tax `t` cools `{a | b}` to `{a − t | b + t}`',
+          'Both wall slopes diverge outward forever at 45°',
         ],
         correctIndex: 1,
         correctExplanation:
           'Charging `t` to whoever moves cools `{3 | −3} → {3−t | −3+t}`: both walls converge inward until meeting at Mean `0`, Height `t = 3`!',
         followUp: {
           prompt: 'If moving in `{3 | −3}` carries a penalty tax of `t = 1`, what do Left’s net score `3 − 1` and Right’s net score `−3 + 1` become?',
-          options: ['Left gets `+2`, Right gets `−2` (`±2` — cooled by `1`)!', '`+4` and `−4`'],
+          options: ['Left gets `+2`, Right gets `−2`', '`+4` and `−4`'],
           correctIndex: 0,
           correctFeedback: 'Tax `t` shrinks `{a | b}` linearly to `{a − t | b + t}` until both walls freeze onto the Mean Mast at `t = (a−b)/2`!',
         },
@@ -3036,13 +3133,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { exprs: ['{3 | -3}', '{2 | -1}', '{1 | -1}'] },
       socratic: {
         question: 'What are the Mean `m` and Temperature `t` of the asymmetric switch `{5 | 1}`?',
-        options: ['Mean = `3`, Temperature = `2` (`3 + {2 | −2}`)', 'Mean = `2`, Temperature = `3`', 'Mean = `4`, Temperature = `1`'],
+        options: ['Mean = `3`, Temperature = `2`', 'Mean = `2`, Temperature = `3`', 'Mean = `4`, Temperature = `1`'],
         correctIndex: 0,
         correctExplanation:
           'Mean = `(5 + 1)/2 = 3`, Temperature = `(5 − 1)/2 = 2`: so `{5 | 1}` decomposes exactly into integer `3` plus symmetric hot switch `±2`!',
         followUp: {
           prompt: 'Check `{5 | 1} = m + {t | −t}`: what center number `m` sits halfway between `5` and `1`?',
-          options: ['`3` (distance `2` below `5` and `2` above `1`, so `m=3, t=2`!)', '`2`'],
+          options: ['`3`', '`2`'],
           correctIndex: 0,
           correctFeedback: 'Midpoint = `3` (Mean), half-width = `2` (Temperature)!',
         },
@@ -3065,7 +3162,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           '`{4 | −2}` has Temperature `(4 − (−2))/2 = 3` (`m = 1`), dwarfing `t = 1` and `t = 1/2`! Claiming `→ 4` locks in the winning lead!',
         followUp: {
           prompt: 'That component wasn’t the hottest! Compare the three spreads: `1 − (−1) = 2`, `4 − (−2) = 6`, `0 − (−1) = 1`. Which component has spread `6` (Temperature `3`)?',
-          options: ['Component 1: `{1 | −1}`', 'Component 2: `{4 | −2}`!'],
+          options: ['Component 1: `{1 | −1}`', 'Component 2'],
           correctIndex: 1,
           correctFeedback: 'Click `→ 4` inside Component 2 (`{4 | −2}`)!',
         },
@@ -3085,7 +3182,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       socratic: {
         question: 'How does Player 2 ALWAYS win `4×4` Cram (and ANY `2m × 2n` empty rectangle) without calculating a single Nimber?',
         options: [
-          'Rotate every Player 1 domino 180° around the exact center intersection — since no `1×2` domino covers a grid corner intersection, twin images are always disjoint!',
+          'Rotate every Player 1 domino 180° around the exact center intersection',
           'Always place horizontal dominoes on top row',
           'Player 1 wins `4×4` by playing in the corner',
         ],
@@ -3113,14 +3210,14 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         options: [
           '`3×4` is a P-position (`*0`)',
           'Vertical center moves also leave exact twins on `3×4`',
-          'Every remaining cell pairs with its 180° twin! So `3×4` lets Player 1 seize central symmetry and win!',
+          'Every remaining cell pairs with its 180° twin',
         ],
         correctIndex: 2,
         correctExplanation:
           'Covering the 180°-invariant center domino `(1,1)–(1,2)` leaves two rotationally symmetric 5-cell halves — Player 1 pairs all remaining moves and wins!',
         followUp: {
           prompt: 'On `3×3`, a 2-square domino cannot stay centered on the lone middle square `(1,1)`! Which board size holds a 180°-invariant 2-cell center domino allowing Player 1 to win on move 1?',
-          options: ['`3×3`', '`3×4` (`odd × even`): horizontal `(1,1)–(1,2)` maps to itself under 180° rotation!'],
+          options: ['`3×3`', '`3×4`'],
           correctIndex: 1,
           correctFeedback: 'Odd × Even rectangles (`2m+1 × 2n`) have an exact invariant center domino — Player 1 wins on move 1!',
         },
@@ -3138,7 +3235,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'On `2×3`, compare placing a VERTICAL domino in the center column `(0,1)–(1,1)` versus placing ANY horizontal domino `(0,0)–(0,1)`:',
         options: [
           '`2×3` equals `*0`',
-          'Center VERTICAL splits `2×3` cleanly into twin `2×1` regions (`*1 ⊕ *1 = *0`) — winning immediately!',
+          'Center VERTICAL splits `2×3` cleanly into twin `2×1` regions',
           'Horizontal `(0,0)–(0,1)` leaves `*0`',
         ],
         correctIndex: 1,
@@ -3146,7 +3243,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Center vertical leaves two isolated `2×1` strips (`*1 ⊕ *1 = 0`), whereas every horizontal move leaves an L-shaped 4-cell piece (`*2`) where Player 2 wins!',
         followUp: {
           prompt: 'When you place a vertical `2×1` domino down the middle column of `2×3`, what sits on the left and on the right?',
-          options: ['A `2×2` block', 'Two identical `2×1` strips (`*1 ⊕ *1 = *0`)!'],
+          options: ['A `2×2` block', 'Two identical `2×1` strips'],
           correctIndex: 1,
           correctFeedback: 'Symmetric twin `2×1` strips cancel to `*0` (`g(2×3) = *` or higher N-pos)!',
         },
@@ -3193,7 +3290,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         question: 'If a Red stem holds TWO Green petals (`R + 2G`), whenever one player chops a petal the other chops its twin right back, leaving pure `R = −1`. What happens for general `k` Green petals on a colored stem?',
         options: [
           '`R + 2G = 0`',
-          '`R + 2G = −1` (even numbers of Green petals cancel pairwise: `B + 1G = 1 + *`, `B + 3G = 1 + *`, while `B + 2G = +1`)!',
+          '`R + 2G = −1`',
           '`R + 2G = −1 − 2↑`',
         ],
         correctIndex: 1,
@@ -3201,7 +3298,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           'Because petals don’t disconnect each other, twin Green petals form a `* + * = 0` copycat pair atop the stem! Thus `B + (even)G = +1` and `B + (odd)G = 1 + *` — NO `*` survives when `k` is even!',
         followUp: {
           prompt: 'Look at `R + 2G` when `−1 + 1` plays against `B` (`+1`): if Right touches a Green petal (`→ R + 1G`), Left chops the SECOND Green petal (`→ R = −1`) to match `+1` (`0`)! What if Left chops a petal first (`→ R + 1G`)?',
-          options: ['Right chops the 2nd petal back to `R = −1` (`0` against `B`)!', 'Left gets +2'],
+          options: ['Right chops the 2nd petal back to `R = −1`', 'Left gets +2'],
           correctIndex: 0,
           correctFeedback: 'Paired Green petals neutralize each other completely, keeping `R + 2G = −1`!',
         },
@@ -3217,13 +3314,13 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { presetId: 'garden' },
       socratic: {
         question: 'Using `k mod 2`: Left flower `B + 3G` = `1 + *` (`3` is odd!), and Right flower `R + 2G` = `−1` (`2` is even!). What is `(1 + *) + (−1)`?',
-        options: ['`*` (Next player wins — even though Left has MORE Green petals!)', '`+1`', '`0`'],
+        options: ['`*`', '`+1`', '`0`'],
         correctIndex: 0,
         correctExplanation:
           '`(1 + *) + (−1) = *`: 5 Green petals total (odd!) leave a lone uncancelled `*` atop `+1 − 1 = 0`!',
         followUp: {
           prompt: 'Check the two components separately first: `B + 3G = 1 + *` and `R + 2G = −1`. What happens when you add `(1 + *) + (−1)`?',
-          options: ['`+1` and `−1` cancel out, leaving just `*`!', '`+2 + *`'],
+          options: ['`+1` and `−1` cancel out', '`+2 + *`'],
           correctIndex: 0,
           correctFeedback: 'Only parity of total Green petals (`3 + 2 = 5` odd → `*`) survives!',
         },
@@ -3239,8 +3336,6 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       preset: { presetId: 'garden' },
       socratic: {
         question: 'What is the canonical value of `(1 Blue stem + 4 Green petals)` + `(1 Red stem + 4 Green petals)`?',
-        options: ['`*`', '`↑`', '`0` (exact mirror negatives — AND `4` even → `(+1) + (−1) = 0`!)'],
-        correctIndex: 2,
         numeric: { answer: 0, unit: 'value' },
         correctExplanation:
           'Both `(1 Blue + even G) = +1` and `(1 Red + even G) = −1`, summing directly to `0` — regardless of mirror symmetry too (`4 + 4 = 8` even)!',

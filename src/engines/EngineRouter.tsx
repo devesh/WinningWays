@@ -1,21 +1,53 @@
+import { Suspense, lazy } from 'react';
 import { GameEngineProps } from '../types/game';
-import { HackenbushEngine } from './HackenbushEngine';
-import { StripGamesEngine } from './StripGamesEngine';
-import { CakeAndGridPolyEngine } from './CakeAndGridPolyEngine';
-import { GraphColoringEngine } from './GraphColoringEngine';
-import { TakeAndBreakEngine } from './TakeAndBreakEngine';
-import { CompoundAndHeatEngine } from './CompoundAndHeatEngine';
-import { CoinTurningEngine } from './CoinTurningEngine';
-import { DotsAndBoxesEngine } from './DotsAndBoxesEngine';
-import { SproutsEngine } from './SproutsEngine';
-import { SylverCoinageEngine } from './SylverCoinageEngine';
-import { TrappingAndHuntEngine } from './TrappingAndHuntEngine';
-import { LinesAndSquaresEngine } from './LinesAndSquaresEngine';
-import { PegSolitaireEngine } from './PegSolitaireEngine';
-import { PuzzlesEngine } from './PuzzlesEngine';
-import { GameOfLifeEngine } from './GameOfLifeEngine';
 
-export function EngineRouter(props: GameEngineProps) {
+const HackenbushEngine = lazy(() =>
+  import('./HackenbushEngine').then((m) => ({ default: m.HackenbushEngine }))
+);
+const StripGamesEngine = lazy(() =>
+  import('./StripGamesEngine').then((m) => ({ default: m.StripGamesEngine }))
+);
+const CakeAndGridPolyEngine = lazy(() =>
+  import('./CakeAndGridPolyEngine').then((m) => ({ default: m.CakeAndGridPolyEngine }))
+);
+const GraphColoringEngine = lazy(() =>
+  import('./GraphColoringEngine').then((m) => ({ default: m.GraphColoringEngine }))
+);
+const TakeAndBreakEngine = lazy(() =>
+  import('./TakeAndBreakEngine').then((m) => ({ default: m.TakeAndBreakEngine }))
+);
+const CompoundAndHeatEngine = lazy(() =>
+  import('./CompoundAndHeatEngine').then((m) => ({ default: m.CompoundAndHeatEngine }))
+);
+const CoinTurningEngine = lazy(() =>
+  import('./CoinTurningEngine').then((m) => ({ default: m.CoinTurningEngine }))
+);
+const DotsAndBoxesEngine = lazy(() =>
+  import('./DotsAndBoxesEngine').then((m) => ({ default: m.DotsAndBoxesEngine }))
+);
+const SproutsEngine = lazy(() =>
+  import('./SproutsEngine').then((m) => ({ default: m.SproutsEngine }))
+);
+const SylverCoinageEngine = lazy(() =>
+  import('./SylverCoinageEngine').then((m) => ({ default: m.SylverCoinageEngine }))
+);
+const TrappingAndHuntEngine = lazy(() =>
+  import('./TrappingAndHuntEngine').then((m) => ({ default: m.TrappingAndHuntEngine }))
+);
+const LinesAndSquaresEngine = lazy(() =>
+  import('./LinesAndSquaresEngine').then((m) => ({ default: m.LinesAndSquaresEngine }))
+);
+const PegSolitaireEngine = lazy(() =>
+  import('./PegSolitaireEngine').then((m) => ({ default: m.PegSolitaireEngine }))
+);
+const PuzzlesEngine = lazy(() =>
+  import('./PuzzlesEngine').then((m) => ({ default: m.PuzzlesEngine }))
+);
+const GameOfLifeEngine = lazy(() =>
+  import('./GameOfLifeEngine').then((m) => ({ default: m.GameOfLifeEngine }))
+);
+
+function renderEngine(props: GameEngineProps) {
   switch (props.game.engineId) {
     case 'hackenbush':
       return <HackenbushEngine {...props} />;
@@ -48,4 +80,18 @@ export function EngineRouter(props: GameEngineProps) {
     case 'game-of-life':
       return <GameOfLifeEngine {...props} />;
   }
+}
+
+export function EngineRouter(props: GameEngineProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="surface-card p-8 text-center text-sm text-[var(--ink-muted)]">
+          Loading interactive board…
+        </div>
+      }
+    >
+      {renderEngine(props)}
+    </Suspense>
+  );
 }
