@@ -33,6 +33,22 @@ const HB_SINGLE_BLUE_PRESET = {
   edges: [{ id: 'e1', u: 'g', v: 'a', color: 'B' }],
 };
 
+const HB_NET_VALUE_PRESET = {
+  nodes: [
+    { id: 'g1', x: 120, y: 230, grounded: true },
+    { id: 'g2', x: 210, y: 230, grounded: true },
+    { id: 'g3', x: 300, y: 230, grounded: true },
+    { id: 'a', x: 120, y: 150 },
+    { id: 'b', x: 210, y: 150 },
+    { id: 'c', x: 300, y: 150 },
+  ],
+  edges: [
+    { id: 'e1', u: 'g1', v: 'a', color: 'B' },
+    { id: 'e2', u: 'g2', v: 'b', color: 'B' },
+    { id: 'e3', u: 'g3', v: 'c', color: 'R' },
+  ],
+};
+
 export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
   'hackenbush-br': [
     {
@@ -97,16 +113,62 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         directExplanation:
           'Here `ℒ = {0}` and `ℛ = ∅`, giving `{0 | }`. The mirror `{ | 0}` describes a Red edge. The zero game is `{ | }`, where both sides are empty.',
         discoveredTakeaway:
-          '`{ ℒ | ℛ }` lists moves, not values: `{ | } = 0`, `{0 | }` has a move for Left, and `{ | 0}` has a move for Right.',
+          '`{ ℒ | ℛ }` lists moves rather than values directly: `{ | } = 0`, `{0 | }` gives Left a move, and `{ | 0}` gives Right a move. Next, we turn positions into numeric values.',
+      },
+    },
+    {
+      id: 'hb-value',
+      title: '3. What Is a Game’s Value?',
+      body: 'Every Hackenbush position has a numerical **value** measuring Left’s net advantage in free moves:\n• `0` means the game is balanced (`P-position`, second player wins — like `{ | }`, or one Blue edge plus one Red edge).\n• Positive numbers count net free moves for Left: `{0 | } = +1` (one Blue edge), two Blue edges = `+2`.\n• Negative numbers count net free moves for Right: `{ | 0} = −1` (one Red edge), two Red edges = `−2`.\n\nSeparate grounded stalks played side by side simply **add** their values, and a position balances to `0` (`P-position`) precisely when its values sum to `0`. Count the stalks on this board: two Blue (`+1` each) and one Red (`−1`).',
+      preset: HB_NET_VALUE_PRESET,
+      socratic: {
+        question: 'What is the value of `2 Blue + 1 Red` on the board, and what single grounded stalk would balance it to `0`?',
+        options: [
+          'Value `+3`, balanced by adding one Red stalk (`−1`)',
+          'Value `+1`, balanced by one Red stalk',
+          'Value `0`, because both players have edges to chop',
+        ],
+        correctIndex: 1,
+        correctExplanation:
+          'One Blue (`+1`) and one Red (`−1`) cancel to `0` by Tweedledum–Tweedledee, leaving one extra Blue stalk (`+1`). Adding a single Red stalk (`−1`) makes `(+1) + (−1) = 0`, returning a balanced `P-position`.',
+        followUp: {
+          prompt: 'Pair up one Blue edge with the one Red edge — they cancel to `0`. What remains uncancelled on the board?',
+          options: ['One Blue stalk (`+1` for Left)', 'Two Blue stalks plus one Red stalk'],
+          correctIndex: 0,
+          correctFeedback: 'Canceling equal pairs leaves one extra Blue (`+1`), which one Red (`−1`) balances to `0`!',
+        },
+        followUpsByOption: {
+          0: {
+            prompt: 'If one Blue stalk (`+1`) pairs up and cancels one Red stalk (`−1`) by mirroring, do they add to `+2` or cancel to `0`?',
+            options: ['Cancel to `0`', 'Add up to `+2` moves'],
+            correctIndex: 0,
+            correctFeedback: 'Opposite colors cancel: `(+1) + (−1) = 0`, leaving just the one remaining Blue stalk (`+1`).',
+          },
+          2: {
+            prompt: 'Recall Step 1: in a `0` game, the second player always wins. On `2 Blue + 1 Red`, who wins if Right moves first?',
+            options: ['Right wins by chopping the lone Red edge', 'Left wins after `1B + 1R` cancels'],
+            correctIndex: 1,
+            correctFeedback: 'Left wins whether moving first (chopping one Blue to leave `1B + 1R = 0`) or second, so the value must be strictly positive (`+1`), not `0`.',
+          },
+        },
+        directExplanation:
+          'Each grounded Blue edge contributes `+1` and each Red edge contributes `−1`. Side by side they add: `(+1) + (+1) + (−1) = +1`, and adding one Red stalk (`−1`) cancels that remaining `+1` down to `0`.',
+        postCheck: {
+          prompt: 'What is the value of a board with 1 grounded Blue edge and 3 grounded Red edges?',
+          numeric: { answer: -2 },
+          explanation: 'One Blue (+1) cancels one Red (−1), leaving two free moves for Right: (+1) + 3×(−1) = −2.',
+        },
+        discoveredTakeaway:
+          'A game’s value measures Left’s net free moves (`+` for Left, `−` for Right, `0` = balanced `P-position`), and separate stalks add their values.',
       },
     },
     {
       id: 'hb-s2',
-      title: '3. Discovering Half a Move',
-      body: 'Examine the single grounded stalk with Blue at the base and Red stacked on top of it (B–R). Chopping Blue drops Red along with it, whereas Right can chop only the Red top.',
+      title: '4. Discovering Half a Move',
+      body: 'Because separate stalks add their values and balance to `0` when their sum is `0`, a position `G` has fractional value `+1/2` if two copies of `G` cancel one Red edge (`−1`). Inspect this grounded Blue–Red stalk (`B–R`): chopping Blue drops Red with it (`0`), while Right can chop only the Red top (leaving one Blue edge, `+1`).',
       preset: HB_HALF_PRESET,
       socratic: {
-        question: 'Playing B–R next to a single grounded Red edge (−1), Left loses going first unless another identical B–R is added. What value does one B–R stalk carry?',
+        question: 'Playing `B–R` next to a single grounded Red edge (`−1`), Left loses going first — yet adding a second identical `B–R` balances the board to `0` (`B–R + B–R + (−1) = 0`). What value does one `B–R` stalk carry?',
         options: ['+1 (same as a lone Blue edge)', '0', '+1/2'],
         correctIndex: 2,
         correctExplanation:
@@ -143,7 +205,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     },
     {
       id: 'hb-s3',
-      title: '4. Extending to Quarter Moves',
+      title: '5. Extending to Quarter Moves',
       body: 'Now imagine stacking one more Red edge atop B–R to form B–R–R. Let us deduce its surreal value directly from Left and Right’s options.',
       preset: HB_HALF_PRESET,
       socratic: {
@@ -165,7 +227,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     },
     {
       id: 'hb-s4',
-      title: '5. Find the Winning Chop',
+      title: '6. Find the Winning Chop',
       body: 'Here stand three Bamboo stalks totaling (+1/2) + (+1/4) + (−1/2) = +1/4. Left moves first, and two of Left’s three legal chops actually lose!',
       preset: { presetId: 'bamboo' },
       requireOptimalMove: true,
