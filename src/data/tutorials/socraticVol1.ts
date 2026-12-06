@@ -30,7 +30,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
     {
       id: 'hb-s1',
       title: '1. Balancing Opposite Edges',
-      body: 'Here stand two single grounded stalks: one Blue (moves only for Left) and one Red (moves only for Right). Test what happens whoever moves first.\n\nNotation used throughout the atlas: a game is written `{ ℒ | ℛ }`, where `ℒ` lists Left’s options (also written `G^L`) and `ℛ` lists Right’s options (`G^R`). An empty side means that player has no move, so `{0 | } = +1` and `{ | 0} = −1`. The star `* = {0 | 0}` is a first-player win, and `G + H` is the sum of two games played side by side. A `P-position` is a previous-player win (whoever must move loses); an `N-position` is a next-player win.',
+      body: 'Here stand two single grounded stalks: one Blue (moves only for Left) and one Red (moves only for Right). Test what happens whoever moves first.\n\nNotation used throughout the atlas: a game is written `{ ℒ | ℛ }`, where `ℒ` lists Left’s options (also written `G^L`) and `ℛ` lists Right’s options (`G^R`). An empty side means that player has no move, so `{0 | } = +1` and `{ | 0} = −1`. The star `* = {0 | 0}` is a first-player win, and `G + H` is the sum of two games played side by side. A `P-position` is a previous-player win (whoever must move loses); an `N-position` is a next-player win.\n\n**The copycat principle (Tweedledum–Tweedledee).** If a position is two mirror-image halves, answer every move in one half with the identical mirrored move in the other. After each pair of moves the position is symmetric again, so you are guaranteed a reply. In a finite game your opponent must run out of moves first — so the copier wins. Tweedledum and Tweedledee are the identical twins: whatever one does, the other does too.',
       preset: HB_PAIR_PRESET,
       socratic: {
         question: 'In Blue + Red, who wins under best play regardless of who goes first?',
@@ -41,7 +41,7 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         ],
         correctIndex: 0,
         correctExplanation:
-          'Whatever edge the first player chops, the second player mirrors on the opposite color and leaves no moves! Equal opposite stalks cancel to 0 (Tweedledum–Tweedledee).',
+          'Whatever edge the first player chops, the second player mirrors on the opposite color. The two stalks are exact mirror halves, so after every reply the position is symmetric again: the copier always has an answer and can never be the first to run out of moves. Equal opposite stalks cancel to 0 (Tweedledum–Tweedledee).',
         followUp: {
           prompt: 'Suppose Left goes first and chops the Blue edge. What remains on the ground?',
           options: [
@@ -54,8 +54,8 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
           wrongFeedback: 'Chopping a grounded Blue edge never affects a separate grounded Red stalk.',
         },
         directExplanation:
-          'A single grounded Blue edge = +1 and a single grounded Red edge = −1. By pairing (Tweedledum–Tweedledee), (+1) + (−1) = 0, so the second player always wins.',
-        discoveredTakeaway: 'B = {0 | } = +1,   R = { | 0} = −1,   (+1) + (−1) = 0 (P-position)',
+          'A single grounded Blue edge = +1 and a single grounded Red edge = −1. Copycat proves (+1) + (−1) = 0: after your opponent moves in one half, mirror it in the other. The symmetric position repeats until they run out of moves, so the second player always wins.',
+        discoveredTakeaway: 'B = {0 | } = +1,   R = { | 0} = −1,   (+1) + (−1) = 0 (P-position): if you can always mirror your opponent’s move, you can’t lose!',
       },
     },
     {
