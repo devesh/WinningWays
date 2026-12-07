@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SomaIsoView, somaProject } from './SomaIsoView';
-import { ChineseRingsView } from './ChineseRingsView';
 import {
   SPINOUT_DIAL_RADIUS,
   SPINOUT_DIAL_SPACING,
@@ -40,35 +39,6 @@ describe('Soma 3D view', () => {
     expect(html).toContain('Layer 3 (top)');
     expect(html).toContain('#ef4444');
     expect(html).toContain('aria-label="Remove Soma piece V"');
-  });
-});
-
-describe('Chinese Rings physical view', () => {
-  test('marks legal rings as free and illegal rings as locked', () => {
-    const html = renderToStaticMarkup(
-      createElement(ChineseRingsView, {
-        rings: [true, false, true, false],
-        canToggle: (idx: number) => idx === 0,
-        onToggle: () => {},
-      })
-    );
-    expect(html).toContain('FREE');
-    expect(html).toContain('LOCKED');
-    expect(html).toContain('Ring 1 is ON');
-    expect(html).toContain('Ring 2 is OFF');
-  });
-
-  test('renders every supported ring count', () => {
-    for (let n = 3; n <= 8; n++) {
-      const html = renderToStaticMarkup(
-        createElement(ChineseRingsView, {
-          rings: Array.from({ length: n }, (_, i) => i % 2 === 0),
-          canToggle: () => true,
-          onToggle: () => {},
-        })
-      );
-      expect(html).toContain(`Ring ${n} is`);
-    }
   });
 });
 
@@ -148,5 +118,17 @@ describe('Spinout representation of Chinese Rings', () => {
       })
     );
     expect(html).toContain('slides out');
+  });
+
+  test('suppresses browser focus outline boxes on dial button groups', () => {
+    const html = renderToStaticMarkup(
+      createElement(SpinoutView, {
+        rings: [true, true, true],
+        canToggle: (idx: number) => idx === 0,
+        onToggle: () => {},
+      })
+    );
+    expect(html).toContain('outline:none');
+    expect(html).toContain('outline-none');
   });
 });

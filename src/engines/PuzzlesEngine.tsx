@@ -3,7 +3,6 @@ import { GameEngineProps } from '../types/game';
 import { fifteenPuzzleInvariants } from '../math/specialized';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { SomaIsoView } from '../components/SomaIsoView';
-import { ChineseRingsView } from '../components/ChineseRingsView';
 import { SpinoutView } from '../components/SpinoutView';
 import { EngineToolbar } from './EngineToolbar';
 import { playSound } from '../audio/soundEngine';
@@ -142,7 +141,6 @@ export function PuzzlesEngine({
   const [pegs, setPegs] = useState<number[][]>([[4, 3, 2, 1], [], []]);
   const [selPeg, setSelPeg] = useState<number | null>(null);
   const [rings, setRings] = useState<boolean[]>([true, true, true, true, true]);
-  const [ringsView, setRingsView] = useState<'spinout' | 'classic'>('spinout');
   const [movesCount, setMovesCount] = useState(0);
   const [makerOpen, setMakerOpen] = useState(false);
   const [scrambleSteps, setScrambleSteps] = useState(30);
@@ -1175,61 +1173,20 @@ export function PuzzlesEngine({
             </div>
           ) : (
             <div className="space-y-3 text-center">
-              <div className="flex justify-center gap-1 text-xs">
-                {(
-                  [
-                    { id: 'spinout', label: 'Spinout (ThinkFun)' },
-                    { id: 'classic', label: 'Chinese Rings' },
-                  ] as const
-                ).map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => {
-                      setRingsView(v.id);
-                      playSound('select');
-                    }}
-                    className={`px-2.5 py-1 rounded border ${
-                      ringsView === v.id
-                        ? 'bg-[var(--left)] text-white border-transparent'
-                        : 'bg-[var(--surface-alt)] border-[var(--border)]'
-                    }`}
-                  >
-                    {v.label}
-                  </button>
-                ))}
-              </div>
-              {ringsView === 'spinout' ? (
-                <>
-                  <SpinoutView
-                    rings={rings}
-                    canToggle={canToggleRing}
-                    onToggle={toggleRingAt}
-                    lastRingIdx={lastRingIdx}
-                    featuredIdx={featuredRingIdx}
-                    editable={makerOpen}
-                  />
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    Spinout is the same puzzle in a different body (mirrored from the physical toy).
-                    Dial numbers increase from left to right; the leftmost dial is always free. A dial
-                    turns only when the dial to its left is vertical and every dial further left is
-                    horizontal. When all dials are horizontal the bar slides out.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <ChineseRingsView
-                    rings={rings}
-                    canToggle={canToggleRing}
-                    onToggle={toggleRingAt}
-                    lastRingIdx={lastRingIdx}
-                    editable={makerOpen}
-                  />
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    Ring 1 toggles freely; Ring k toggles only when Ring k−1 is ON and all earlier rings are OFF.
-                  </p>
-                </>
-              )}
+              <SpinoutView
+                rings={rings}
+                canToggle={canToggleRing}
+                onToggle={toggleRingAt}
+                lastRingIdx={lastRingIdx}
+                featuredIdx={featuredRingIdx}
+                editable={makerOpen}
+              />
+              <p className="text-xs text-[var(--ink-muted)]">
+                Spinout is the Chinese Rings puzzle in a different body (mirrored from the physical
+                toy). Dial numbers increase from left to right; the leftmost dial is always free. A
+                dial turns only when the dial to its left is vertical and every dial further left is
+                horizontal. When all dials are horizontal the bar slides out.
+              </p>
             </div>
           )}
         </div>

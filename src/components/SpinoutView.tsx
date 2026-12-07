@@ -98,6 +98,7 @@ export function SpinoutView({
 }: SpinoutViewProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
 
   const n = Math.max(1, rings.length);
   const viewW = spinoutViewBoxWidth(n);
@@ -267,10 +268,21 @@ export function SpinoutView({
           const x = xOf(idx);
           const legal = editable || canToggle(idx);
           const isHovered = hoveredIdx === idx;
+          const isKeyboardFocused = legal && focusedIdx === idx;
           const displayNumber = spinoutDialNumber(idx, n);
           const title = `Dial ${displayNumber} is ${on ? 'vertical' : 'horizontal'}. ${
             legal ? 'Click to turn it.' : 'It is locked by the dial to its left.'
           }`;
+          const dialStroke =
+            lastRingIdx === idx
+              ? '#f59e0b'
+              : isKeyboardFocused
+                ? '#0ea5e9'
+                : legal && isHovered
+                  ? '#10b981'
+                  : '#26292e';
+          const dialStrokeWidth =
+            lastRingIdx === idx || isKeyboardFocused ? 2.4 : legal && isHovered ? 2.2 : 1.5;
 
           return (
             <g
@@ -278,8 +290,16 @@ export function SpinoutView({
               role="button"
               tabIndex={legal ? 0 : -1}
               aria-label={title}
+              style={{ outline: 'none' }}
+              onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx((cur) => (cur === idx ? null : cur))}
+              onFocus={(e) => {
+                if (legal && e.currentTarget.matches?.(':focus-visible')) {
+                  setFocusedIdx(idx);
+                }
+              }}
+              onBlur={() => setFocusedIdx((cur) => (cur === idx ? null : cur))}
               onClick={() => legal && onToggle(idx)}
               onKeyDown={(e) => {
                 if (legal && (e.key === 'Enter' || e.key === ' ')) {
@@ -287,7 +307,7 @@ export function SpinoutView({
                   onToggle(idx);
                 }
               }}
-              className={legal ? 'cursor-pointer' : 'cursor-not-allowed'}
+              className={`${legal ? 'cursor-pointer' : 'cursor-not-allowed'} outline-none focus:outline-none focus-visible:outline-none`}
             >
               <title>{title}</title>
 
@@ -305,14 +325,8 @@ export function SpinoutView({
                   <path
                     d={DIAL_PATH}
                     fill={`url(#${uid}-dial)`}
-                    stroke={
-                      lastRingIdx === idx
-                        ? '#f59e0b'
-                        : legal && isHovered
-                          ? '#10b981'
-                          : '#26292e'
-                    }
-                    strokeWidth={lastRingIdx === idx ? 2.4 : legal && isHovered ? 2.2 : 1.5}
+                    stroke={dialStroke}
+                    strokeWidth={dialStrokeWidth}
                   />
                   <g clipPath={`url(#${uid}-dial-clip)`} className="pointer-events-none">
                     <rect
@@ -328,14 +342,8 @@ export function SpinoutView({
                   <path
                     d={DIAL_PATH}
                     fill="none"
-                    stroke={
-                      lastRingIdx === idx
-                        ? '#f59e0b'
-                        : legal && isHovered
-                          ? '#10b981'
-                          : '#26292e'
-                    }
-                    strokeWidth={lastRingIdx === idx ? 2.4 : legal && isHovered ? 2.2 : 1.5}
+                    stroke={dialStroke}
+                    strokeWidth={dialStrokeWidth}
                     className="pointer-events-none"
                   />
                 </g>
