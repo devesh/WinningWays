@@ -3,6 +3,8 @@ import { GameEngineProps } from '../types/game';
 import { nimMul, nimSum } from '../math/impartial';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 type Coin = 'H' | 'T';
 
@@ -170,6 +172,46 @@ export function CoinTurningEngine({
     reset(false);
   }, [game.id, tutorialPreset]);
 
+  const makerUndo = useMakerUndo<{
+    coins: Coin[];
+    grid: Coin[][];
+    customStart: { kind: '1d'; coins: Coin[] } | { kind: '2d'; grid: Coin[][] } | null;
+  }>({
+    active: makerOpen,
+    resetKey: `${game.id}:${isTartan ? '2d' : '1d'}`,
+    snapshotKey: makerOpen ? (isTartan ? JSON.stringify(grid) : coins.join('')) : '',
+    getSnapshot: () => ({
+      coins: [...coins],
+      grid: grid.map((r) => [...r]),
+      customStart:
+        customStartRef.current === null
+          ? null
+          : customStartRef.current.kind === '1d'
+            ? { kind: '1d', coins: [...customStartRef.current.coins] }
+            : { kind: '2d', grid: customStartRef.current.grid.map((r) => [...r]) },
+    }),
+    applySnapshot: (snap) => {
+      if (flipTimerRef.current !== null) {
+        clearTimeout(flipTimerRef.current);
+        flipTimerRef.current = null;
+      }
+      setCoins([...snap.coins]);
+      setGrid(snap.grid.map((r) => [...r]));
+      setSelected1D([]);
+      setSelected2D([]);
+      setFlipped1D([]);
+      setFlipped2D([]);
+      setTurn('L');
+      setWinner(null);
+      customStartRef.current =
+        snap.customStart === null
+          ? null
+          : snap.customStart.kind === '1d'
+            ? { kind: '1d', coins: [...snap.customStart.coins] }
+            : { kind: '2d', grid: snap.customStart.grid.map((r) => [...r]) };
+    },
+  });
+
   const maxTurnCount =
     variant === 'turning-turtles'
       ? 2
@@ -244,6 +286,7 @@ export function CoinTurningEngine({
     }
     if (flipTimerRef.current !== null) clearTimeout(flipTimerRef.current);
     setCoins(nxt);
+    playSound('coin', { actor: byUser ? 'user' : 'ai', count: indices.length });
     setSelected1D([]);
     setFlipped1D(sorted);
     setFlipRev((prev) => {
@@ -278,6 +321,7 @@ export function CoinTurningEngine({
     const keys = pts.map((p) => `${p.r}-${p.c}`);
     if (flipTimerRef.current !== null) clearTimeout(flipTimerRef.current);
     setGrid(nxt);
+    playSound('coin', { actor: byUser ? 'user' : 'ai', count: pts.length });
     setSelected2D([]);
     setFlipped2D(keys);
     setFlipRev((prev) => {
@@ -416,6 +460,8 @@ export function CoinTurningEngine({
         <GameMakerPanel
           title={isTartan ? '2D Coin Grid Builder' : 'Coin Strip Builder'}
           hint="Resize the coins, adjust Heads density, or click any coin below to flip H ↔ T manually."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             if (isTartan) {
               const nr = grid.length;

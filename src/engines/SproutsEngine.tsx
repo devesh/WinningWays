@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 interface Spot {
   id: number;
@@ -95,6 +97,41 @@ export function SproutsEngine({
     setMakerSpotCount(n);
     initGame(n);
   }, [game.id, tutorialPreset]);
+
+  const makerUndo = useMakerUndo<{
+    spots: Spot[];
+    nSpots: number;
+    initialSpotCount: number;
+    makerSpotCount: number;
+    customStart: Spot[] | null;
+  }>({
+    active: makerOpen,
+    resetKey: game.id,
+    snapshotKey: makerOpen ? JSON.stringify(spots.map((s) => [s.id, s.x, s.y, s.deg])) : '',
+    getSnapshot: () => ({
+      spots: spots.map((s) => ({ ...s })),
+      nSpots,
+      initialSpotCount,
+      makerSpotCount,
+      customStart: customStartRef.current ? customStartRef.current.map((s) => ({ ...s })) : null,
+    }),
+    applySnapshot: (snap) => {
+      if (rippleTimerRef.current !== null) {
+        clearTimeout(rippleTimerRef.current);
+        rippleTimerRef.current = null;
+      }
+      setSpots(snap.spots.map((s) => ({ ...s })));
+      setNSpots(snap.nSpots);
+      setInitialSpotCount(snap.initialSpotCount);
+      setMakerSpotCount(snap.makerSpotCount);
+      setCurves([]);
+      setSelectedStart(null);
+      setRippleSpots(null);
+      setTurn('L');
+      setWinner(null);
+      customStartRef.current = snap.customStart ? snap.customStart.map((s) => ({ ...s })) : null;
+    },
+  });
 
   const maxDeg = isBrussels ? 4 : 3;
 
@@ -203,6 +240,7 @@ export function SproutsEngine({
     setCurves((cs) => [...cs, { pts, color }]);
     setSelectedStart(null);
     setTurn((t) => (t === 'L' ? 'R' : 'L'));
+    playSound('sprout', { actor: byUser ? 'user' : 'ai' });
 
     if (byUser && onMoveMade) {
       onMoveMade({ action: 'connect', valid: true, isOptimal: true });
@@ -276,6 +314,8 @@ export function SproutsEngine({
         <GameMakerPanel
           title={isBrussels ? 'Brussels Sprouts Cross Builder' : 'Sprouts Spot Builder'}
           hint="Click empty space on the canvas below to add a spot (max 10), click a spot to remove it, or scatter randomly."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const count = Math.max(1, Math.min(8, makerSpotCount));
             const placed: Spot[] = [];
@@ -383,6 +423,7 @@ export function SproutsEngine({
                   }
                   if (winner || !alive) return;
                   if (selectedStart === null) {
+                    playSound('select');
                     setSelectedStart(s.id);
                   } else {
                     const pts = findPlanarArc(selectedStart, s.id);

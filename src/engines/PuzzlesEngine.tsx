@@ -3,6 +3,8 @@ import { GameEngineProps } from '../types/game';
 import { fifteenPuzzleInvariants } from '../math/specialized';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 // Soma Cube 7 Polycubes (each list of [x, y, z] cubes relative to origin)
 const SOMA_PIECES: Array<{ id: string; name: string; color: string; cells: Array<[number, number, number]> }> = [
@@ -177,6 +179,98 @@ export function PuzzlesEngine({
     setLastRingIdx(null);
   };
 
+  const cloneCube = (c: Record<FaceKey, FaceKey[]>): Record<FaceKey, FaceKey[]> => ({
+    U: [...c.U],
+    D: [...c.D],
+    F: [...c.F],
+    B: [...c.B],
+    L: [...c.L],
+    R: [...c.R],
+  });
+
+  const makerUndo = useMakerUndo<{
+    fifteenSize: number;
+    tiles: number[];
+    cube: Record<FaceKey, FaceKey[]>;
+    hanoiDiskCount: number;
+    pegs: number[][];
+    ringCount: number;
+    rings: boolean[];
+    customStart: typeof customStartRef.current;
+  }>({
+    active: makerOpen && variant !== 'soma',
+    resetKey: `${game.id}:${variant}:${hanoiMode}`,
+    snapshotKey:
+      makerOpen && variant !== 'soma'
+        ? variant === 'fifteen'
+          ? JSON.stringify({ fifteenSize, tiles })
+          : variant === 'rubiks'
+            ? JSON.stringify(cube)
+            : hanoiMode === 'hanoi'
+              ? JSON.stringify({ hanoiDiskCount, pegs })
+              : JSON.stringify({ ringCount, rings })
+        : '',
+    getSnapshot: () => ({
+      fifteenSize,
+      tiles: [...tiles],
+      cube: cloneCube(cube),
+      hanoiDiskCount,
+      pegs: pegs.map((p) => [...p]),
+      ringCount,
+      rings: [...rings],
+      customStart:
+        customStartRef.current === null
+          ? null
+          : customStartRef.current.kind === 'fifteen'
+            ? {
+                kind: 'fifteen',
+                size: customStartRef.current.size,
+                tiles: [...customStartRef.current.tiles],
+              }
+            : customStartRef.current.kind === 'rubiks'
+              ? { kind: 'rubiks', cube: cloneCube(customStartRef.current.cube) }
+              : customStartRef.current.kind === 'hanoi'
+                ? {
+                    kind: 'hanoi',
+                    diskCount: customStartRef.current.diskCount,
+                    pegs: customStartRef.current.pegs.map((p) => [...p]),
+                  }
+                : { kind: 'rings', rings: [...customStartRef.current.rings] },
+    }),
+    applySnapshot: (snap) => {
+      clearAnims();
+      setSwapFirstIdx(null);
+      setSelPeg(null);
+      setMovesCount(0);
+      setCubeMoves([]);
+      setFifteenSize(snap.fifteenSize);
+      setTiles([...snap.tiles]);
+      setCube(cloneCube(snap.cube));
+      setHanoiDiskCount(snap.hanoiDiskCount);
+      setPegs(snap.pegs.map((p) => [...p]));
+      setRingCount(snap.ringCount);
+      setRings([...snap.rings]);
+      customStartRef.current =
+        snap.customStart === null
+          ? null
+          : snap.customStart.kind === 'fifteen'
+            ? {
+                kind: 'fifteen',
+                size: snap.customStart.size,
+                tiles: [...snap.customStart.tiles],
+              }
+            : snap.customStart.kind === 'rubiks'
+              ? { kind: 'rubiks', cube: cloneCube(snap.customStart.cube) }
+              : snap.customStart.kind === 'hanoi'
+                ? {
+                    kind: 'hanoi',
+                    diskCount: snap.customStart.diskCount,
+                    pegs: snap.customStart.pegs.map((p) => [...p]),
+                  }
+                : { kind: 'rings', rings: [...snap.customStart.rings] };
+    },
+  });
+
   const resetAll = (useCustom = true) => {
     clearAnims();
     setSwapFirstIdx(null);
@@ -275,6 +369,7 @@ export function PuzzlesEngine({
     animTimerRef.current = window.setTimeout(() => setLastSlide(null), 260);
     setTiles(nxt);
     setMovesCount((m) => m + 1);
+    playSound('slide', { pitch: 0.9 + ((tiles[idx] % 6) * 0.04) });
     if (byUser && onMoveMade) {
       const done = nxt.slice(0, -1).every((v, i) => v === i + 1);
       onMoveMade({ action: done ? 'win' : 'slide', valid: true, isOptimal: true });
@@ -304,6 +399,9 @@ export function PuzzlesEngine({
     animTimerRef.current = window.setTimeout(() => setChangedStickers(new Set()), 280);
     setCube(nextCube);
     setCubeMoves((ms) => [...ms, moveLabel ?? seq]);
+    playSound('cube-twist', {
+      count: seq.trim().split(/\s+/).filter(Boolean).length || 1,
+    });
     if (onMoveMade) onMoveMade({ action: actionName, valid: true, isOptimal: true });
   };
 
@@ -322,6 +420,7 @@ export function PuzzlesEngine({
       return [-y, x, z];
     });
     setPieceShape(normalizeCells(rot));
+    playSound('select');
   };
 
   const placedPieces = useMemo(() => {
@@ -388,6 +487,7 @@ export function PuzzlesEngine({
             animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
             setRings(nxt);
             setMovesCount((m) => m + 1);
+            playSound('ring-clink', { pitch: 0.84 + bestK * 0.08 });
             if (onMoveMade) onMoveMade({ action: 'toggle-ring', valid: true, isOptimal: true });
           }
         } else {
@@ -407,6 +507,7 @@ export function PuzzlesEngine({
                 animTimerRef.current = window.setTimeout(() => setLastHanoiDisk(null), 340);
                 setPegs(nxt);
                 setMovesCount((m) => m + 1);
+                playSound('hanoi-disk', { pitch: Math.max(0.65, 1.38 - (d - 1) * 0.11) });
                 if (onMoveMade) onMoveMade({ action: 'hanoi-move', valid: true, isOptimal: true });
                 return;
               }
@@ -506,6 +607,8 @@ export function PuzzlesEngine({
 
       {makerOpen && variant !== 'soma' && (
         <GameMakerPanel
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           title={
             variant === 'fifteen'
               ? 'Sliding Puzzle Builder'
@@ -897,6 +1000,7 @@ export function PuzzlesEngine({
                   key={p.id}
                   type="button"
                   onClick={() => {
+                    playSound('select');
                     setActivePieceIdx(idx);
                     setPieceShape(p.cells);
                   }}
@@ -955,6 +1059,7 @@ export function PuzzlesEngine({
                           type="button"
                           onClick={() => {
                             if (cell) {
+                              playSound('undo');
                               // Remove entire piece
                               setSomaGrid((g) =>
                                 g.map((l) => l.map((r) => r.map((v) => (v === cell ? null : v))))
@@ -970,6 +1075,7 @@ export function PuzzlesEngine({
                               setLastSomaCells(placed);
                               animTimerRef.current = window.setTimeout(() => setLastSomaCells(new Set()), 320);
                               setSomaGrid(nxt);
+                              playSound('domino');
                               if (onMoveMade) onMoveMade({ action: 'place-soma', valid: true, isOptimal: true });
                             }
                           }}
@@ -1003,7 +1109,10 @@ export function PuzzlesEngine({
                   type="button"
                   onClick={() => {
                     if (selPeg === null) {
-                      if (peg.length > 0) setSelPeg(pIdx);
+                      if (peg.length > 0) {
+                        playSound('select');
+                        setSelPeg(pIdx);
+                      }
                     } else if (selPeg === pIdx) {
                       setSelPeg(null);
                     } else {
@@ -1019,6 +1128,7 @@ export function PuzzlesEngine({
                         setPegs(nxt);
                         setSelPeg(null);
                         setMovesCount((m) => m + 1);
+                        playSound('hanoi-disk', { pitch: Math.max(0.65, 1.38 - (d - 1) * 0.11) });
                         if (onMoveMade) onMoveMade({ action: 'hanoi-move', valid: true, isOptimal: true });
                       } else {
                         setSelPeg(null);
@@ -1068,6 +1178,7 @@ export function PuzzlesEngine({
                         animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
                         setRings(nxt);
                         setMovesCount((m) => m + 1);
+                        playSound('ring-clink', { pitch: 0.84 + idx * 0.08 });
                         if (onMoveMade) {
                           onMoveMade({
                             action: 'toggle-ring',

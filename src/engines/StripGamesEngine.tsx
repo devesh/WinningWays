@@ -11,6 +11,8 @@ import {
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 type StripCell = 'L' | 'R' | '.' | 'X';
 
@@ -548,7 +550,7 @@ export function StripGamesEngine({
     return null;
   }, [variant, coins, rows, stairs, trafficNode, tjNodes, tjEdges]);
 
-  const triggerStripAnim = (prevBoard: StripCell[], nextBoard: StripCell[], mv: { idx: number; target?: number }) => {
+  const triggerStripAnim = (prevBoard: StripCell[], nextBoard: StripCell[], mv: { idx: number; target?: number }): number => {
     const seq = Date.now();
     if (variant === 'toppling-dominoes') {
       const dir: 'L' | 'R' = mv.target === 0 ? 'L' : 'R';
@@ -564,7 +566,7 @@ export function StripGamesEngine({
       }
       setStripAnim({ seq, kind: 'topple', toppled });
       scheduleAnimClear(() => setStripAnim(null), 540);
-      return;
+      return toppled.length;
     }
     if (variant === 'seating-boys-girls' || variant === 'seating-couples' || variant === 'treblecross') {
       const placedIndices: number[] = [];
@@ -573,7 +575,7 @@ export function StripGamesEngine({
       }
       setStripAnim({ seq, kind: 'place', placedIndices });
       scheduleAnimClear(() => setStripAnim(null), 350);
-      return;
+      return 0;
     }
     if (mv.target !== undefined && mv.target >= 0) {
       const isHop =
@@ -589,9 +591,48 @@ export function StripGamesEngine({
       });
       scheduleAnimClear(() => setStripAnim(null), 420);
     }
+    return 0;
   };
 
-  const commitState = (nextFn: () => void, stateKey: string, logText: string, byUser: boolean, isOpt = true, isWin = false) => {
+  const commitState = (
+    nextFn: () => void,
+    stateKey: string,
+    logText: string,
+    byUser: boolean,
+    isOpt = true,
+    isWin = false,
+    soundMeta?: { jumped?: boolean; toppledCount?: number }
+  ) => {
+    const actor = vsAI && turn === 'R' ? 'ai' : 'user';
+    if (variant === 'silver-dollar' || variant === 'nimble') {
+      playSound('coin', { actor });
+    } else if (variant === 'welter') {
+      if (soundMeta?.jumped) {
+        playSound('hop', { actor, pitch: 1.1 });
+        playSound('coin', { actor, delayMs: 45 });
+      } else {
+        playSound('coin', { actor });
+      }
+    } else if (variant === 'northcott' || variant === 'staircase-nim' || variant === 'push-shove') {
+      playSound('slide', { actor });
+    } else if (variant === 'traffic-jams') {
+      playSound('switch', { actor });
+    } else if (
+      variant === 'seating-boys-girls' ||
+      variant === 'seating-couples' ||
+      variant === 'treblecross'
+    ) {
+      playSound('stone', { actor, pitch: turn === 'L' ? 1.06 : 0.94 });
+    } else if (variant === 'toppling-dominoes') {
+      playSound('domino', { actor });
+      const toppledCount = soundMeta?.toppledCount ?? 0;
+      if (toppledCount > 1) {
+        playSound('fall', { actor, count: toppledCount - 1, delayMs: 55 });
+      }
+    } else {
+      playSound('hop', { actor, pitch: logText.toLowerCase().includes('jump') ? 1.15 : 0.96 });
+    }
+
     const count = (visitedStates.get(stateKey) ?? 0) + 1;
     const nextMap = new Map(visitedStates);
     nextMap.set(stateKey, count);
@@ -651,7 +692,9 @@ export function StripGamesEngine({
                 nxt.join(','),
                 `Moved coin ${pos} → ${to}`,
                 true,
-                isOpt
+                isOpt,
+                false,
+                { jumped }
               );
             },
           });
@@ -754,8 +797,8 @@ export function StripGamesEngine({
             ? hasThreeX(m.next)
             : getStripMovesFor(m.next, turn === 'L' ? 'R' : 'L').length === 0;
         const isOpt = isWin || isPartizanStripMoveOptimal(m.next, turn);
-        triggerStripAnim(cells, m.next, m);
-        commitState(() => setCells(m.next), m.next.join(''), m.label, true, isOpt, isWin);
+        const toppledCount = triggerStripAnim(cells, m.next, m);
+        commitState(() => setCells(m.next), m.next.join(''), m.label, true, isOpt, isWin, { toppledCount });
       },
     }));
   }, [winner, variant, coins, rows, stairs, trafficNode, cells, turn, tjNodes, tjEdges]);
@@ -804,6 +847,73 @@ export function StripGamesEngine({
 
   const isCoinStrip = variant === 'silver-dollar' || variant === 'welter' || variant === 'nimble';
   const isPieceStrip = !isCoinStrip && variant !== 'northcott' && variant !== 'staircase-nim' && variant !== 'traffic-jams';
+
+  const cloneStripPreset = (p: StripPreset): StripPreset => ({
+    ...p,
+    cells: p.cells ? [...p.cells] : undefined,
+    coins: p.coins ? [...p.coins] : undefined,
+    rows: p.rows ? p.rows.map((r) => ({ ...r })) : undefined,
+    stairs: p.stairs ? [...p.stairs] : undefined,
+    tjNodes: p.tjNodes ? p.tjNodes.map((n) => ({ ...n })) : undefined,
+    tjEdges: p.tjEdges ? p.tjEdges.map(([u, v]) => [u, v] as [number, number]) : undefined,
+  });
+
+  const makerUndo = useMakerUndo<{
+    presetId: string;
+    cells: StripCell[];
+    coins: number[];
+    dollarIdx: number;
+    rows: Array<{ l: number; r: number }>;
+    stairs: number[];
+    trafficNode: number;
+    tjNodes: TrafficNodeItem[];
+    tjEdges: Array<[number, number]>;
+    makerStripLen: number;
+    customStart: StripPreset | null;
+  }>({
+    active: makerOpen,
+    resetKey: `${game.id}:${variant}`,
+    snapshotKey: makerOpen
+      ? isPieceStrip
+        ? cells.join('')
+        : isCoinStrip
+          ? `${makerStripLen}:${dollarIdx}:${coins.join(',')}`
+          : variant === 'northcott'
+            ? `${northcottLaneLen}:${JSON.stringify(rows)}`
+            : variant === 'staircase-nim'
+              ? stairs.join(',')
+              : JSON.stringify({ trafficNode, tjNodes, tjEdges })
+      : '',
+    getSnapshot: () => ({
+      presetId,
+      cells: [...cells],
+      coins: [...coins],
+      dollarIdx,
+      rows: rows.map((r) => ({ ...r })),
+      stairs: [...stairs],
+      trafficNode,
+      tjNodes: tjNodes.map((n) => ({ ...n })),
+      tjEdges: tjEdges.map(([u, v]) => [u, v] as [number, number]),
+      makerStripLen,
+      customStart: customStartRef.current ? cloneStripPreset(customStartRef.current) : null,
+    }),
+    applySnapshot: (snap) => {
+      customStartRef.current = snap.customStart ? cloneStripPreset(snap.customStart) : null;
+      loadPreset({
+        id: snap.presetId,
+        label: snap.customStart?.label ?? 'Custom',
+        cells: isPieceStrip ? [...snap.cells] : undefined,
+        coins: isCoinStrip ? [...snap.coins] : undefined,
+        dollarIdx: snap.dollarIdx,
+        rows: variant === 'northcott' ? snap.rows.map((r) => ({ ...r })) : undefined,
+        stairs: variant === 'staircase-nim' ? [...snap.stairs] : undefined,
+        trafficNode: snap.trafficNode,
+        tjNodes: snap.tjNodes.map((n) => ({ ...n })),
+        tjEdges: snap.tjEdges.map(([u, v]) => [u, v] as [number, number]),
+      });
+      setMakerStripLen(snap.makerStripLen);
+    },
+  });
 
   const commitCustomStrip = (p: StripPreset) => {
     customStartRef.current = p;
@@ -854,6 +964,8 @@ export function StripGamesEngine({
       {makerOpen && isPieceStrip && (
         <GameMakerPanel
           title={variant === 'treblecross' ? 'Treblecross Strip Builder' : 'Strip Position Builder'}
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           hint={
             variant === 'treblecross'
               ? 'Resize the strip and click any square below to toggle X / empty.'
@@ -947,6 +1059,8 @@ export function StripGamesEngine({
       {makerOpen && isCoinStrip && (
         <GameMakerPanel
           title="Coin Strip Builder"
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           hint={
             variant === 'nimble'
               ? 'Click strip squares below to add a coin (stacking allowed), or edit coin stacks directly here.'
@@ -1040,6 +1154,8 @@ export function StripGamesEngine({
       {makerOpen && variant === 'northcott' && (
         <GameMakerPanel
           title="Northcott Checkerboard Builder"
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           hint="Choose piece brush (L or R) and click squares in any row below (keeping L to the left of R), or randomize."
           onRandomize={() => {
             const rc = Math.max(1, Math.min(7, northcottRowGoal));
@@ -1116,6 +1232,8 @@ export function StripGamesEngine({
       {makerOpen && variant === 'staircase-nim' && (
         <GameMakerPanel
           title="Staircase Builder"
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           hint="Adjust step count, set coins directly on each step below, or randomize heights."
           onRandomize={() => {
             const cnt = Math.max(2, Math.min(9, stairStepGoal));
@@ -1165,6 +1283,8 @@ export function StripGamesEngine({
       {makerOpen && variant === 'traffic-jams' && (
         <GameMakerPanel
           title="Traffic Graph Builder"
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           hint={
             tjTool === 'set-start'
               ? 'Click any non-Exit node on the graph below to move the starting token there.'
@@ -1334,9 +1454,12 @@ export function StripGamesEngine({
                         nxt.join(','),
                         `Moved coin ${fromPos} → ${sq}`,
                         true,
-                        coinPrevXor === 0 || coinNextXor === 0
+                        coinPrevXor === 0 || coinNextXor === 0,
+                        false,
+                        { jumped }
                       );
                     } else if (coinAtSq.length > 0) {
+                      playSound('select');
                       setSelectedIdx(coinAtSq[0]);
                     }
                   }}
@@ -1728,8 +1851,8 @@ export function StripGamesEngine({
                       if (mv) {
                         const isWin = getStripMovesFor(mv.next, turn === 'L' ? 'R' : 'L').length === 0;
                         const isOpt = isWin || isPartizanStripMoveOptimal(mv.next, turn);
-                        triggerStripAnim(cells, mv.next, mv);
-                        commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, isOpt, isWin);
+                        const toppledCount = triggerStripAnim(cells, mv.next, mv);
+                        commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, isOpt, isWin, { toppledCount });
                       }
                       return;
                     }
@@ -1740,11 +1863,12 @@ export function StripGamesEngine({
                           ? hasThreeX(mv.next)
                           : getStripMovesFor(mv.next, turn === 'L' ? 'R' : 'L').length === 0;
                       const isOpt = isWin || isPartizanStripMoveOptimal(mv.next, turn);
-                      triggerStripAnim(cells, mv.next, mv);
-                      commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, isOpt, isWin);
+                      const toppledCount = triggerStripAnim(cells, mv.next, mv);
+                      commitState(() => setCells(mv.next), mv.next.join(''), mv.label, true, isOpt, isWin, { toppledCount });
                       return;
                     }
                     if (targetMoves.length >= 1) {
+                      playSound('select');
                       setSelectedIdx(idx);
                     }
                   }}
@@ -1831,8 +1955,8 @@ export function StripGamesEngine({
                     onClick={() => {
                       const isWin = getStripMovesFor(m.next, turn === 'L' ? 'R' : 'L').length === 0;
                       const isOpt = isWin || isPartizanStripMoveOptimal(m.next, turn);
-                      triggerStripAnim(cells, m.next, m);
-                      commitState(() => setCells(m.next), m.next.join(''), m.label, true, isOpt, isWin);
+                      const toppledCount = triggerStripAnim(cells, m.next, m);
+                      commitState(() => setCells(m.next), m.next.join(''), m.label, true, isOpt, isWin, { toppledCount });
                     }}
                     className="btn-primary text-xs px-3 py-1"
                   >

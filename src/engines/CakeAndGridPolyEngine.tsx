@@ -4,6 +4,8 @@ import { addGames, canonicalize, formatGame, GAME_ZERO, outcomeClass, ShortGame 
 import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 interface CakeRect {
   id: string;
@@ -148,6 +150,70 @@ export function CakeAndGridPolyEngine({
     }
   }, [game.id, tutorialPreset]);
 
+  const makerUndo = useMakerUndo<{
+    rows: number;
+    cols: number;
+    grid: Array<Array<'L' | 'R' | 'X' | null>>;
+    cakes: CakeRect[];
+    customStart:
+      | { kind: 'grid'; rows: number; cols: number; blocked: string[] }
+      | { kind: 'cakes'; cakes: CakeRect[] }
+      | null;
+  }>({
+    active: makerOpen,
+    resetKey: `${game.id}:${isDomino ? 'grid' : 'cakes'}`,
+    snapshotKey: makerOpen
+      ? isDomino
+        ? JSON.stringify({ rows, cols, grid })
+        : JSON.stringify(cakes)
+      : '',
+    getSnapshot: () => ({
+      rows,
+      cols,
+      grid: grid.map((rw) => [...rw]),
+      cakes: cakes.map((c) => ({ ...c })),
+      customStart:
+        customStartRef.current === null
+          ? null
+          : customStartRef.current.kind === 'grid'
+            ? {
+                kind: 'grid',
+                rows: customStartRef.current.rows,
+                cols: customStartRef.current.cols,
+                blocked: [...customStartRef.current.blocked],
+              }
+            : {
+                kind: 'cakes',
+                cakes: customStartRef.current.cakes.map((c) => ({ ...c })),
+              },
+    }),
+    applySnapshot: (snap) => {
+      setRows(snap.rows);
+      setCols(snap.cols);
+      setGrid(snap.grid.map((rw) => [...rw]));
+      setCakes(snap.cakes.map((c) => ({ ...c })));
+      setTurn('L');
+      setWinner(null);
+      setLastPlacedKeys(new Set());
+      setFreshCakeIds(new Set());
+      setLoonyShake(false);
+      customStartRef.current =
+        snap.customStart === null
+          ? null
+          : snap.customStart.kind === 'grid'
+            ? {
+                kind: 'grid',
+                rows: snap.customStart.rows,
+                cols: snap.customStart.cols,
+                blocked: [...snap.customStart.blocked],
+              }
+            : {
+                kind: 'cakes',
+                cakes: snap.customStart.cakes.map((c) => ({ ...c })),
+              };
+    },
+  });
+
   // Legal Domino moves
   const dominoMoves = useMemo(() => {
     if (!isDomino || winner) return [];
@@ -251,6 +317,10 @@ export function CakeAndGridPolyEngine({
     setGrid(nxt);
     setLastPlacedKeys(new Set([`${r},${c}`, `${r2},${c2}`]));
     setAnimSeq((s) => s + 1);
+    playSound('domino', {
+      actor: byUser ? 'user' : 'ai',
+      pitch: orient === 'V' ? 1.06 : 0.94,
+    });
 
     // Check if next player has any move
     const nextTurn = turn === 'L' ? 'R' : 'L';
@@ -311,6 +381,7 @@ export function CakeAndGridPolyEngine({
       (idx: number, parts: CakeRect[], forbidden: boolean, action = 'cut') =>
       (byUser: boolean) => {
         if (forbidden) {
+          playSound('loony', { actor: byUser ? 'user' : 'ai' });
           setLoonyShake(true);
           setTimeout(() => setLoonyShake(false), 400);
           setWinner(`${opponent} wins! (${player} created an illegal square ☽!)`);
@@ -340,6 +411,7 @@ export function CakeAndGridPolyEngine({
         setCakes(nextCakes);
         setFreshCakeIds(new Set(parts.map((p) => p.id)));
         setAnimSeq((s) => s + 1);
+        playSound('slice', { actor: byUser ? 'user' : 'ai' });
         if (cakeMovesFor(nextTurn, nextCakes).length === 0) {
           setWinner(`${selfLabel} wins!`);
         } else {
@@ -398,6 +470,7 @@ export function CakeAndGridPolyEngine({
                 setCakes(nextCakes);
                 setFreshCakeIds(new Set(news.map((p) => p.id)));
                 setAnimSeq((s) => s + 1);
+                playSound('slice', { actor: byUser ? 'user' : 'ai', count: d });
                 const nextP = 'R';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Left wins!');
                 else setTurn(nextP);
@@ -423,6 +496,7 @@ export function CakeAndGridPolyEngine({
                 setCakes(nextCakes);
                 setFreshCakeIds(new Set(news.map((p) => p.id)));
                 setAnimSeq((s) => s + 1);
+                playSound('slice', { actor: byUser ? 'user' : 'ai', count: d });
                 const nextP = 'L';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Right wins!');
                 else setTurn(nextP);
@@ -447,6 +521,7 @@ export function CakeAndGridPolyEngine({
                 setCakes(nextCakes);
                 setFreshCakeIds(new Set(pieces.map((p) => p.id)));
                 setAnimSeq((s) => s + 1);
+                playSound('crunch', { actor: byUser ? 'user' : 'ai' });
                 const nextP = 'R';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Left wins!');
                 else setTurn(nextP);
@@ -469,6 +544,7 @@ export function CakeAndGridPolyEngine({
                 setCakes(nextCakes);
                 setFreshCakeIds(new Set(pieces.map((p) => p.id)));
                 setAnimSeq((s) => s + 1);
+                playSound('crunch', { actor: byUser ? 'user' : 'ai' });
                 const nextP = 'L';
                 if (cakeMovesFor(nextP, nextCakes).length === 0) setWinner('Right wins!');
                 else setTurn(nextP);
@@ -681,6 +757,8 @@ export function CakeAndGridPolyEngine({
         <GameMakerPanel
           title={`${variant === 'cram' ? 'Cram' : 'Domineering'} Grid Builder`}
           hint="Resize rows/columns, randomize holes, or click any board square below to block/unblock it."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const blocked: string[] = [];
             for (let rr = 0; rr < rows; rr++) {
@@ -761,6 +839,8 @@ export function CakeAndGridPolyEngine({
         <GameMakerPanel
           title="Cake Tray Builder"
           hint="Adjust rectangle dimensions manually below or generate a random assortment of cakes."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const count = Math.max(1, Math.min(6, numCakesGoal));
             const next: CakeRect[] = Array.from({ length: count }, (_, idx) => {

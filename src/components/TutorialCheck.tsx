@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TutorialQuiz } from '../types/game';
 import { NumericEntry } from './NumericEntry';
 import { MathText } from './MathText';
+import { playSound } from '../audio/soundEngine';
 
 interface TutorialCheckProps {
   check: TutorialQuiz;
@@ -17,7 +18,15 @@ export function TutorialCheck({ check, onSolved }: TutorialCheckProps) {
   const [picked, setPicked] = useState<number | null>(null);
 
   if (check.numeric) {
-    return <NumericEntry numeric={check.numeric} onResult={(ok) => ok && onSolved()} />;
+    return (
+      <NumericEntry
+        numeric={check.numeric}
+        onResult={(ok) => {
+          playSound(ok ? 'correct' : 'wrong');
+          if (ok) onSolved();
+        }}
+      />
+    );
   }
 
   const options = check.options ?? [];
@@ -45,6 +54,7 @@ export function TutorialCheck({ check, onSolved }: TutorialCheckProps) {
             type="button"
             disabled={wasWrong}
             onClick={() => {
+              playSound(isCorrect ? 'correct' : 'wrong');
               setPicked(idx);
               if (isCorrect) onSolved();
               else setWrongOptions((prev) => [...prev, idx]);

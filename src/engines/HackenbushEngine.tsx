@@ -16,6 +16,8 @@ import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 import { spreadLayout } from './hackenbushLayout';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 interface HackPreset {
   id: string;
@@ -309,8 +311,10 @@ export function HackenbushEngine({
   const [groundCount, setGroundCount] = useState(2);
   const [targetEdges, setTargetEdges] = useState(6);
   const [allowCycles, setAllowCycles] = useState(() => game.variant === 'green' || game.variant === 'loopy');
-  const [makerTool, setMakerTool] = useState<'add-edge' | 'add-ground' | 'del-edge'>('add-edge');
+  const [makerTool, setMakerTool] = useState<'add-edge' | 'connect' | 'add-ground' | 'del-edge'>('add-edge');
   const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
+  const [makerCursor, setMakerCursor] = useState<{ x: number; y: number } | null>(null);
+  const [hoverNodeId, setHoverNodeId] = useState<string | null>(null);
   const [fallingEdges, setFallingEdges] = useState<
     Array<{ edge: HackEdge; isChopped: boolean; key: string }>
   >([]);
@@ -318,6 +322,7 @@ export function HackenbushEngine({
   const lastDemoRef = useRef(demoTrigger);
   const fallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const customStartRef = useRef<{ nodes: HackNode[]; edges: HackEdge[] } | null>(null);
+  const makerSeqRef = useRef(0);
 
   const loadFromPreset = (p: { nodes: HackNode[]; edges: HackEdge[]; id?: string }) => {
     setNodes(p.nodes);
@@ -327,12 +332,16 @@ export function HackenbushEngine({
     setHoverEdgeId(null);
     setFallingEdges([]);
     setPendingNodeId(null);
+    setMakerCursor(null);
+    setHoverNodeId(null);
     if (p.id) setPresetId(p.id);
   };
 
   useEffect(() => {
     setMakerOpen(false);
     setPendingNodeId(null);
+    setMakerCursor(null);
+    setHoverNodeId(null);
     customStartRef.current = null;
     setBuildColor(isGreenOnly ? 'G' : 'B');
     setAllowCycles(game.variant === 'green' || game.variant === 'loopy');
@@ -383,6 +392,7 @@ export function HackenbushEngine({
 
   const applyChop = (edgeId: string, byUser: boolean) => {
     if (!legalEdgeIds.has(edgeId)) return;
+    const choppedEdge = edges.find((e) => e.id === edgeId);
     const nextEdges = isLoopy
       ? edges.filter((e) => e.id !== edgeId)
       : chopHackEdge(nodes, edges, edgeId);
@@ -419,6 +429,15 @@ export function HackenbushEngine({
     const dropped = edges
       .filter((e) => !finalIds.has(e.id))
       .map((edge) => ({ edge, isChopped: edge.id === edgeId, key: `${edge.id}-${Date.now()}` }));
+
+    const actor = byUser ? 'user' : 'ai';
+    playSound('chop', {
+      actor,
+      pitch: choppedEdge?.color === 'B' ? 1.1 : choppedEdge?.color === 'R' ? 0.94 : 1.02,
+    });
+    if (dropped.length > 1) {
+      playSound('fall', { count: dropped.length - 1, delayMs: 65, actor });
+    }
 
     if (fallTimerRef.current) clearTimeout(fallTimerRef.current);
     setFallingEdges(dropped);
@@ -536,6 +555,56 @@ export function HackenbushEngine({
       ? 'B'
       : buildColor;
 
+  const makerUndo = useMakerUndo<{
+    nodes: HackNode[];
+    edges: HackEdge[];
+    customStart: { nodes: HackNode[]; edges: HackEdge[] } | null;
+  }>({
+    active: makerOpen,
+    resetKey: game.id,
+    snapshotKey: makerOpen ? JSON.stringify({ nodes, edges }) : '',
+    getSnapshot: () => ({
+      nodes: nodes.map((n) => ({ ...n })),
+      edges: edges.map((e) => ({ ...e })),
+      customStart: customStartRef.current
+        ? {
+            nodes: customStartRef.current.nodes.map((n) => ({ ...n })),
+            edges: customStartRef.current.edges.map((e) => ({ ...e })),
+          }
+        : null,
+    }),
+    applySnapshot: (snap) => {
+      const restoredNodes = snap.nodes.map((n) => ({ ...n }));
+      const restoredEdges = snap.edges.map((e) => ({ ...e }));
+      setNodes(restoredNodes);
+      setEdges(restoredEdges);
+      setHistory([]);
+      setTurn('L');
+      setHoverEdgeId(null);
+      setFallingEdges([]);
+      customStartRef.current = snap.customStart
+        ? {
+            nodes: snap.customStart.nodes.map((n) => ({ ...n })),
+            edges: snap.customStart.edges.map((e) => ({ ...e })),
+          }
+        : null;
+      setPendingNodeId((cur) =>
+        cur && restoredNodes.some((n) => n.id === cur) ? cur : null
+      );
+    },
+  });
+
+  useEffect(() => {
+    if (!makerOpen || pendingNodeId === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPendingNodeId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [makerOpen, pendingNodeId]);
+
   const commitCustomGraph = (nextNodes: HackNode[], nextEdges: HackEdge[]) => {
     const cleanNodes = nextNodes.filter(
       (n) => n.grounded || nextEdges.some((e) => e.u === n.id || e.v === n.id)
@@ -640,14 +709,28 @@ export function HackenbushEngine({
     commitCustomGraph(bareGrounds, []);
   };
 
+  const svgCoords = (evt: React.MouseEvent<SVGSVGElement>): { x: number; y: number } => {
+    const rect = evt.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.round(((evt.clientX - rect.left) / rect.width) * 420),
+      y: Math.round(((evt.clientY - rect.top) / rect.height) * 265),
+    };
+  };
+
+  const findNearestGround = (x: number): HackNode | undefined => {
+    const groundList = nodes.filter((n) => n.grounded);
+    if (groundList.length === 0) return undefined;
+    return groundList.reduce((best, g) =>
+      Math.abs(g.x - x) < Math.abs(best.x - x) ? g : best
+    );
+  };
+
   const handleSvgClickMaker = (evt: React.MouseEvent<SVGSVGElement>) => {
     if (!makerOpen) return;
-    const rect = evt.currentTarget.getBoundingClientRect();
-    const sx = Math.round(((evt.clientX - rect.left) / rect.width) * 420);
-    const sy = Math.round(((evt.clientY - rect.top) / rect.height) * 265);
+    const { x: sx, y: sy } = svgCoords(evt);
     if (makerTool === 'add-ground') {
       const gn: HackNode = {
-        id: `mg-${Date.now().toString(36)}`,
+        id: `mg-${Date.now().toString(36)}-${++makerSeqRef.current}`,
         x: Math.max(30, Math.min(390, sx)),
         y: 230,
         grounded: true,
@@ -655,62 +738,92 @@ export function HackenbushEngine({
       commitCustomGraph([...nodes, gn], edges);
       setPendingNodeId(gn.id);
       setMakerTool('add-edge');
+      playSound('select');
       return;
     }
     if (makerTool !== 'add-edge') return;
+
+    if (sy >= 214) {
+      const clampedGroundX = Math.max(30, Math.min(390, sx));
+      const existingGround = nodes
+        .filter((n) => n.grounded && Math.abs(n.x - clampedGroundX) <= 18)
+        .sort((a, b) => Math.abs(a.x - clampedGroundX) - Math.abs(b.x - clampedGroundX))[0];
+      if (existingGround) {
+        setPendingNodeId(existingGround.id);
+        playSound('select');
+        return;
+      }
+      const gn: HackNode = {
+        id: `mg-${Date.now().toString(36)}-${++makerSeqRef.current}`,
+        x: clampedGroundX,
+        y: 230,
+        grounded: true,
+      };
+      commitCustomGraph([...nodes, gn], edges);
+      setPendingNodeId(gn.id);
+      playSound('select');
+      return;
+    }
+
     const clampedY = Math.max(26, Math.min(208, sy));
     const clampedX = Math.max(24, Math.min(396, sx));
-    let anchor = pendingNodeId ? nodes.find((n) => n.id === pendingNodeId) : undefined;
-    if (!anchor) {
-      const groundList = nodes.filter((n) => n.grounded);
-      if (groundList.length === 0) return;
-      anchor = groundList.reduce((best, g) =>
-        Math.abs(g.x - clampedX) < Math.abs(best.x - clampedX) ? g : best
-      );
-    }
+    const anchor =
+      (pendingNodeId ? nodes.find((n) => n.id === pendingNodeId) : undefined) ??
+      findNearestGround(clampedX);
+    if (!anchor) return;
+    const seq = ++makerSeqRef.current;
     const newNode: HackNode = {
-      id: `mn-${Date.now().toString(36)}`,
+      id: `mn-${Date.now().toString(36)}-${seq}`,
       x: clampedX,
       y: clampedY,
     };
     const newEdge: HackEdge = {
-      id: `me-${Date.now().toString(36)}`,
+      id: `me-${Date.now().toString(36)}-${seq}`,
       u: anchor.id,
       v: newNode.id,
       color: effectiveColor,
     };
     commitCustomGraph([...nodes, newNode], [...edges, newEdge]);
     setPendingNodeId(newNode.id);
+    playSound('line');
   };
 
   const handleNodeClickMaker = (n: HackNode, evt: React.MouseEvent) => {
     if (!makerOpen) return;
     evt.stopPropagation();
-    if (makerTool !== 'add-edge') return;
+    if (makerTool === 'add-edge') {
+      setPendingNodeId(n.id);
+      playSound('select');
+      return;
+    }
+    if (makerTool !== 'connect') return;
     if (!pendingNodeId) {
       setPendingNodeId(n.id);
+      playSound('select');
       return;
     }
     if (pendingNodeId === n.id) {
       if (isLoopy && !n.grounded) {
         const loop: HackEdge = {
-          id: `ml-${Date.now().toString(36)}`,
+          id: `ml-${Date.now().toString(36)}-${++makerSeqRef.current}`,
           u: n.id,
           v: n.id,
           color: effectiveColor,
         };
         commitCustomGraph(nodes, [...edges, loop]);
+        playSound('line');
       }
       setPendingNodeId(null);
       return;
     }
     const newEdge: HackEdge = {
-      id: `me-${Date.now().toString(36)}`,
+      id: `me-${Date.now().toString(36)}-${++makerSeqRef.current}`,
       u: pendingNodeId,
       v: n.id,
       color: effectiveColor,
     };
     commitCustomGraph(nodes, [...edges, newEdge]);
+    playSound('line');
     setPendingNodeId(null);
   };
 
@@ -722,8 +835,8 @@ export function HackenbushEngine({
         const keptIds = connectedHackEdges(nodes, remEdges, new Set());
         const filteredEdges = remEdges.filter((e) => keptIds.has(e.id));
         commitCustomGraph(nodes, filteredEdges);
-      } else {
-        // Cycle color on click in add mode if desired
+        playSound('chop');
+      } else if (makerTool === 'add-edge') {
         const palette: HackColor[] = isGreenOnly
           ? ['G']
           : game.variant === 'blue-red'
@@ -737,6 +850,7 @@ export function HackenbushEngine({
               : e
           )
         );
+        playSound('select');
       }
       return;
     }
@@ -787,12 +901,16 @@ export function HackenbushEngine({
         onSelectPreset={(id) => {
           customStartRef.current = null;
           setMakerOpen(false);
+          setMakerCursor(null);
+          setHoverNodeId(null);
           const p = presets.find((x) => x.id === id) ?? presets[0];
           loadFromPreset(p);
         }}
         makerOpen={makerOpen}
         onToggleMaker={() => {
           setPendingNodeId(null);
+          setMakerCursor(null);
+          setHoverNodeId(null);
           setMakerOpen((v) => !v);
         }}
       />
@@ -805,25 +923,37 @@ export function HackenbushEngine({
               ? 'Click along the bottom ground line to add a new ground anchor.'
               : makerTool === 'del-edge'
                 ? 'Click any edge to delete it (floating components drop cleanly).'
-                : pendingNodeId
-                  ? isLoopy
-                    ? 'Click another node, empty space for a new edge, or same node for a self-loop.'
-                    : 'Click another node to connect, or empty canvas to add a new node + edge.'
-                  : 'Click a node (or click directly on the canvas to sprout from nearest ground). Click an edge to cycle color.'
+                : makerTool === 'connect'
+                  ? pendingNodeId
+                    ? isLoopy
+                      ? 'Click another vertex to connect them, or click the START vertex again for a self-loop.'
+                      : 'Click a second vertex to connect it to the selected START vertex.'
+                    : 'Click any vertex first to mark START, then click another vertex to draw an edge between them.'
+                  : pendingNodeId
+                    ? 'Click open space to grow a new edge from START, click any vertex (or the ground line) to switch START, or click an edge to recolor.'
+                    : 'Click any vertex (or the ground line) to choose START, or click open space to sprout upward from the nearest ground.'
           }
-          onRandomize={handleRandomizeHack}
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
+          onRandomize={() => {
+            setPendingNodeId(null);
+            handleRandomizeHack();
+          }}
           onClear={handleClearHack}
           onDone={() => {
             setPendingNodeId(null);
+            setMakerCursor(null);
+            setHoverNodeId(null);
             setMakerOpen(false);
           }}
         >
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <span className="text-[var(--ink-muted)]">Tool:</span>
               {(
                 [
-                  { id: 'add-edge', label: 'Draw Edge' },
+                  { id: 'add-edge', label: 'Add Edge' },
+                  { id: 'connect', label: 'Connect Vertices' },
                   { id: 'add-ground', label: '+ Ground' },
                   { id: 'del-edge', label: 'Delete Edge' },
                 ] as const
@@ -834,6 +964,7 @@ export function HackenbushEngine({
                   onClick={() => {
                     setPendingNodeId(null);
                     setMakerTool(t.id);
+                    playSound('select');
                   }}
                   className={`px-2 py-1 rounded border ${
                     makerTool === t.id
@@ -853,7 +984,10 @@ export function HackenbushEngine({
                     <button
                       key={col}
                       type="button"
-                      onClick={() => setBuildColor(col)}
+                      onClick={() => {
+                        setBuildColor(col);
+                        playSound('select');
+                      }}
                       className={`px-2 py-0.5 rounded border font-semibold ${
                         effectiveColor === col
                           ? col === 'B'
@@ -871,6 +1005,47 @@ export function HackenbushEngine({
               </div>
             )}
           </div>
+          {(makerTool === 'add-edge' || makerTool === 'connect') && (() => {
+            const activeStart = pendingNodeId ? nodes.find((n) => n.id === pendingNodeId) : undefined;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[11px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full ${
+                        activeStart ? 'bg-amber-500' : 'bg-zinc-400 dark:bg-zinc-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {activeStart
+                      ? activeStart.grounded
+                        ? 'Start: Ground vertex'
+                        : 'Start: Graph vertex'
+                      : makerTool === 'add-edge'
+                        ? 'Start: Nearest ground (default)'
+                        : 'Start: Click any vertex'}
+                  </span>
+                  {makerTool === 'add-edge' && (
+                    <span className="text-[var(--ink-muted)]">
+                      Click any vertex or the ground line to switch start
+                    </span>
+                  )}
+                </div>
+                {pendingNodeId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('select');
+                      setPendingNodeId(null);
+                    }}
+                    className="text-[11px] font-medium px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--surface-alt)] hover:border-amber-500"
+                  >
+                    Clear start
+                  </button>
+                )}
+              </div>
+            );
+          })()}
           <div className="flex flex-wrap items-center gap-4">
             <label className="inline-flex items-center gap-1.5">
               <span className="text-[var(--ink-muted)]">Grounds ({groundCount}):</span>
@@ -910,10 +1085,65 @@ export function HackenbushEngine({
 
       {/* Interactive Grounded SVG Graph */}
       <div className="panel-subtle p-3">
+        {(() => {
+          const pendingNode = pendingNodeId ? nodes.find((n) => n.id === pendingNodeId) : undefined;
+          const hoverNode = hoverNodeId ? nodes.find((n) => n.id === hoverNodeId) : undefined;
+          const activeAnchor =
+            pendingNode ??
+            (makerOpen && makerTool === 'add-edge' && makerCursor
+              ? findNearestGround(Math.max(24, Math.min(396, makerCursor.x)))
+              : undefined);
+          const previewColor =
+            effectiveColor === 'B' ? '#2563eb' : effectiveColor === 'R' ? '#dc2626' : '#059669';
+          const skyX = makerCursor ? Math.max(24, Math.min(396, makerCursor.x)) : 0;
+          const skyY = makerCursor ? Math.max(26, Math.min(208, makerCursor.y)) : 0;
+          const showAddEdgePreview =
+            makerOpen &&
+            makerTool === 'add-edge' &&
+            makerCursor !== null &&
+            activeAnchor !== undefined &&
+            !hoverNodeId &&
+            makerCursor.y < 214;
+          const showConnectPreview =
+            makerOpen &&
+            makerTool === 'connect' &&
+            makerCursor !== null &&
+            pendingNode !== undefined &&
+            hoverNode?.id !== pendingNode.id;
+          const connectEndX = hoverNode
+            ? hoverNode.x
+            : makerCursor
+              ? Math.max(24, Math.min(396, makerCursor.x))
+              : 0;
+          const connectEndY = hoverNode
+            ? hoverNode.y
+            : makerCursor
+              ? Math.max(26, Math.min(230, makerCursor.y))
+              : 0;
+          const groundHighlight =
+            makerOpen &&
+            (makerTool === 'add-ground' ||
+              (makerTool === 'add-edge' && makerCursor !== null && makerCursor.y >= 214));
+
+          return (
         <svg
           viewBox="0 0 420 265"
           onClick={handleSvgClickMaker}
-          className={`w-full max-h-[340px] select-none ${makerOpen ? 'cursor-crosshair' : ''}`}
+          onMouseMove={(evt) => {
+            if (!makerOpen) return;
+            setMakerCursor(svgCoords(evt));
+          }}
+          onMouseLeave={() => {
+            setMakerCursor(null);
+            setHoverNodeId(null);
+          }}
+          className={`w-full max-h-[340px] select-none ${
+            makerOpen
+              ? makerTool === 'del-edge' || makerTool === 'connect'
+                ? 'cursor-pointer'
+                : 'cursor-crosshair'
+              : ''
+          }`}
         >
           {/* Ground line */}
           <line
@@ -921,13 +1151,15 @@ export function HackenbushEngine({
             y1={230}
             x2={400}
             y2={230}
-            stroke="var(--ink)"
-            strokeWidth={4}
+            stroke={groundHighlight ? '#f59e0b' : 'var(--ink)'}
+            strokeWidth={groundHighlight ? 6 : 4}
             strokeLinecap="round"
-            opacity={0.45}
+            opacity={groundHighlight ? 0.8 : 0.45}
           />
           <text x={24} y={248} className="fill-[var(--ink-muted)] text-[10px] font-mono">
-            GROUND (disconnected edges fall!)
+            {makerOpen && makerTool === 'add-edge'
+              ? 'GROUND (click here to select or add a ground start vertex)'
+              : 'GROUND (disconnected edges fall!)'}
           </text>
 
           {/* Edges */}
@@ -1018,23 +1250,116 @@ export function HackenbushEngine({
             );
           })}
 
+          {/* Live Builder Preview Edge */}
+          {showAddEdgePreview && activeAnchor && (
+            <g className="pointer-events-none">
+              <line
+                x1={activeAnchor.x}
+                y1={activeAnchor.y}
+                x2={skyX}
+                y2={skyY}
+                stroke={previewColor}
+                strokeWidth={3.5}
+                strokeDasharray="6 4"
+                strokeLinecap="round"
+                opacity={0.65}
+              />
+              <circle
+                cx={skyX}
+                cy={skyY}
+                r={4.5}
+                fill="var(--surface)"
+                stroke={previewColor}
+                strokeWidth={2}
+                opacity={0.8}
+              />
+            </g>
+          )}
+          {showConnectPreview && pendingNode && (
+            <line
+              x1={pendingNode.x}
+              y1={pendingNode.y}
+              x2={connectEndX}
+              y2={connectEndY}
+              stroke={previewColor}
+              strokeWidth={3.5}
+              strokeDasharray="6 4"
+              strokeLinecap="round"
+              opacity={0.7}
+              className="pointer-events-none"
+            />
+          )}
+
           {/* Nodes */}
           {nodes.map((n) => {
             const hasActiveEdge = edges.some((e) => e.u === n.id || e.v === n.id);
             if (!makerOpen && !n.grounded && !hasActiveEdge) return null;
             const isSel = makerOpen && pendingNodeId === n.id;
+            const isHover = makerOpen && hoverNodeId === n.id && !isSel;
+            const isVertexSelectable = makerOpen && (makerTool === 'add-edge' || makerTool === 'connect');
             return (
-              <circle
+              <g
                 key={n.id}
-                cx={n.x}
-                cy={n.y}
-                r={isSel ? 7 : n.grounded ? 5.5 : 4.5}
-                fill={isSel ? '#f59e0b' : n.grounded ? 'var(--ink)' : 'var(--surface)'}
-                stroke={isSel ? '#b45309' : 'var(--ink)'}
-                strokeWidth={2}
                 onClick={(evt) => handleNodeClickMaker(n, evt)}
-                className={makerOpen ? 'cursor-pointer' : undefined}
-              />
+                onMouseEnter={() => makerOpen && setHoverNodeId(n.id)}
+                onMouseLeave={() => setHoverNodeId((cur) => (cur === n.id ? null : cur))}
+                className={isVertexSelectable ? 'cursor-pointer' : undefined}
+              >
+                {makerOpen && (
+                  <title>
+                    {isSel
+                      ? 'Active starting vertex'
+                      : makerTool === 'connect'
+                        ? pendingNodeId
+                          ? 'Click to connect to this vertex'
+                          : 'Click to choose starting vertex'
+                        : 'Click to start new edge from this vertex'}
+                  </title>
+                )}
+                {makerOpen && <circle cx={n.x} cy={n.y} r={14} fill="transparent" />}
+                {isHover && isVertexSelectable && (
+                  <circle
+                    cx={n.x}
+                    cy={n.y}
+                    r={10}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth={1.75}
+                    strokeDasharray="3 2"
+                    opacity={0.85}
+                    className="pointer-events-none"
+                  />
+                )}
+                {isSel && (
+                  <>
+                    <circle
+                      cx={n.x}
+                      cy={n.y}
+                      r={11}
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth={2.5}
+                      className="pointer-events-none"
+                    />
+                    <text
+                      x={n.x}
+                      y={n.grounded ? n.y + 18 : n.y - 14}
+                      textAnchor="middle"
+                      className="fill-amber-600 dark:fill-amber-400 text-[9px] font-mono font-bold pointer-events-none"
+                    >
+                      START
+                    </text>
+                  </>
+                )}
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={isSel ? 7 : n.grounded ? 5.5 : 4.5}
+                  fill={isSel ? '#f59e0b' : n.grounded ? 'var(--ink)' : 'var(--surface)'}
+                  stroke={isSel ? '#b45309' : 'var(--ink)'}
+                  strokeWidth={2}
+                />
+              </g>
             );
           })}
 
@@ -1097,10 +1422,21 @@ export function HackenbushEngine({
             );
           })}
         </svg>
+          );
+        })()}
         <div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap justify-between gap-2 pt-1">
           <span>
-            Click any highlighted edge of your color to chop it.
-            {isChildish ? ' (Childish rule: no floating pieces allowed!)' : ''}
+            {makerOpen
+              ? makerTool === 'del-edge'
+                ? 'Builder: click any edge to remove it (Use Undo / Ctrl+Z to step back).'
+                : makerTool === 'connect'
+                  ? 'Builder: click two vertices to connect them (Esc clears start; Undo / Ctrl+Z steps back).'
+                  : makerTool === 'add-ground'
+                    ? 'Builder: click the bottom ground line to place a new ground vertex.'
+                    : 'Builder: click any vertex or the ground line to set START, then click empty canvas to grow an edge.'
+              : `Click any highlighted edge of your color to chop it.${
+                  isChildish ? ' (Childish rule: no floating pieces allowed!)' : ''
+                }`}
           </span>
           {hoverEdgeId && doomedOnHover.size > 1 && (
             <span className="text-amber-600 dark:text-amber-400 font-medium">

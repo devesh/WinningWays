@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 const SIZE_PRESETS = [
   { id: '2x2', label: '2×2 Boxes', n: 2 },
@@ -128,6 +130,11 @@ export function DotsAndBoxesEngine({
     setHEdges(nh);
     setVEdges(nv);
     setBoxes(nb);
+    const actor = byUser ? 'user' : 'ai';
+    playSound('line', { actor });
+    if (scored > 0) {
+      playSound('box', { actor, count: scored, delayMs: 45 });
+    }
     setDrawnEdges((prev) => {
       const nextSet = new Set(prev);
       nextSet.add(`${kind}-${r}-${c}`);
@@ -289,6 +296,53 @@ export function DotsAndBoxesEngine({
     initBoard(rCount, cCount, nh, nv);
   };
 
+  const makerUndo = useMakerUndo<{
+    boxRows: number;
+    boxCols: number;
+    hEdges: Array<Array<'L' | 'R' | null>>;
+    vEdges: Array<Array<'L' | 'R' | null>>;
+    customStart: {
+      rows: number;
+      cols: number;
+      hEdges: Array<Array<'L' | 'R' | null>>;
+      vEdges: Array<Array<'L' | 'R' | null>>;
+    } | null;
+  }>({
+    active: makerOpen,
+    resetKey: game.id,
+    snapshotKey: makerOpen ? JSON.stringify({ boxRows, boxCols, hEdges, vEdges }) : '',
+    getSnapshot: () => ({
+      boxRows,
+      boxCols,
+      hEdges: hEdges.map((rw) => [...rw]),
+      vEdges: vEdges.map((rw) => [...rw]),
+      customStart: customStartRef.current
+        ? {
+            rows: customStartRef.current.rows,
+            cols: customStartRef.current.cols,
+            hEdges: customStartRef.current.hEdges.map((rw) => [...rw]),
+            vEdges: customStartRef.current.vEdges.map((rw) => [...rw]),
+          }
+        : null,
+    }),
+    applySnapshot: (snap) => {
+      customStartRef.current = snap.customStart
+        ? {
+            rows: snap.customStart.rows,
+            cols: snap.customStart.cols,
+            hEdges: snap.customStart.hEdges.map((rw) => [...rw]),
+            vEdges: snap.customStart.vEdges.map((rw) => [...rw]),
+          }
+        : null;
+      initBoard(
+        snap.boxRows,
+        snap.boxCols,
+        snap.hEdges.map((rw) => [...rw]),
+        snap.vEdges.map((rw) => [...rw])
+      );
+    },
+  });
+
   return (
     <div className="panel-card p-4 sm:p-5 space-y-4">
       <EngineToolbar
@@ -336,6 +390,8 @@ export function DotsAndBoxesEngine({
         <GameMakerPanel
           title="Grid & Opening Edges Builder"
           hint="Resize rows/columns (2–6), pre-fill safe non-capturing edges randomly, or click any edge below to toggle it."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const nh = Array.from({ length: boxRows + 1 }, () => Array<'L' | 'R' | null>(boxCols).fill(null));
             const nv = Array.from({ length: boxRows }, () => Array<'L' | 'R' | null>(boxCols + 1).fill(null));

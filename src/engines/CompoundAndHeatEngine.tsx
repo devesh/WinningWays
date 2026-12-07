@@ -13,6 +13,8 @@ import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { ThermographSvg } from '../components/ThermographSvg';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 
@@ -168,6 +170,72 @@ export function CompoundAndHeatEngine({
     resetAll(false);
   }, [game.id, tutorialPreset]);
 
+  const makerUndo = useMakerUndo<{
+    boardSize: number;
+    queen: { r: number; c: number };
+    khBoardSize: number;
+    horses: Array<{ r: number; c: number }>;
+    compExprs: string[];
+    customStart: {
+      boardSize?: number;
+      queen?: { r: number; c: number };
+      khBoardSize?: number;
+      horses?: Array<{ r: number; c: number }>;
+      exprs?: string[];
+    } | null;
+  }>({
+    active: makerOpen,
+    resetKey: `${game.id}:${variant}`,
+    snapshotKey: makerOpen
+      ? variant === 'wythoff'
+        ? `${boardSize}:${queen.r},${queen.c}`
+        : variant === 'kings-horses'
+          ? `${khBoardSize}:${JSON.stringify(horses)}`
+          : JSON.stringify(compExprs)
+      : '',
+    getSnapshot: () => ({
+      boardSize,
+      queen: { ...queen },
+      khBoardSize,
+      horses: horses.map((h) => ({ ...h })),
+      compExprs: [...compExprs],
+      customStart: customStartRef.current
+        ? {
+            boardSize: customStartRef.current.boardSize,
+            queen: customStartRef.current.queen ? { ...customStartRef.current.queen } : undefined,
+            khBoardSize: customStartRef.current.khBoardSize,
+            horses: customStartRef.current.horses?.map((h) => ({ ...h })),
+            exprs: customStartRef.current.exprs ? [...customStartRef.current.exprs] : undefined,
+          }
+        : null,
+    }),
+    applySnapshot: (snap) => {
+      setBoardSize(snap.boardSize);
+      setQueen({ ...snap.queen });
+      setKhBoardSize(snap.khBoardSize);
+      setHorses(snap.horses.map((h) => ({ ...h })));
+      setCompExprs([...snap.compExprs]);
+      setPendingTargets({});
+      setSelectedUnion({});
+      setPrevQueen(null);
+      setPrevHorses([]);
+      setMovedHorseSquares(new Set());
+      setAnimHotIndices([]);
+      setExprError('');
+      setTurn('L');
+      setWinner(null);
+      customStartRef.current = snap.customStart
+        ? {
+            boardSize: snap.customStart.boardSize,
+            queen: snap.customStart.queen ? { ...snap.customStart.queen } : undefined,
+            khBoardSize: snap.customStart.khBoardSize,
+            horses: snap.customStart.horses?.map((h) => ({ ...h })),
+            exprs: snap.customStart.exprs ? [...snap.customStart.exprs] : undefined,
+          }
+        : null;
+    },
+  });
+
   // --- Wythoff move ---
   const isWythoffMove = (nr: number, nc: number) => {
     if (nr === queen.r && nc === queen.c) return false;
@@ -184,6 +252,7 @@ export function CompoundAndHeatEngine({
     setQueenSeq((s) => s + 1);
     animTimerRef.current = window.setTimeout(() => setPrevQueen(null), 420);
     setQueen({ r: nr, c: nc });
+    playSound('slide', { actor: byUser ? 'user' : 'ai' });
     if (nr === 0 && nc === 0) {
       setWinner(`Player ${turn === 'L' ? 1 : 2} wins at (0, 0)!`);
     } else {
@@ -235,6 +304,7 @@ export function CompoundAndHeatEngine({
     }, 420);
     setHorses(nxt);
     setPendingTargets({});
+    playSound('step', { actor: byUser ? 'user' : 'ai', count: Object.keys(targets).length });
     const canContinue =
       joinRule === 'join'
         ? nxt.every((h) => knightTargets(h).length > 0)
@@ -295,6 +365,7 @@ export function CompoundAndHeatEngine({
     const nxt = [...compExprs];
     nxt[cIdx] = formatGame(opt);
     setCompExprs(nxt);
+    playSound('switch', { actor: byUser ? 'user' : 'ai', pitch: turn === 'L' ? 1.08 : 0.93 });
     const nextTurn = turn === 'L' ? 'R' : 'L';
     // Check if nextTurn has any move in any component
     const nextParsed = nxt.map((e) => {
@@ -442,6 +513,8 @@ export function CompoundAndHeatEngine({
         <GameMakerPanel
           title="Wythoff's Nim Board Builder"
           hint="Resize the grid and click any square below to position the starting Queen, or randomize."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const nr = 1 + Math.floor(Math.random() * (boardSize - 1));
             const nc = 1 + Math.floor(Math.random() * (boardSize - 1));
@@ -477,6 +550,8 @@ export function CompoundAndHeatEngine({
         <GameMakerPanel
           title="King's Horses Builder"
           hint="Click squares on the board below to toggle horses (minimum 1), resize board, or randomize."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const count = Math.max(1, Math.min(5, khHorseGoal));
             const nextH: Array<{ r: number; c: number }> = [];
@@ -533,6 +608,8 @@ export function CompoundAndHeatEngine({
         <GameMakerPanel
           title="Surreal Components Builder"
           hint="Add/remove CGT switch or number expressions (1–5 components) or randomize a sum."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const count = 2 + Math.floor(Math.random() * 3);
             const bank = ['{3 | -3}', '{2 | -1}', '{4 | 0}', '{1 | -2}', '1/2', '*', '{* | -1}', '{{3 | 0} | -2}'];
@@ -869,6 +946,7 @@ export function CompoundAndHeatEngine({
                   setCompExprs(nxt);
                   setSelectedUnion({});
                   setTurn((t) => (t === 'L' ? 'R' : 'L'));
+                  playSound('switch', { actor: 'user', count: changed.length });
                   if (onMoveMade) onMoveMade({ action: 'union-move', valid: true, isOptimal: true });
                 }}
                 className="btn-primary text-xs px-4 py-1.5"

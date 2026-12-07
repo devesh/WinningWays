@@ -11,6 +11,8 @@ import {
 } from '../math/impartial';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 const SUB_SETS = [
   { id: '123', label: 'Take {1, 2, 3}', set: [1, 2, 3] },
@@ -159,6 +161,52 @@ export function TakeAndBreakEngine({
     resetGame(tutorialPreset?.heaps as number[] | undefined, 3);
   }, [game.id, tutorialPreset]);
 
+  const makerUndo = useMakerUndo<{
+    heaps: number[];
+    octalCode: string;
+    subSet: number[];
+    mooreK: number;
+    dimMode: 'dim' | 'prim';
+    rimsRaylesMode: 'rims' | 'rayles';
+    makerPocket: number;
+    customStart: number[] | null;
+  }>({
+    active: makerOpen,
+    resetKey: game.id,
+    snapshotKey: makerOpen
+      ? JSON.stringify({
+          heaps,
+          octalCode,
+          subSet,
+          mooreK,
+          dimMode,
+          rimsRaylesMode,
+          makerPocket,
+        })
+      : '',
+    getSnapshot: () => ({
+      heaps: [...heaps],
+      octalCode,
+      subSet: [...subSet],
+      mooreK,
+      dimMode,
+      rimsRaylesMode,
+      makerPocket,
+      customStart: customStartRef.current ? [...customStartRef.current] : null,
+    }),
+    applySnapshot: (snap) => {
+      customStartRef.current = snap.customStart ? [...snap.customStart] : null;
+      setOctalCode(snap.octalCode);
+      setOctalInput(snap.octalCode);
+      setSubSet([...snap.subSet]);
+      setMooreK(snap.mooreK);
+      setDimMode(snap.dimMode);
+      setRimsRaylesMode(snap.rimsRaylesMode);
+      setMakerPocket(snap.makerPocket);
+      resetGame(snap.heaps, snap.makerPocket);
+    },
+  });
+
   // Grundy table for current variant
   const grundyTable = useMemo(() => {
     const maxN = Math.max(20, ...heaps, 16);
@@ -256,6 +304,13 @@ export function TakeAndBreakEngine({
 
     setHeaps(cleaned.length > 0 ? cleaned : [0]);
     setHistory((h) => [...h, `P${turn === 'L' ? 1 : 2}: ${desc}`]);
+
+    const actor = byUser ? 'user' : 'ai';
+    if (isSplit || isPinRow || (variant === 'rims-rayles' && rimsRaylesMode === 'rayles')) {
+      playSound('split', { actor });
+    } else {
+      playSound('take', { actor, pitch: newVal > oldVal ? 1.18 : 1.0 });
+    }
 
     const emptyNow = cleaned.length === 0;
     // Also check if no legal moves exist (e.g. Grundy heap <= 2 or Dawson's heap <= 1)
@@ -556,6 +611,8 @@ export function TakeAndBreakEngine({
         <GameMakerPanel
           title={isPinRow ? 'Pin Row & Rules Builder' : 'Heap & Rule Builder'}
           hint="Configure heap counts, individual sizes, and game parameters manually or randomize a fresh position."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const count = Math.max(1, Math.min(8, makerHeapCount));
             const minH = variant === 'grundy' ? 3 : variant === 'dim-prim' ? 2 : 1;

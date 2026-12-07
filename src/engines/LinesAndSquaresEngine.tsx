@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 type Stone = 'L' | 'R' | null;
 
@@ -156,6 +158,108 @@ export function LinesAndSquaresEngine({
     return l > r ? 'R' : 'L';
   };
 
+  const makerUndo = useMakerUndo<{
+    mnkMode: '3x3' | '4x4' | 'qubic' | 'gomoku';
+    mnkBoard: Stone[];
+    qubicLayers: Stone[][];
+    hexSize: number;
+    hexBoard: Stone[][];
+    phutRows: number;
+    phutCols: number;
+    ball: { r: number; c: number };
+    men: string[];
+    turn: 'L' | 'R';
+    customStart: typeof customStartRef.current;
+  }>({
+    active: makerOpen,
+    resetKey: `${game.id}:${variant}`,
+    snapshotKey: makerOpen
+      ? variant === 'mnk'
+        ? JSON.stringify({ mnkMode, mnkBoard, qubicLayers, turn })
+        : variant === 'hex-bridgit'
+          ? JSON.stringify({ hexSize, hexBoard, turn })
+          : JSON.stringify({ phutRows, phutCols, ball, men: Array.from(men).sort() })
+      : '',
+    getSnapshot: () => ({
+      mnkMode,
+      mnkBoard: [...mnkBoard],
+      qubicLayers: qubicLayers.map((l) => [...l]),
+      hexSize,
+      hexBoard: hexBoard.map((r) => [...r]),
+      phutRows,
+      phutCols,
+      ball: { ...ball },
+      men: Array.from(men),
+      turn,
+      customStart:
+        customStartRef.current === null
+          ? null
+          : customStartRef.current.kind === 'mnk'
+            ? {
+                kind: 'mnk',
+                mode: customStartRef.current.mode,
+                board: [...customStartRef.current.board],
+                layers: customStartRef.current.layers.map((l) => [...l]),
+                nextTurn: customStartRef.current.nextTurn,
+              }
+            : customStartRef.current.kind === 'hex'
+              ? {
+                  kind: 'hex',
+                  size: customStartRef.current.size,
+                  board: customStartRef.current.board.map((r) => [...r]),
+                  nextTurn: customStartRef.current.nextTurn,
+                }
+              : {
+                  kind: 'phut',
+                  rows: customStartRef.current.rows,
+                  cols: customStartRef.current.cols,
+                  ball: { ...customStartRef.current.ball },
+                  men: [...customStartRef.current.men],
+                },
+    }),
+    applySnapshot: (snap) => {
+      clearAnims();
+      setWinner(null);
+      setJumping(false);
+      setPhutMode('place');
+      setMnkMode(snap.mnkMode);
+      setMnkBoard([...snap.mnkBoard]);
+      setQubicLayers(snap.qubicLayers.map((l) => [...l]));
+      setHexSize(snap.hexSize);
+      setHexBoard(snap.hexBoard.map((r) => [...r]));
+      setPhutRows(snap.phutRows);
+      setPhutCols(snap.phutCols);
+      setBall({ ...snap.ball });
+      setMen(new Set(snap.men));
+      setTurn(snap.turn);
+      customStartRef.current =
+        snap.customStart === null
+          ? null
+          : snap.customStart.kind === 'mnk'
+            ? {
+                kind: 'mnk',
+                mode: snap.customStart.mode,
+                board: [...snap.customStart.board],
+                layers: snap.customStart.layers.map((l) => [...l]),
+                nextTurn: snap.customStart.nextTurn,
+              }
+            : snap.customStart.kind === 'hex'
+              ? {
+                  kind: 'hex',
+                  size: snap.customStart.size,
+                  board: snap.customStart.board.map((r) => [...r]),
+                  nextTurn: snap.customStart.nextTurn,
+                }
+              : {
+                  kind: 'phut',
+                  rows: snap.customStart.rows,
+                  cols: snap.customStart.cols,
+                  ball: { ...snap.customStart.ball },
+                  men: [...snap.customStart.men],
+                };
+    },
+  });
+
   const initVariant = (modeOverride?: '3x3' | '4x4' | 'qubic' | 'gomoku', useCustom = true) => {
     clearAnims();
     const cust = useCustom ? customStartRef.current : null;
@@ -218,6 +322,7 @@ export function LinesAndSquaresEngine({
       setLastMnk({ idx, layer, seq: moveSeqRef.current });
       const nxt = qubicLayers.map((l, li) => (li === layer ? l.map((v, i) => (i === idx ? turn : v)) : l));
       setQubicLayers(nxt);
+      playSound('stone', { actor: byUser ? 'user' : 'ai', pitch: turn === 'L' ? 1.06 : 0.92 });
       // Check 3-in-a-row in any layer or vertical/space diagonal
       const winL = nxt.some((l) => checkLineWin(l, 3, 3) === turn);
       let spaceWin = false;
@@ -240,6 +345,7 @@ export function LinesAndSquaresEngine({
       const nxt = [...mnkBoard];
       nxt[idx] = turn;
       setMnkBoard(nxt);
+      playSound('stone', { actor: byUser ? 'user' : 'ai', pitch: turn === 'L' ? 1.06 : 0.92 });
       const w = checkLineWin(nxt, n, k);
       if (w) setWinner(`Player ${w === 'L' ? '1 (X)' : '2 (O)'} wins!`);
       else if (nxt.every((x) => x !== null)) setWinner('Draw (pairing strategy succeeded)!');
@@ -255,6 +361,7 @@ export function LinesAndSquaresEngine({
     setLastHex({ r, c, seq: moveSeqRef.current });
     const nxt = hexBoard.map((row, ri) => (ri === r ? row.map((v, ci) => (ci === c ? turn : v)) : row));
     setHexBoard(nxt);
+    playSound('stone', { actor: byUser ? 'user' : 'ai', pitch: turn === 'L' ? 1.06 : 0.92 });
     if (checkHexWin(nxt, hexSize, turn)) {
       setWinner(`${turn === 'L' ? 'Left (Blue West↔East)' : 'Right (Red North↔South)'} connects and wins!`);
     } else {
@@ -302,6 +409,11 @@ export function LinesAndSquaresEngine({
     setBall({ r: tgt.r, c: tgt.c });
     setMen(nextMen);
     setJumping(true);
+    playSound('ball-jump', {
+      actor: byUser ? 'user' : 'ai',
+      count: tgt.jumped.length,
+      pitch: 0.95 + Math.min(tgt.jumped.length, 4) * 0.08,
+    });
     if (tgt.r === 0) setWinner('Left (Blue) kicks across Goal Line 0 and WINS!');
     else if (tgt.r === phutRows - 1) setWinner(`Right (Red) kicks across Goal Line ${phutRows - 1} and WINS!`);
     if (byUser && onMoveMade) onMoveMade({ action: 'jump', valid: true, isOptimal: true });
@@ -349,6 +461,7 @@ export function LinesAndSquaresEngine({
             const nxt = new Set(men);
             nxt.add(key);
             setMen(nxt);
+            playSound('stone', { actor: 'ai' });
           }
           setTurn('L');
         }
@@ -386,6 +499,7 @@ export function LinesAndSquaresEngine({
           nxt.add(`${pr},${pc}`);
           setMen(nxt);
           setTurn('R');
+          playSound('stone');
           if (onMoveMade) onMoveMade({ action: 'place-man', valid: true, isOptimal: true });
         }
       }
@@ -446,6 +560,8 @@ export function LinesAndSquaresEngine({
 
       {makerOpen && (
         <GameMakerPanel
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           title={
             variant === 'mnk'
               ? 'MNK / Qubic Position Builder'
@@ -1035,6 +1151,7 @@ export function LinesAndSquaresEngine({
                         nxt.add(`${r},${c}`);
                         setMen(nxt);
                         setTurn((t) => (t === 'L' ? 'R' : 'L'));
+                        playSound('stone');
                         if (onMoveMade) onMoveMade({ action: 'place-man', valid: true, isOptimal: true });
                       }
                     }}

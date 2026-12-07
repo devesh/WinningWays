@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, SkipForward, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { GameEngineProps } from '../types/game';
 import { GameMakerPanel } from '../components/GameMakerPanel';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 const COLS = 64;
 const ROWS = 42;
@@ -123,7 +125,30 @@ export function GameOfLifeEngine({
     }
   }, [tutorialPreset]);
 
+  const makerUndo = useMakerUndo<{
+    grid: Uint8Array;
+    generation: number;
+    activePatternId: string;
+  }>({
+    active: makerOpen,
+    resetKey: 'life',
+    snapshotKey: makerOpen ? Array.from(grid).join('') : '',
+    getSnapshot: () => ({
+      grid: new Uint8Array(grid),
+      generation,
+      activePatternId,
+    }),
+    applySnapshot: (snap) => {
+      clearVisualRef.current = true;
+      setRunning(false);
+      setGrid(new Uint8Array(snap.grid));
+      setGeneration(snap.generation);
+      setActivePatternId(snap.activePatternId);
+    },
+  });
+
   const stepGrid = () => {
+    playSound('life-tick');
     setGrid((prev) => {
       const nxt = new Uint8Array(ROWS * COLS);
       for (let r = 0; r < ROWS; r++) {
@@ -245,6 +270,8 @@ export function GameOfLifeEngine({
     const c = Math.floor(((e.clientX - rect.left) * scaleX) / CELL);
     const r = Math.floor(((e.clientY - rect.top) * scaleY) / CELL);
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+    const willLive = grid[r * COLS + c] === 0;
+    playSound('life-tick', { pitch: willLive ? 1.25 : 0.82 });
     setGrid((prev) => {
       const nxt = new Uint8Array(prev);
       nxt[r * COLS + c] = nxt[r * COLS + c] ? 0 : 1;
@@ -271,7 +298,10 @@ export function GameOfLifeEngine({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setRunning((r) => !r)}
+            onClick={() => {
+              playSound('select');
+              setRunning((r) => !r);
+            }}
             className="btn-primary text-xs px-3 py-1.5 inline-flex items-center gap-1"
           >
             {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -289,7 +319,10 @@ export function GameOfLifeEngine({
           </button>
           <button
             type="button"
-            onClick={() => setToroidal((t) => !t)}
+            onClick={() => {
+              playSound('select');
+              setToroidal((t) => !t);
+            }}
             className="btn-secondary text-xs px-2.5 py-1.5"
           >
             {toroidal ? 'Wrap: Toroidal' : 'Wrap: Bounded'}
@@ -297,6 +330,7 @@ export function GameOfLifeEngine({
           <button
             type="button"
             onClick={() => {
+              playSound('reset');
               clearVisualRef.current = true;
               setRunning(false);
               setGeneration(0);
@@ -325,7 +359,10 @@ export function GameOfLifeEngine({
         <GameMakerPanel
           title="Life Position Maker"
           hint="Draw on the grid, stamp a library pattern, or roll a random soup."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
+            playSound('reset');
             clearVisualRef.current = true;
             setRunning(false);
             setGeneration(0);
@@ -336,6 +373,7 @@ export function GameOfLifeEngine({
             setGrid(next);
           }}
           onClear={() => {
+            playSound('reset');
             clearVisualRef.current = true;
             setRunning(false);
             setGeneration(0);
@@ -369,7 +407,10 @@ export function GameOfLifeEngine({
           <button
             key={p.id}
             type="button"
-            onClick={() => loadPattern(p.id)}
+            onClick={() => {
+              playSound('select');
+              loadPattern(p.id);
+            }}
             className={`text-xs px-2.5 py-1 rounded border ${
               activePatternId === p.id
                 ? 'bg-[var(--left)] text-white border-transparent'

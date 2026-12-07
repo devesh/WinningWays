@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Bot, RotateCcw, SlidersHorizontal, Undo2, Users } from 'lucide-react';
+import { classifyOutcome, playSound } from '../audio/soundEngine';
 
 interface EngineToolbarProps {
   turnLabel: string;
@@ -38,6 +39,15 @@ export function EngineToolbar({
   onSelectPreset,
   extraControls,
 }: EngineToolbarProps) {
+  const prevWinnerRef = useRef<string | null | undefined>(winnerText);
+
+  useEffect(() => {
+    if (!prevWinnerRef.current && winnerText) {
+      playSound(classifyOutcome(winnerText, vsAI), { delayMs: 110 });
+    }
+    prevWinnerRef.current = winnerText;
+  }, [winnerText, vsAI]);
+
   return (
     <div className="space-y-3 border-b border-[var(--border)] pb-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -58,7 +68,10 @@ export function EngineToolbar({
           {aiAvailable && onToggleAI && (
             <button
               type="button"
-              onClick={onToggleAI}
+              onClick={() => {
+                playSound('select');
+                onToggleAI();
+              }}
               className="btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1"
             >
               {vsAI ? <Bot className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />}
@@ -68,7 +81,10 @@ export function EngineToolbar({
           {onUndo && (
             <button
               type="button"
-              onClick={onUndo}
+              onClick={() => {
+                playSound('undo');
+                onUndo();
+              }}
               disabled={!canUndo}
               className="btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1"
             >
@@ -77,7 +93,10 @@ export function EngineToolbar({
           )}
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => {
+              playSound('reset');
+              onReset();
+            }}
             className="btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset
@@ -109,7 +128,10 @@ export function EngineToolbar({
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => onSelectPreset(p.id)}
+                  onClick={() => {
+                    playSound('select');
+                    onSelectPreset(p.id);
+                  }}
                   className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
                     selectedPreset === p.id
                       ? 'bg-[var(--left)] text-white border-transparent'

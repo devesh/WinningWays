@@ -3,8 +3,11 @@ import { GameEngineProps } from '../types/game';
 import { computeFrobeniusState, findSylverWinningMove } from '../math/specialized';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 export function SylverCoinageEngine({
+  game,
   tutorialPreset,
   showAnalysis,
   onMoveMade,
@@ -55,6 +58,26 @@ export function SylverCoinageEngine({
     reset(false);
   }, [tutorialPreset]);
 
+  const makerUndo = useMakerUndo<{
+    coins: number[];
+    customStart: number[] | null;
+  }>({
+    active: makerOpen,
+    resetKey: game.id,
+    snapshotKey: makerOpen ? coins.join(',') : '',
+    getSnapshot: () => ({
+      coins: [...coins],
+      customStart: customStartRef.current ? [...customStartRef.current] : null,
+    }),
+    applySnapshot: (snap) => {
+      clearAnim();
+      setCoins([...snap.coins]);
+      setTurn('L');
+      setWinner(null);
+      customStartRef.current = snap.customStart ? [...snap.customStart] : null;
+    },
+  });
+
   const frob = useMemo(() => computeFrobeniusState(coins, Math.max(limit, 80)), [coins, limit]);
 
   const mintCoin = (n: number, byUser: boolean) => {
@@ -79,10 +102,16 @@ export function SylverCoinageEngine({
     }, 680);
 
     setCoins(nxt);
+    const actor = byUser ? 'user' : 'ai';
     if (n === 1) {
+      playSound('loony', { actor });
       // Naming 1 leaves only 0 unrepresentable -> immediate loss for the player who named 1!
       setWinner(`Player ${turn === 'L' ? 2 : 1} wins! (Player ${turn === 'L' ? 1 : 2} was forced to mint 1)`);
     } else {
+      playSound('mint', {
+        actor,
+        pitch: Math.max(0.75, Math.min(1.25, 1.24 - Math.min(n, 50) * 0.009)),
+      });
       setTurn((t) => (t === 'L' ? 'R' : 'L'));
     }
     if (byUser && onMoveMade) {
@@ -156,6 +185,8 @@ export function SylverCoinageEngine({
         <GameMakerPanel
           title="Sylver Coinage Opening Builder"
           hint="Click any coin ≥ 2 in the grid below to include/remove it directly, or randomize starting coins."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const count = Math.max(1, Math.min(4, seedCount));
             const pool = Array.from({ length: 13 }, (_, i) => i + 3).sort(() => Math.random() - 0.5);

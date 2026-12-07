@@ -7,6 +7,8 @@ import {
 } from '../math/specialized';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 type BoardType = 'english' | 'european' | 'mini';
 
@@ -297,6 +299,65 @@ export function PegSolitaireEngine({
     }
   };
 
+  const makerUndo = useMakerUndo<{
+    boardType: BoardType;
+    pegs: string[];
+    targetRow: number;
+    soldiers: string[];
+    customStart: CustomStart | null;
+  }>({
+    active: makerOpen,
+    resetKey: `${game.id}:${isSoldiers ? 'soldiers' : 'solitaire'}`,
+    snapshotKey: makerOpen
+      ? isSoldiers
+        ? `${targetRow}:${Array.from(soldiers).sort().join('|')}`
+        : `${boardType}:${Array.from(pegs).sort().join('|')}`
+      : '',
+    getSnapshot: () => ({
+      boardType,
+      pegs: Array.from(pegs),
+      targetRow,
+      soldiers: Array.from(soldiers),
+      customStart:
+        customStartRef.current === null
+          ? null
+          : customStartRef.current.mode === 'solitaire'
+            ? {
+                mode: 'solitaire',
+                boardType: customStartRef.current.boardType,
+                pegs: [...customStartRef.current.pegs],
+              }
+            : {
+                mode: 'soldiers',
+                targetRow: customStartRef.current.targetRow,
+                soldiers: [...customStartRef.current.soldiers],
+              },
+    }),
+    applySnapshot: (snap) => {
+      clearJumpAnim();
+      setBoardType(snap.boardType);
+      setPegs(new Set(snap.pegs));
+      setTargetRow(snap.targetRow);
+      setSoldiers(new Set(snap.soldiers));
+      setSelected(null);
+      setUndoStack([]);
+      customStartRef.current =
+        snap.customStart === null
+          ? null
+          : snap.customStart.mode === 'solitaire'
+            ? {
+                mode: 'solitaire',
+                boardType: snap.customStart.boardType,
+                pegs: [...snap.customStart.pegs],
+              }
+            : {
+                mode: 'soldiers',
+                targetRow: snap.customStart.targetRow,
+                soldiers: [...snap.customStart.soldiers],
+              };
+    },
+  });
+
   useEffect(() => {
     setMakerOpen(false);
     customStartRef.current = null;
@@ -374,6 +435,7 @@ export function PegSolitaireEngine({
     if (isSoldiers) setSoldiers(nxt);
     else setPegs(nxt);
     setSelected(null);
+    playSound('peg-jump');
 
     if (byUser && onMoveMade) {
       const won = isSoldiers ? tr >= targetRow : nxt.size === 1;
@@ -492,6 +554,8 @@ export function PegSolitaireEngine({
       {makerOpen && (
         <GameMakerPanel
           title={isSoldiers ? "Conway's Soldiers Position Maker" : 'Peg Solitaire Position Maker'}
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           hint={
             isSoldiers
               ? 'Place soldiers below the frontier line, then jump them up the board.'
@@ -613,6 +677,7 @@ export function PegSolitaireEngine({
                       if (jumpTgt && selected) {
                         performJump(selected.r, selected.c, r, c, jumpTgt.midR, jumpTgt.midC, true);
                       } else if (hasPeg) {
+                        playSound('select');
                         setSelected({ r, c });
                       } else {
                         setSelected(null);
@@ -716,6 +781,7 @@ export function PegSolitaireEngine({
                             if (jumpTgt && selected) {
                               performJump(selected.r, selected.c, r, c, jumpTgt.midR, jumpTgt.midC, true);
                             } else if (hasPeg) {
+                              playSound('select');
                               setSelected({ r, c });
                             } else {
                               setSelected(null);

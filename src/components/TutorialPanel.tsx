@@ -20,6 +20,7 @@ import { NumericEntry } from './NumericEntry';
 import { TextEntry } from './TextEntry';
 import { TutorialCheck } from './TutorialCheck';
 import { MathText } from './MathText';
+import { playSound } from '../audio/soundEngine';
 
 type SocraticPhase = 'inquiry' | 'followup' | 'retry' | 'solved' | 'explained' | 'consolidated';
 
@@ -107,12 +108,14 @@ export function TutorialPanel({
     if (curStep.socratic) {
       const acceptable = !curStep.requireOptimalMove || Boolean(lastMoveEvent.isOptimal);
       if (acceptable) {
+        playSound('correct', { delayMs: 110 });
         setTaskPassed(true);
         setWrongMoveNote(null);
         if (!curStep.socratic.options && !curStep.socratic.numeric && !curStep.socratic.text) {
           setPhase('solved');
         }
       } else if (curStep.requireOptimalMove) {
+        playSound('wrong', { delayMs: 110 });
         setWrongMoveNote(lastMoveEvent.summary ?? lastMoveEvent.action);
         if (phaseRef.current === 'inquiry') {
           setActiveFollowUp(curStep.socratic.followUp);
@@ -198,9 +201,11 @@ export function TutorialPanel({
   const handleMainOptionPick = (idx: number) => {
     if (!socratic || !canAnswerMainOption || eliminatedOptions.includes(idx)) return;
     if (idx === socratic.correctIndex) {
+      playSound('correct');
       setPhase('solved');
       return;
     }
+    playSound('wrong');
     setEliminatedOptions((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
     if (phase === 'inquiry') {
       const fu = socratic.followUpsByOption?.[idx] ?? socratic.followUp;
@@ -220,9 +225,11 @@ export function TutorialPanel({
       setTypedAttempts((prev) => [...prev, { value: trimmed, correct }]);
     }
     if (correct) {
+      playSound('correct');
       setPhase('solved');
       return;
     }
+    playSound('wrong');
     if (phase === 'inquiry') {
       setActiveFollowUp(socratic.followUp);
       setFollowUpPicked(null);
@@ -237,12 +244,14 @@ export function TutorialPanel({
     if (!socratic || !activeFollowUp || followUpPicked !== null) return;
     setFollowUpPicked(idx);
     if (idx === activeFollowUp.correctIndex) {
+      playSound('correct');
       setFollowUpBridge(activeFollowUp.correctFeedback);
       setPhase('retry');
       if (step.taskPrompt && !socratic.options && !socratic.numeric && !socratic.text) {
         resetBoardRef.current?.();
       }
     } else {
+      playSound('wrong');
       setPhase('explained');
     }
   };
@@ -657,6 +666,7 @@ export function TutorialPanel({
                 key={`${step.id}-quiz`}
                 numeric={step.quiz.numeric}
                 onResult={(ok) => {
+                  playSound(ok ? 'correct' : 'wrong');
                   if (ok) setQuizNumericSolved(true);
                 }}
               />
@@ -682,7 +692,10 @@ export function TutorialPanel({
                     <button
                       key={opt}
                       type="button"
-                      onClick={() => setSelectedQuizIdx(idx)}
+                      onClick={() => {
+                        playSound(idx === step.quiz!.correctIndex ? 'correct' : 'wrong');
+                        setSelectedQuizIdx(idx);
+                      }}
                       className={cls}
                     >
                       <MathText text={opt} />

@@ -11,6 +11,8 @@ import { MathNotation, OutcomeBadge } from '../components/MathNotation';
 import { ThermographSvg } from '../components/ThermographSvg';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 interface GraphPreset {
   id: string;
@@ -125,6 +127,60 @@ export function GraphColoringEngine({
     loadGraph(p, tutorialPreset?.colors as Array<'L' | 'R' | null> | undefined);
   }, [game.id, tutorialPreset]);
 
+  const makerUndo = useMakerUndo<{
+    graph: GraphPreset;
+    colors: Array<'L' | 'R' | null>;
+    customStart: { graph: GraphPreset; colors: Array<'L' | 'R' | null> } | null;
+  }>({
+    active: makerOpen,
+    resetKey: game.id,
+    snapshotKey: makerOpen
+      ? JSON.stringify({ nodes: preset.nodes, edges: preset.edges, colors })
+      : '',
+    getSnapshot: () => ({
+      graph: {
+        id: preset.id,
+        label: preset.label,
+        nodes: preset.nodes.map((n) => ({ ...n })),
+        edges: preset.edges.map(([u, v]) => [u, v] as [number, number]),
+      },
+      colors: [...colors],
+      customStart: customStartRef.current
+        ? {
+            graph: {
+              id: customStartRef.current.graph.id,
+              label: customStartRef.current.graph.label,
+              nodes: customStartRef.current.graph.nodes.map((n) => ({ ...n })),
+              edges: customStartRef.current.graph.edges.map(([u, v]) => [u, v] as [number, number]),
+            },
+            colors: [...customStartRef.current.colors],
+          }
+        : null,
+    }),
+    applySnapshot: (snap) => {
+      customStartRef.current = snap.customStart
+        ? {
+            graph: {
+              id: snap.customStart.graph.id,
+              label: snap.customStart.graph.label,
+              nodes: snap.customStart.graph.nodes.map((n) => ({ ...n })),
+              edges: snap.customStart.graph.edges.map(([u, v]) => [u, v] as [number, number]),
+            },
+            colors: [...snap.customStart.colors],
+          }
+        : null;
+      loadGraph(
+        {
+          id: snap.graph.id,
+          label: snap.graph.label,
+          nodes: snap.graph.nodes.map((n) => ({ ...n })),
+          edges: snap.graph.edges.map(([u, v]) => [u, v] as [number, number]),
+        },
+        [...snap.colors]
+      );
+    },
+  });
+
   const isLegalNode = (nodeId: number, player: 'L' | 'R', curColors: Array<'L' | 'R' | null>) => {
     if (curColors[nodeId] !== null) return false;
     const forbiddenNeighbor = isCol ? player : player === 'L' ? 'R' : 'L';
@@ -192,6 +248,7 @@ export function GraphColoringEngine({
     setHistory((h) => [...h, { colors, turn }]);
     setColors(next);
     setLastColored((prev) => ({ nodeId, color: turn, seq: (prev?.seq ?? 0) + 1 }));
+    playSound('color', { actor: byUser ? 'user' : 'ai', pitch: turn === 'L' ? 1.08 : 0.92 });
     const nextTurn = turn === 'L' ? 'R' : 'L';
     setTurn(nextTurn);
 
@@ -293,6 +350,8 @@ export function GraphColoringEngine({
       {makerOpen && (
         <GameMakerPanel
           title={`${isCol ? 'Col' : 'Snort'} Graph Builder`}
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           hint={
             makerTool === 'add-node'
               ? 'Click any empty space on the canvas to place a new node (max 14).'

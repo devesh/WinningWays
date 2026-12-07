@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
+import { playSound } from '../audio/soundEngine';
+import { useMakerUndo } from '../hooks/useMakerUndo';
 
 interface Coord {
   r: number;
@@ -188,6 +190,78 @@ export function TrappingAndHuntEngine({
     reset(false);
   }, [game.id, tutorialPreset]);
 
+  const cloneTrappingCustom = (
+    cs: typeof customStartRef.current
+  ): typeof customStartRef.current =>
+    cs === null
+      ? null
+      : {
+          ...cs,
+          piecePos: cs.piecePos ? { ...cs.piecePos } : undefined,
+          eaten: cs.eaten ? [...cs.eaten] : undefined,
+          fox: cs.fox ? { ...cs.fox } : undefined,
+          geese: cs.geese ? cs.geese.map((g) => ({ ...g })) : undefined,
+          hounds: cs.hounds ? [...cs.hounds] : undefined,
+        };
+
+  const makerUndo = useMakerUndo<{
+    qSize: number;
+    angelPower: number;
+    piecePos: Coord;
+    eaten: string[];
+    fgSize: 6 | 8;
+    fox: Coord;
+    geese: Coord[];
+    hhMidCols: 2 | 3 | 4;
+    hounds: number[];
+    hare: number;
+    customStart: typeof customStartRef.current;
+  }>({
+    active: makerOpen,
+    resetKey: `${game.id}:${variant}`,
+    snapshotKey: makerOpen
+      ? variant === 'quadraphage'
+        ? JSON.stringify({ qSize, angelPower, piecePos, eaten: Array.from(eaten).sort() })
+        : variant === 'fox-and-geese'
+          ? JSON.stringify({ fgSize, fox, geese })
+          : JSON.stringify({ hhMidCols, hounds, hare })
+      : '',
+    getSnapshot: () => ({
+      qSize,
+      angelPower,
+      piecePos: { ...piecePos },
+      eaten: Array.from(eaten),
+      fgSize,
+      fox: { ...fox },
+      geese: geese.map((g) => ({ ...g })),
+      hhMidCols,
+      hounds: [...hounds],
+      hare,
+      customStart: cloneTrappingCustom(customStartRef.current),
+    }),
+    applySnapshot: (snap) => {
+      clearAnims();
+      setQSize(snap.qSize);
+      setAngelPower(snap.angelPower);
+      setPiecePos({ ...snap.piecePos });
+      setEaten(new Set(snap.eaten));
+      setFgSize(snap.fgSize);
+      setFox({ ...snap.fox });
+      setGeese(snap.geese.map((g) => ({ ...g })));
+      setHhMidCols(snap.hhMidCols);
+      const brd = buildMilitaryBoard(snap.hhMidCols);
+      setHhNodes(brd.nodes);
+      setHhEdges(brd.edges);
+      setHounds([...snap.hounds]);
+      setHare(snap.hare);
+      setSelPiece(null);
+      setSelHound(null);
+      setTurn('L');
+      setWinner(null);
+      customStartRef.current = cloneTrappingCustom(snap.customStart);
+    },
+  });
+
   // --- Quadraphage moves ---
   const quadLegalMoves = useMemo(() => {
     if (variant !== 'quadraphage' || winner) return [];
@@ -217,6 +291,7 @@ export function TrappingAndHuntEngine({
     animTimerRef.current = window.setTimeout(() => setQuadMove(null), 420);
 
     if (turn === 'L') {
+      playSound('step', { actor: byUser ? 'user' : 'ai', pitch: 1.06 });
       setQuadMove({ kind: 'angel', from: { ...piecePos }, to: { r, c }, seq });
       setPiecePos({ r, c });
       if (r === 0 || r === qSize - 1 || c === 0 || c === qSize - 1) {
@@ -225,6 +300,7 @@ export function TrappingAndHuntEngine({
         setTurn('R');
       }
     } else {
+      playSound('crunch', { actor: byUser ? 'user' : 'ai' });
       setQuadMove({ kind: 'eat', to: { r, c }, seq });
       const nxt = new Set(eaten);
       nxt.add(`${r},${c}`);
@@ -330,6 +406,7 @@ export function TrappingAndHuntEngine({
             const nxtG = geese.map((g, idx) => (idx === i ? to : g));
             setGeese(nxtG);
             setTurn('L');
+            playSound('step', { actor: 'ai' });
             return;
           }
         }
@@ -350,6 +427,7 @@ export function TrappingAndHuntEngine({
         setHhMove({ from: hare, to: target, color: '#dc2626', seq });
         animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
         setHare(target);
+        playSound('hop', { actor: 'ai' });
         const minHoundCol = Math.min(...hounds.map((h) => hhNodes[h]?.col ?? 0));
         if ((hhNodes[target]?.col ?? 0) <= minHoundCol) {
           setWinner('Hare slipped past the Hounds — Hare wins!');
@@ -376,6 +454,7 @@ export function TrappingAndHuntEngine({
         animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
         setFox(to);
         setTurn('R');
+        playSound('step', { pitch: 1.08 });
         if (onMoveMade) onMoveMade({ action: 'move', valid: true, isOptimal: true });
       } else if (variant === 'hare-and-hounds') {
         for (let i = 0; i < hounds.length; i++) {
@@ -392,6 +471,7 @@ export function TrappingAndHuntEngine({
             nxt[i] = to;
             setHounds(nxt);
             setTurn('R');
+            playSound('step');
             if (onMoveMade) onMoveMade({ action: 'move', valid: true, isOptimal: true });
             break;
           }
@@ -448,6 +528,8 @@ export function TrappingAndHuntEngine({
         <GameMakerPanel
           title="Quadraphage / Angel Builder"
           hint="Resize the grid, set Angel power, choose a brush to place King or toggle eaten walls on the board, or randomize."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const center = { r: Math.floor(qSize / 2), c: Math.floor(qSize / 2) };
             const eatenSet = new Set<string>();
@@ -530,6 +612,8 @@ export function TrappingAndHuntEngine({
         <GameMakerPanel
           title="Fox & Geese Setup Builder"
           hint="Click dark squares below to position the Fox or toggle Geese, choose 6×6 or 8×8, or randomize."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const darks: Coord[] = [];
             for (let r = 0; r < fgSize; r++) {
@@ -601,6 +685,8 @@ export function TrappingAndHuntEngine({
         <GameMakerPanel
           title="Hare & Hounds Military Board Builder"
           hint="Resize middle columns, click nodes below to position the Hare or toggle Hounds (max 4), or randomize."
+          onUndo={makerUndo.undo}
+          canUndo={makerUndo.canUndo}
           onRandomize={() => {
             const brd = buildMilitaryBoard(hhMidCols);
             const leftNodes = brd.nodes.filter((n) => n.col <= 1).map((n) => n.id);
@@ -828,12 +914,15 @@ export function TrappingAndHuntEngine({
                         });
                         animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
                         setFox({ r, c });
+                        playSound('step', { pitch: 1.08 });
                         if (r === fgSize - 1) setWinner('Fox reached the back rank — Fox wins!');
                         else setTurn('R');
                         if (onMoveMade) onMoveMade({ action: 'fox-move', valid: true, isOptimal: true });
                       } else if (turn === 'R') {
-                        if (gIdx >= 0) setSelPiece(gIdx);
-                        else if (legalGoose && selPiece !== null) {
+                        if (gIdx >= 0) {
+                          playSound('select');
+                          setSelPiece(gIdx);
+                        } else if (legalGoose && selPiece !== null) {
                           const from = geese[selPiece];
                           moveSeqRef.current += 1;
                           const seq = moveSeqRef.current;
@@ -850,6 +939,7 @@ export function TrappingAndHuntEngine({
                           setGeese(nxt);
                           setSelPiece(null);
                           setTurn('L');
+                          playSound('step', { pitch: 0.94 });
                           if (onMoveMade) onMoveMade({ action: 'goose-move', valid: true, isOptimal: true });
                         }
                       }
@@ -970,8 +1060,10 @@ export function TrappingAndHuntEngine({
                     }
                     if (winner) return;
                     if (turn === 'L') {
-                      if (hIdx >= 0) setSelHound(hIdx);
-                      else if (canMoveHound && selHound !== null) {
+                      if (hIdx >= 0) {
+                        playSound('select');
+                        setSelHound(hIdx);
+                      } else if (canMoveHound && selHound !== null) {
                         const from = hounds[selHound];
                         moveSeqRef.current += 1;
                         const seq = moveSeqRef.current;
@@ -983,6 +1075,7 @@ export function TrappingAndHuntEngine({
                         setHounds(nxt);
                         setSelHound(null);
                         setTurn('R');
+                        playSound('step', { pitch: 0.96 });
                         if (onMoveMade) onMoveMade({ action: 'hound-move', valid: true, isOptimal: true });
                       }
                     } else if (canMoveHare) {
@@ -992,6 +1085,7 @@ export function TrappingAndHuntEngine({
                       setHhMove({ from: hare, to: n.id, color: '#dc2626', seq });
                       animTimerRef.current = window.setTimeout(() => setHhMove(null), 500);
                       setHare(n.id);
+                      playSound('hop', { pitch: 1.1 });
                       const minCol = Math.min(...hounds.map((h) => hhNodes[h]?.col ?? 0));
                       if ((hhNodes[n.id]?.col ?? 0) <= minCol) setWinner('Hare escaped past the Hounds!');
                       else setTurn('L');

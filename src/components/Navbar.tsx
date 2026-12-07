@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, FlaskConical, Moon, Sun } from 'lucide-react';
+import { BookOpen, FlaskConical, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useSound } from '../context/SoundContext';
 import { useProgress } from '../context/ProgressContext';
 import { CATALOG } from '../data/catalog';
 import { InstallAppButton } from './InstallAppButton';
@@ -9,6 +10,7 @@ import { SyncProgressButton } from './SyncProgressButton';
 
 export function Navbar() {
   const { dark, toggleTheme } = useTheme();
+  const { muted, toggleMuted } = useSound();
   const { progress } = useProgress();
   const location = useLocation();
 
@@ -102,6 +104,17 @@ export function Navbar() {
           <InstallAppButton />
 
           <ReportProblemButton />
+
+          <button
+            type="button"
+            onClick={toggleMuted}
+            className="p-2 rounded-md border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--ink)] hover:opacity-85 transition-opacity"
+            aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+            aria-pressed={!muted}
+            title={muted ? 'Sound effects off (click to unmute)' : 'Sound effects on (click to mute)'}
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
 
           <button
             type="button"
