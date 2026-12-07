@@ -8,7 +8,9 @@ import {
   SPINOUT_DIAL_SPACING,
   SpinoutView,
   spinoutDialNumber,
+  spinoutDialPath,
   spinoutDialX,
+  spinoutViewBoxWidth,
 } from './SpinoutView';
 
 const emptyGrid = () =>
@@ -85,7 +87,19 @@ describe('Spinout representation of Chinese Rings', () => {
     expect(SPINOUT_DIAL_SPACING).toBeGreaterThan(SPINOUT_DIAL_RADIUS);
   });
 
-  test('shows vertical/horizontal dials, interlocking shapes, and the free one', () => {
+  test('spinoutDialPath traces six same-radius interlocking arcs with exact intersection coordinates', () => {
+    const path = spinoutDialPath(SPINOUT_DIAL_RADIUS, SPINOUT_DIAL_SPACING);
+    expect(path).not.toContain('NaN');
+    const arcs = path.match(/A 28 28 0 0 [01]/g) ?? [];
+    expect(arcs.length).toBe(6);
+
+    const a = SPINOUT_DIAL_SPACING / 2;
+    const b = Number(Math.sqrt(SPINOUT_DIAL_RADIUS ** 2 - a ** 2).toFixed(3));
+    expect(path).toContain(`M -${a} -${b}`);
+    expect(path).toContain(`${b} ${a}`);
+  });
+
+  test('renders cream housing with bottom notch, red slider bar, charcoal dials, and +90deg rotation', () => {
     const html = renderToStaticMarkup(
       createElement(SpinoutView, {
         rings: [false, true, true],
@@ -96,10 +110,33 @@ describe('Spinout representation of Chinese Rings', () => {
     );
     expect(html).toContain('Dial 1 is horizontal');
     expect(html).toContain('Dial 2 is vertical');
+    expect(html).toContain('rotate(90deg)');
+    expect(html).toContain('rotate(0deg)');
+    expect(html).toContain('A 30 30 0 0 0');
+    expect(html).toContain('#dc2626');
+    expect(html).toContain('#f4f1e8');
     expect(html).toContain('FREE');
     expect(html).toContain('LOCKED');
-    expect(html).toContain('<mask');
-    expect(html).toContain('WINDOW');
+  });
+
+  test('keeps the sliding housing inside the viewBox for all ring counts 3..8', () => {
+    for (let n = 3; n <= 8; n++) {
+      const viewW = spinoutViewBoxWidth(n);
+      const firstX = spinoutDialX(0, n);
+      const lastX = spinoutDialX(n - 1, n);
+      expect(firstX - 96).toBeGreaterThanOrEqual(0);
+      expect(lastX + (n - 1) * SPINOUT_DIAL_SPACING + SPINOUT_DIAL_RADIUS + 18).toBeLessThanOrEqual(viewW);
+
+      const html = renderToStaticMarkup(
+        createElement(SpinoutView, {
+          rings: Array.from({ length: n }, (_, i) => i === 0),
+          canToggle: (idx: number) => idx === 0 || idx === 1,
+          onToggle: () => {},
+        })
+      );
+      expect(html).toContain(`viewBox="0 0 ${viewW} 202"`);
+      expect(html).toContain(`Dial ${n} is`);
+    }
   });
 
   test('announces the solved slide-out', () => {
