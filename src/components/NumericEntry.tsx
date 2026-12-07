@@ -4,7 +4,7 @@ import { NumericAnswer } from '../types/game';
 
 interface NumericEntryProps {
   numeric: NumericAnswer;
-  onResult?: (correct: boolean) => void;
+  onResult?: (correct: boolean, submitted: string) => void;
   disabled?: boolean;
 }
 
@@ -34,14 +34,15 @@ export function NumericEntry({ numeric, onResult, disabled = false }: NumericEnt
 
   const submit = () => {
     if (disabled) return;
-    const value = parseNumeric(raw);
+    const trimmed = raw.trim();
+    const value = parseNumeric(trimmed);
     if (value === null) {
       setStatus('invalid');
       return;
     }
     const ok = Math.abs(value - numeric.answer) <= (numeric.tolerance ?? 1e-9);
     setStatus(ok ? 'correct' : 'wrong');
-    onResult?.(ok);
+    onResult?.(ok, trimmed);
   };
 
   return (

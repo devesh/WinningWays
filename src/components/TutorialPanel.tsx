@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -9,6 +10,7 @@ import {
   RotateCcw,
   Sparkles,
   Wand2,
+  X,
 } from 'lucide-react';
 import { SocraticFollowUp, TutorialMoveEvent, TutorialStep } from '../types/game';
 import { GAME_BY_ID } from '../data/catalog';
@@ -63,6 +65,7 @@ export function TutorialPanel({
   const [followUpPicked, setFollowUpPicked] = useState<number | null>(null);
   const [followUpBridge, setFollowUpBridge] = useState<string | null>(null);
   const [wrongMoveNote, setWrongMoveNote] = useState<string | null>(null);
+  const [typedAttempts, setTypedAttempts] = useState<Array<{ value: string; correct: boolean }>>([]);
   const [consolidationNote, setConsolidationNote] = useState('');
   const [quizNumericSolved, setQuizNumericSolved] = useState(false);
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(() => new Set());
@@ -92,6 +95,7 @@ export function TutorialPanel({
     setFollowUpPicked(null);
     setFollowUpBridge(null);
     setWrongMoveNote(null);
+    setTypedAttempts([]);
     setConsolidationNote('');
     setQuizNumericSolved(false);
     onStepResolved?.(false);
@@ -209,8 +213,12 @@ export function TutorialPanel({
     }
   };
 
-  const handleTypedResult = (correct: boolean) => {
+  const handleTypedResult = (correct: boolean, submitted?: string) => {
     if (!socratic) return;
+    const trimmed = submitted?.trim();
+    if (trimmed) {
+      setTypedAttempts((prev) => [...prev, { value: trimmed, correct }]);
+    }
     if (correct) {
       setPhase('solved');
       return;
@@ -437,6 +445,31 @@ export function TutorialPanel({
               <p className="text-xs font-medium text-[var(--ink)] leading-relaxed"><MathText text={socratic.question} /></p>
             )}
 
+            {typedAttempts.length > 0 && (
+              <div className="space-y-1">
+                {typedAttempts.map((attempt, idx) => (
+                  <div
+                    key={`${idx}-${attempt.value}`}
+                    className={`rounded-md px-2.5 py-1.5 border text-xs flex items-center gap-1.5 ${
+                      attempt.correct
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-200 font-semibold'
+                        : 'bg-red-50 border-red-300 text-red-900 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200'
+                    }`}
+                  >
+                    {attempt.correct ? (
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <X className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>
+                      {attempt.correct ? 'Your answer: ' : 'Your previous answer: '}
+                      <code className="font-mono">{attempt.value}</code>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {followUpBridge && phase === 'retry' && (
               <div className="rounded-md p-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed space-y-1">
                 <div>
@@ -549,9 +582,18 @@ export function TutorialPanel({
               <div className="rounded-lg p-3 bg-amber-50 border border-amber-300 text-amber-950 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-200 text-xs leading-relaxed space-y-1">
                 {followUpPicked !== null &&
                   activeFollowUp &&
-                  followUpPicked !== activeFollowUp.correctIndex &&
-                  activeFollowUp.wrongFeedback && (
-                    <p className="italic opacity-90"><MathText text={activeFollowUp.wrongFeedback} /></p>
+                  followUpPicked !== activeFollowUp.correctIndex && (
+                    <div className="space-y-1">
+                      <p className="font-medium text-red-900 dark:text-red-200">
+                        Your follow-up answer:{' '}
+                        <MathText text={activeFollowUp.options[followUpPicked]} />
+                      </p>
+                      {activeFollowUp.wrongFeedback && (
+                        <p className="italic opacity-90">
+                          <MathText text={activeFollowUp.wrongFeedback} />
+                        </p>
+                      )}
+                    </div>
                   )}
                 <div className="font-semibold">Direct Explanation:</div>
                 <p><MathText text={socratic.directExplanation} /></p>

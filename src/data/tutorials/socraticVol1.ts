@@ -252,42 +252,9 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
       },
     },
     {
-      id: 'hb-notation',
-      title: '2. Writing a Position as `{ ℒ | ℛ }`',
-      body: 'Look at the single grounded Blue edge. Left can chop it, leaving the empty board. The empty board has no moves for either player, so it is called `0`. Right has nothing to chop at all.\n\nWe write a position as `{ ℒ | ℛ }`: `ℒ` lists the positions Left can move to and `ℛ` lists the positions Right can move to. An empty side means that player has no options. The empty board is therefore `0 = { | }`. On this board, Left’s only option is `0`, and Right’s side is empty.',
-      preset: HB_SINGLE_BLUE_PRESET,
-      socratic: {
-        question: 'Type this board in `{ ℒ | ℛ }` form.',
-        text: {
-          accepted: ['{0 | }', '{0|}'],
-          placeholder: '{ … | … }',
-          hint: 'Left’s only option is the empty board `0`. Right has no options, so that side is empty.',
-        },
-        correctExplanation:
-          '`{0 | }` records Left’s only option (`0`) and Right’s empty option list. It is not the zero game: `0` itself is `{ | }`, with no options for either player.',
-        followUp: {
-          prompt: 'What position is described by `{ | 0}`?',
-          options: [
-            'A single grounded Red edge',
-            'The empty board',
-            'A single grounded Blue edge',
-          ],
-          correctIndex: 0,
-          correctFeedback:
-            'Yes: the empty side is Left’s, so only Right has a move. That is the mirror of the Blue edge.',
-          wrongFeedback:
-            'Read the sides in order: the left side lists Left’s options and the right side lists Right’s.',
-        },
-        directExplanation:
-          'Here `ℒ = {0}` and `ℛ = ∅`, giving `{0 | }`. The mirror `{ | 0}` describes a Red edge. The zero game is `{ | }`, where both sides are empty.',
-        discoveredTakeaway:
-          '`{ ℒ | ℛ }` lists moves rather than values directly: `{ | } = 0`, `{0 | }` gives Left a move, and `{ | 0}` gives Right a move. Next, we turn positions into numeric values.',
-      },
-    },
-    {
       id: 'hb-value',
-      title: '3. What Is a Game’s Value?',
-      body: 'Every Hackenbush position has a numerical **value** measuring Left’s net advantage in free moves:\n• `0` means the game is balanced (`P-position`, second player wins — like `{ | }`, or one Blue edge plus one Red edge).\n• Positive numbers count net free moves for Left: `{0 | } = +1` (one Blue edge), two Blue edges = `+2`.\n• Negative numbers count net free moves for Right: `{ | 0} = −1` (one Red edge), two Red edges = `−2`.\n\nSeparate grounded stalks played side by side simply **add** their values, and a position balances to `0` (`P-position`) precisely when its values sum to `0`. Count the stalks on this board: two Blue (`+1` each) and one Red (`−1`).',
+      title: '2. What Is a Game’s Value?',
+      body: 'Every Hackenbush position has a numerical **value** measuring Left’s net advantage in free moves:\n• `0` means the game is balanced (`P-position`, second player wins — like the empty board with no moves left, or one Blue edge plus one Red edge).\n• Positive numbers count net free moves for Left: one grounded Blue edge = `+1`, two Blue edges = `+2`.\n• Negative numbers count net free moves for Right: one grounded Red edge = `−1`, two Red edges = `−2`.\n\nSeparate grounded stalks played side by side simply **add** their values, and a position balances to `0` (`P-position`) precisely when its values sum to `0`. Count the stalks on this board: two Blue (`+1` each) and one Red (`−1`).',
       preset: HB_NET_VALUE_PRESET,
       socratic: {
         question: 'What is the value of `2 Blue + 1 Red` on the board, and what single grounded stalk would balance it to `0`?',
@@ -328,6 +295,39 @@ export const SOCRATIC_VOL1: Record<string, TutorialStep[]> = {
         },
         discoveredTakeaway:
           'A game’s value measures Left’s net free moves (`+` for Left, `−` for Right, `0` = balanced `P-position`), and separate stalks add their values.',
+      },
+    },
+    {
+      id: 'hb-notation',
+      title: '3. Writing a Position as `{ ℒ | ℛ }`',
+      body: 'Now we can record any board using Conway’s game notation `{ ℒ | ℛ }`, using the values (`0`, `+1`, `−1`, …) from Step 2:\n• **Left’s options (`ℒ`)** — “the positions Left can move to” — list the game values of all boards Left can reach in one legal chop (removing one Blue edge plus anything that falls off with it).\n• **Right’s options (`ℛ`)** — “the positions Right can move to” — list the game values of all boards Right can reach in one legal chop (removing one Red edge).\n\nWhenever a player has no legal move from the current board, their side of `|` stays blank. On the empty board (value `0`), neither player has an edge to chop, so `0 = { | }`. On this single grounded Blue edge (value `+1`), Left can chop it to leave the empty board (`0`), while Right has no Red edge to chop.',
+      preset: HB_SINGLE_BLUE_PRESET,
+      socratic: {
+        question: 'Type this single Blue edge (`+1`) in `{ ℒ | ℛ }` form.',
+        text: {
+          accepted: ['{0 | }', '{0|}'],
+          placeholder: '{ … | … }',
+          hint: 'Put the game value left after Left’s chop (`0`) on the left of `|`, and leave the right side blank because Right has no Red edge to chop.',
+        },
+        correctExplanation:
+          '`+1 = {0 | }` records Left’s only option (value `0`, the empty board) and Right’s empty option list. Notice `+1 = {0 | }` is not `0`: the zero game itself is `0 = { | }`, with no options for either player.',
+        followUp: {
+          prompt: 'In `{ | 0}`, the left side is blank (Left has no legal move) and the right side lists `0` (Right can make one move leaving the empty board of value `0`). Which board is `{ | 0}`?',
+          options: [
+            'A single grounded Red edge',
+            'The empty board',
+            'A single grounded Blue edge',
+          ],
+          correctIndex: 0,
+          correctFeedback:
+            'Yes: Left has no moves and Right moves to `0`, so `{ | 0} = −1` (the mirror single Red edge).',
+          wrongFeedback:
+            'Read the sides in order: the left side lists Left’s options and the right side lists Right’s.',
+        },
+        directExplanation:
+          'Here Left’s only chop leaves the empty board (`0`) and Right has no move, giving `{0 | } = +1`. The mirror `{ | 0} = −1` describes a single Red edge, while `{ | } = 0` is the empty board.',
+        discoveredTakeaway:
+          'In `{ ℒ | ℛ }`, each side lists the game values reachable in one move (or stays blank with no moves): `0 = { | }`, `+1 = {0 | }`, and `−1 = { | 0}`.',
       },
     },
     {

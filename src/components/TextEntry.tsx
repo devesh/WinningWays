@@ -20,7 +20,7 @@ export function matchesTextAnswer(raw: string, accepted: string[]): boolean {
 
 interface TextEntryProps {
   text: TextAnswer;
-  onResult?: (correct: boolean) => void;
+  onResult?: (correct: boolean, submitted: string) => void;
   disabled?: boolean;
 }
 
@@ -31,9 +31,10 @@ export function TextEntry({ text, onResult, disabled = false }: TextEntryProps) 
 
   const submit = () => {
     if (disabled) return;
-    const ok = matchesTextAnswer(raw, text.accepted);
+    const trimmed = raw.trim();
+    const ok = matchesTextAnswer(trimmed, text.accepted);
     setStatus(ok ? 'correct' : 'wrong');
-    onResult?.(ok);
+    onResult?.(ok, trimmed);
   };
 
   return (

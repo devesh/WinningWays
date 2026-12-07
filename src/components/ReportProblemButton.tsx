@@ -71,7 +71,7 @@ export function ReportProblemButton() {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-sm overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-6 bg-black/15 overflow-y-auto"
             onClick={(e) => {
               if (e.target === e.currentTarget) setOpen(false);
             }}
@@ -80,7 +80,7 @@ export function ReportProblemButton() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="report-problem-title"
-              className="w-full max-w-lg my-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl"
+              className="w-full max-w-lg my-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl ring-1 ring-black/10 dark:ring-white/15"
             >
               <div className="flex items-start justify-between gap-3 p-4 border-b border-[var(--border)]">
                 <div>
