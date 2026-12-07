@@ -157,7 +157,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
     {
       id: 'cs-s1',
       title: '1. Why Conway Chose Golden Ratio Weights `σ^d` (`σ² + σ = 1`)',
-      body: 'In Conway’s Soldiers, the horizontal red line separates `Row ≤ 0` (your infinite half-plane army) from `Row ≥ 1` (the empty desert!). Set weight `w(target) = 1` at `(targetRow, 0)`, and weight `σ^d` on every square at Manhattan distance `d` from the target.',
+      body: 'In Conway’s Soldiers, the horizontal red line separates `Row ≤ 0` (your infinite half-plane army) from `Row ≥ 1` (the empty desert). The goal is to get one soldier onto the target row.\n\nTo prove a row is unreachable, Conway uses a **Pagoda function**: assign every square a nonnegative weight so that (1) no legal jump ever increases the total weight, and (2) a soldier standing on the target would have weight `1`. If the entire starting army weighs less than `1`, no sequence of jumps can ever reach the target.\n\nSet `w(target) = 1` and `w(square) = σ^d` on every square at Manhattan distance `d` from the target (grid distance, since every jump moves two squares along one axis). A forward jump from distance `d + 2` over `d + 1` onto `d` replaces weights `σ^{d+2} + σ^{d+1}` with `σ^d`. To make that exchange never increase the total, we need `σ^d ≥ σ^{d+1} + σ^{d+2}`, or after dividing by `σ^d`, `1 ≥ σ + σ²`. Conway chooses the positive root `σ = (√5 − 1)/2` of `σ² + σ = 1`, which turns the inequality into an exact equality: `σ^d = σ^{d+1} + σ^{d+2}`.',
       preset: {
         targetRow: 5,
         soldiers: [
@@ -176,7 +176,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
         ],
         correctIndex: 2,
         correctExplanation:
-          'Factoring out `σ^d` gives `σ^d(1 − σ − σ²) = 0`! Every forward jump toward the target costs **ZERO** Pagoda loss (`leaving a razor-sharp bound`!), whereas retreating loses potential!',
+          'Factoring out `σ^d` gives `σ^d(1 − σ − σ²) = 0`. Solving `σ² + σ − 1 = 0` gives `σ = (−1 ± √5)/2`; the positive root is `(√5 − 1)/2 ≈ 0.618`. With that choice every forward jump toward the target is **exactly weight-preserving**, while sideways or backward jumps strictly lose weight. So the total Pagoda weight can never increase, and reaching the target would require weight `1`.',
         followUp: {
           prompt: 'Verify what happens on a SIDEWAYS jump (`(r, c)` at dist `d`, `(r, c±1)` at dist `d+1` or `d`, landing on `d`): if `A` and `B` stay at distance `≥ d` and land at `d + 2`? No: e.g. `σ^{d+1} + σ^d → σ^{d+1}` loses `-σ^d < 0`! Only jumping CLOSER (`d+2` over `d+1` → `d`) gives `σ^d(1 − σ − σ²)` — what root `(0 < σ < 1)` makes `1 − σ − σ² = 0`?',
           options: ['`σ = 0.5`', '`σ = (√5 − 1)/2 ≈ 0.618`'],
@@ -184,7 +184,7 @@ export const SOCRATIC_VOL4: Record<string, TutorialStep[]> = {
           correctFeedback: 'Setting `σ² + σ = 1` turns forward moves into exact lossless Pagoda exchanges (`Δ = 0`)!',
         },
         directExplanation:
-          'With `σ = (√5 − 1)/2`, `σ² + σ = 1` guarantees forward jumps conserve `σ^{d+2} + σ^{d+1} = σ^d`, while sideways/back jumps lose strictly `> 0` weight.',
+          'With `σ = (√5 − 1)/2`, `σ² + σ = 1` guarantees a forward jump conserves weight (`σ^{d+2} + σ^{d+1} = σ^d`), while sideways or backward jumps lose strictly more than `0`. The total weight therefore never increases from its starting value, and a soldier on the target would need weight `1` all by itself.',
         discoveredTakeaway: 'Conway’s Magic Root: `σ = (√5 − 1)/2` (`σ² + σ = 1`) makes progress lossless while prohibiting excess weight (`Δ ≤ 0`)!',
       },
     },
