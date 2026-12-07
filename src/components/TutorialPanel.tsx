@@ -16,6 +16,7 @@ import { SocraticFollowUp, TutorialMoveEvent, TutorialStep } from '../types/game
 import { GAME_BY_ID } from '../data/catalog';
 import { findTheoremOrigins } from '../data/theoremOrigins';
 import { findNotationOrigins, tutorialStepText } from '../data/notationOrigins';
+import { glossaryTermsForStep } from '../data/glossary';
 import { NumericEntry } from './NumericEntry';
 import { TextEntry } from './TextEntry';
 import { TutorialCheck } from './TutorialCheck';
@@ -314,7 +315,14 @@ export function TutorialPanel({
                   .join('\n');
           const theoremOrigins = findTheoremOrigins(visibleText, gameId);
           const notationOrigins = findNotationOrigins(step, gameId, allGameSteps, 2, visibleText);
-          if (theoremOrigins.length === 0 && notationOrigins.length === 0) return null;
+          const glossaryTerms =
+            mode === 'analyze' ? glossaryTermsForStep(step, steps, visibleText) : [];
+          if (
+            theoremOrigins.length === 0 &&
+            notationOrigins.length === 0 &&
+            glossaryTerms.length === 0
+          )
+            return null;
           return (
             <>
               {theoremOrigins.length > 0 && (
@@ -352,6 +360,29 @@ export function TutorialPanel({
                       </Link>
                     );
                   })}
+                </div>
+              )}
+
+              {glossaryTerms.length > 0 && (
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-2.5 text-[11px] space-y-1.5">
+                  <div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
+                    <Lightbulb className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>Terms explained here</span>
+                  </div>
+                  {glossaryTerms.map((term) => (
+                    <div key={term.id} className="leading-relaxed">
+                      <span className="font-semibold font-mono">{term.term}</span>
+                      <span> — {term.definition}</span>
+                      {gameId && term.gameId !== gameId && GAME_BY_ID[term.gameId] && (
+                        <Link
+                          to={`/game/${term.gameId}?tab=analyze`}
+                          className="ml-1 underline decoration-dotted hover:text-[var(--left)]"
+                        >
+                          First explained in {GAME_BY_ID[term.gameId].title}.
+                        </Link>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </>
