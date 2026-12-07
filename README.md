@@ -38,6 +38,8 @@ The site is built around **learning by playing with the board in front of you**,
 
 **5. Free exploration.** The CGT Workbench Lab provides a surreal/thermograph calculator, nim arithmetic and octal-game tools, and a disjunctive-sum arena for testing conjectures outside any guided track. Game Makers let you construct or randomize starting positions for games with many possible setups.
 
+**6. Curated video explainers.** Where a good video exists, the first analysis step links to it. A channel is allowed only if it explains *why* a strategy works, not just *what* the strategy is: a video that demonstrates moves without justifying them is not linked, however popular the channel.
+
 Progress (games played, won, and guides completed) is stored locally on the device, and the installable PWA keeps every guide and game available offline.
 
 ## Local Development

@@ -5,7 +5,13 @@ export interface TutorialVideo {
   videoId: string;
 }
 
-/** Channels approved for tutorial video links. */
+/**
+ * Channels approved for tutorial video links.
+ *
+ * Policy: a channel is allowed only if it explains WHY a strategy works, not
+ * merely WHAT the strategy is. A video that demonstrates moves without
+ * justifying them does not qualify, no matter how popular the channel is.
+ */
 export const ALLOWED_VIDEO_CHANNELS = [
   'Numberphile',
   'Numberphile2',
