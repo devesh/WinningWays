@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Sparkles,
   Wand2,
+  Youtube,
   X,
 } from 'lucide-react';
 import { SocraticFollowUp, TutorialMoveEvent, TutorialStep } from '../types/game';
@@ -17,6 +18,7 @@ import { GAME_BY_ID } from '../data/catalog';
 import { findTheoremOrigins } from '../data/theoremOrigins';
 import { findNotationOrigins, tutorialStepText } from '../data/notationOrigins';
 import { glossaryTermsForStep } from '../data/glossary';
+import { VIDEO_LINKS, videoUrl } from '../data/videoLinks';
 import { NumericEntry } from './NumericEntry';
 import { TextEntry } from './TextEntry';
 import { TutorialCheck } from './TutorialCheck';
@@ -198,6 +200,9 @@ export function TutorialPanel({
   const takeawayText = socratic?.discoveredTakeaway ?? step.mathNote;
   const canDemonstrate =
     !socratic || phase === 'solved' || phase === 'explained' || phase === 'consolidated';
+
+  const tutorialVideos =
+    mode === 'analyze' && currentStepIdx === 0 && gameId ? (VIDEO_LINKS[gameId] ?? []) : [];
 
   const handleMainOptionPick = (idx: number) => {
     if (!socratic || !canAnswerMainOption || eliminatedOptions.includes(idx)) return;
@@ -388,6 +393,27 @@ export function TutorialPanel({
             </>
           );
         })()}
+
+        {tutorialVideos.length > 0 && (
+          <div className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-950/20 p-2.5 text-[11px] space-y-1.5">
+            <div className="font-semibold text-red-800 dark:text-red-300 flex items-center gap-1.5">
+              <Youtube className="w-3.5 h-3.5" />
+              <span>Watch a video explainer</span>
+            </div>
+            {tutorialVideos.map((video) => (
+              <a
+                key={video.videoId}
+                href={videoUrl(video)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block leading-relaxed hover:text-[var(--left)] hover:underline"
+              >
+                <span className="font-medium">{video.title}</span>
+                <span className="text-[var(--ink-muted)]"> · {video.channel}</span>
+              </a>
+            ))}
+          </div>
+        )}
 
         {takeawayText && showConceptTakeaway && (
           <div className="panel-subtle p-3 border-l-4 border-l-amber-500">
