@@ -4,6 +4,7 @@ import { fifteenPuzzleInvariants } from '../math/specialized';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { SomaIsoView } from '../components/SomaIsoView';
 import { ChineseRingsView } from '../components/ChineseRingsView';
+import { SpinoutView } from '../components/SpinoutView';
 import { EngineToolbar } from './EngineToolbar';
 import { playSound } from '../audio/soundEngine';
 import { useMakerUndo } from '../hooks/useMakerUndo';
@@ -141,6 +142,7 @@ export function PuzzlesEngine({
   const [pegs, setPegs] = useState<number[][]>([[4, 3, 2, 1], [], []]);
   const [selPeg, setSelPeg] = useState<number | null>(null);
   const [rings, setRings] = useState<boolean[]>([true, true, true, true, true]);
+  const [ringsView, setRingsView] = useState<'spinout' | 'classic'>('spinout');
   const [movesCount, setMovesCount] = useState(0);
   const [makerOpen, setMakerOpen] = useState(false);
   const [scrambleSteps, setScrambleSteps] = useState(30);
@@ -1159,16 +1161,59 @@ export function PuzzlesEngine({
             </div>
           ) : (
             <div className="space-y-3 text-center">
-              <ChineseRingsView
-                rings={rings}
-                canToggle={canToggleRing}
-                onToggle={toggleRingAt}
-                lastRingIdx={lastRingIdx}
-                editable={makerOpen}
-              />
-              <p className="text-xs text-[var(--ink-muted)]">
-                Ring 1 toggles freely; Ring k toggles only when Ring k−1 is ON and all earlier rings are OFF.
-              </p>
+              <div className="flex justify-center gap-1 text-xs">
+                {(
+                  [
+                    { id: 'spinout', label: 'Spinout (ThinkFun)' },
+                    { id: 'classic', label: 'Chinese Rings' },
+                  ] as const
+                ).map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      setRingsView(v.id);
+                      playSound('select');
+                    }}
+                    className={`px-2.5 py-1 rounded border ${
+                      ringsView === v.id
+                        ? 'bg-[var(--left)] text-white border-transparent'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)]'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              {ringsView === 'spinout' ? (
+                <>
+                  <SpinoutView
+                    rings={rings}
+                    canToggle={canToggleRing}
+                    onToggle={toggleRingAt}
+                    lastRingIdx={lastRingIdx}
+                    editable={makerOpen}
+                  />
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    Spinout is the same puzzle in a different body. A dial turns only when the dial to its right
+                    is vertical and every dial further right is horizontal; when all dials are horizontal the bar
+                    slides out. Dial 1 is the rightmost dial.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <ChineseRingsView
+                    rings={rings}
+                    canToggle={canToggleRing}
+                    onToggle={toggleRingAt}
+                    lastRingIdx={lastRingIdx}
+                    editable={makerOpen}
+                  />
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    Ring 1 toggles freely; Ring k toggles only when Ring k−1 is ON and all earlier rings are OFF.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>
