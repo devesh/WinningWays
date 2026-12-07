@@ -489,6 +489,20 @@ export function PuzzlesEngine({
   // Gray code value for Chinese Rings
   const grayStepsRemaining = useMemo(() => grayValueOf(rings), [rings]);
 
+  const featuredRingIdx = useMemo(() => {
+    const legal = rings.map((_, i) => i).filter((i) => canToggleRing(i));
+    const current = grayValueOf(rings);
+    return (
+      legal.find((i) => {
+        const nxt = [...rings];
+        nxt[i] = !nxt[i];
+        return grayValueOf(nxt) < current;
+      }) ??
+      legal[0] ??
+      0
+    );
+  }, [rings]);
+
   const toggleRingAt = (idx: number) => {
     const nxt = [...rings];
     nxt[idx] = !nxt[idx];
@@ -1192,12 +1206,13 @@ export function PuzzlesEngine({
                     canToggle={canToggleRing}
                     onToggle={toggleRingAt}
                     lastRingIdx={lastRingIdx}
+                    featuredIdx={featuredRingIdx}
                     editable={makerOpen}
                   />
                   <p className="text-xs text-[var(--ink-muted)]">
-                    Spinout is the same puzzle in a different body. A dial turns only when the dial to its right
-                    is vertical and every dial further right is horizontal; when all dials are horizontal the bar
-                    slides out. Dial 1 is the rightmost dial.
+                    Spinout is the same puzzle in a different body. Dial numbers increase from left to right;
+                    the rightmost dial is always free. A dial turns only when the dial to its right is vertical and
+                    every dial further right is horizontal. When all dials are horizontal the bar slides out.
                   </p>
                 </>
               ) : (

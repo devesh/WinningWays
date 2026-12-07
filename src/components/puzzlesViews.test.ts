@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SomaIsoView, somaProject } from './SomaIsoView';
 import { ChineseRingsView } from './ChineseRingsView';
-import { SpinoutView, spinoutDialX } from './SpinoutView';
+import { SpinoutView, spinoutDialNumber, spinoutDialX } from './SpinoutView';
 
 const emptyGrid = () =>
   Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => Array<string | null>(3).fill(null)));
@@ -65,23 +65,30 @@ describe('Chinese Rings physical view', () => {
 });
 
 describe('Spinout representation of Chinese Rings', () => {
-  test('ring 1 is the rightmost dial', () => {
+  test('ring 1 is the rightmost dial and numbers increase left-to-right', () => {
     expect(spinoutDialX(0, 7)).toBeGreaterThan(spinoutDialX(6, 7));
     expect(spinoutDialX(0, 7)).toBe(470);
+    // Leftmost dial (ring index n-1) is number 1; rightmost (ring 0) is number n.
+    expect(spinoutDialNumber(6, 7)).toBe(1);
+    expect(spinoutDialNumber(0, 7)).toBe(7);
+    expect(spinoutDialNumber(6, 7)).toBeLessThan(spinoutDialNumber(0, 7));
   });
 
-  test('shows vertical/horizontal dials and highlights the free one', () => {
+  test('shows vertical/horizontal dials, interlocking shapes, and the free one', () => {
     const html = renderToStaticMarkup(
       createElement(SpinoutView, {
         rings: [false, true, true],
         canToggle: (idx: number) => idx === 0,
         onToggle: () => {},
+        featuredIdx: 0,
       })
     );
-    expect(html).toContain('Dial 1 is horizontal');
+    expect(html).toContain('Dial 3 is horizontal');
     expect(html).toContain('Dial 2 is vertical');
     expect(html).toContain('FREE');
     expect(html).toContain('LOCKED');
+    expect(html).toContain('<mask');
+    expect(html).toContain('WINDOW');
   });
 
   test('announces the solved slide-out', () => {
