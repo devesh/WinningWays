@@ -3,7 +3,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SomaIsoView, somaProject } from './SomaIsoView';
 import { ChineseRingsView } from './ChineseRingsView';
-import { SpinoutView, spinoutDialNumber, spinoutDialX } from './SpinoutView';
+import {
+  SPINOUT_DIAL_RADIUS,
+  SPINOUT_DIAL_SPACING,
+  SpinoutView,
+  spinoutDialNumber,
+  spinoutDialX,
+} from './SpinoutView';
 
 const emptyGrid = () =>
   Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => Array<string | null>(3).fill(null)));
@@ -67,10 +73,16 @@ describe('Chinese Rings physical view', () => {
 describe('Spinout representation of Chinese Rings', () => {
   test('ring 1 is the leftmost dial and numbers increase left-to-right', () => {
     expect(spinoutDialX(0, 7)).toBeLessThan(spinoutDialX(6, 7));
-    expect(spinoutDialX(6, 7) - spinoutDialX(0, 7)).toBe(6 * 52);
+    expect(spinoutDialX(6, 7) - spinoutDialX(0, 7)).toBe(6 * SPINOUT_DIAL_SPACING);
     expect(spinoutDialNumber(0, 7)).toBe(1);
     expect(spinoutDialNumber(6, 7)).toBe(7);
     expect(spinoutDialNumber(0, 7)).toBeLessThan(spinoutDialNumber(6, 7));
+  });
+
+  test('cutout circles overlap the dial but do not swallow it', () => {
+    // Adjacent dials sit exactly at the centres of the same-radius cutouts.
+    expect(SPINOUT_DIAL_SPACING).toBeLessThan(2 * SPINOUT_DIAL_RADIUS);
+    expect(SPINOUT_DIAL_SPACING).toBeGreaterThan(SPINOUT_DIAL_RADIUS);
   });
 
   test('shows vertical/horizontal dials, interlocking shapes, and the free one', () => {

@@ -12,10 +12,15 @@ export interface SpinoutViewProps {
 }
 
 const BAR_Y = 84;
-const R = 26;
-const BITE = 9;
-const SPACING = 2 * R;
-const NOTCH_R = 17;
+/**
+ * Dial radius. Every cutout is a circle of this same radius centred on the
+ * adjacent dial, so a spun lobe mates exactly with the neighbouring bite.
+ */
+export const SPINOUT_DIAL_RADIUS = 28;
+/** Centre distance between adjacent dials (the cutout-circle distance). */
+export const SPINOUT_DIAL_SPACING = 1.5 * SPINOUT_DIAL_RADIUS;
+const R = SPINOUT_DIAL_RADIUS;
+const SPACING = SPINOUT_DIAL_SPACING;
 const COVER_X = 48;
 const COVER_W = 484;
 
@@ -29,12 +34,12 @@ type Side = keyof typeof SIDES;
 
 /** Total row width for n dials, including the end lobes. */
 function rowWidth(n: number): number {
-  return (n - 1) * SPACING + 2 * (R + BITE);
+  return (n - 1) * SPACING + 2 * R;
 }
 
 /** Horizontal position of a dial. Ring index 0 is the leftmost (free) dial. */
 export function spinoutDialX(ringIdx: number, n: number): number {
-  const start = (560 - rowWidth(n)) / 2 + (R + BITE);
+  const start = (560 - rowWidth(n)) / 2 + R;
   return start + ringIdx * SPACING;
 }
 
@@ -93,16 +98,21 @@ export function SpinoutView({
       <rect x={COVER_X} y={44} width={COVER_W} height={82} rx={18} fill={`url(#${uid}-cover)`} />
       <rect x={COVER_X + 8} y={52} width={COVER_W - 16} height={66} rx={13} fill="#18181b" opacity={0.5} />
 
-      {/* Rounded opening in the top rail, sliding to the legal dial */}
+      {/* Rounded opening in the top rail, sliding to the legal dial.
+          It is the upper half of a circle matching the dial, so the lobe can
+          sweep up through it while the bottom rail stays intact. */}
       <g
         style={{
           transform: `translateX(${featuredX}px)`,
           transition: 'transform 380ms ease',
         }}
       >
-        <circle cx={0} cy={44} r={NOTCH_R} fill="var(--surface-alt)" />
         <path
-          d={`M ${-NOTCH_R} 44 A ${NOTCH_R} ${NOTCH_R} 0 0 0 ${NOTCH_R} 44`}
+          d={`M ${-R} ${BAR_Y} A ${R} ${R} 0 0 1 ${R} ${BAR_Y} Z`}
+          fill="var(--surface-alt)"
+        />
+        <path
+          d={`M ${-R} ${BAR_Y} A ${R} ${R} 0 0 1 ${R} ${BAR_Y}`}
           fill="none"
           stroke="#10b981"
           strokeWidth={2.5}
@@ -110,7 +120,7 @@ export function SpinoutView({
         />
         <text
           x={0}
-          y={36}
+          y={44}
           textAnchor="middle"
           className="fill-emerald-600 dark:fill-emerald-400 text-[9px] font-mono font-semibold"
         >
@@ -130,8 +140,9 @@ export function SpinoutView({
       {rings.map((on, idx) => {
         const x = xOf(idx);
         const legal = editable || canToggle(idx);
-        const tab: Side = on ? 'up' : 'left';
-        const slots = (Object.keys(SIDES) as Side[]).filter((s) => s !== tab);
+        // The shape is always drawn with its lobe up; a horizontal dial is the
+        // same shape rotated -90°, animated in place.
+        const slots: Side[] = ['right', 'down', 'left'];
         const maskId = `${uid}-dial-${idx}`;
         const color = on ? '#f97316' : '#94a3b8';
         const displayNumber = spinoutDialNumber(idx, n);
@@ -164,24 +175,35 @@ export function SpinoutView({
                 height={2 * (R + 20)}
               >
                 <circle cx={0} cy={0} r={R} fill="white" />
-                <circle cx={SIDES[tab].x} cy={SIDES[tab].y} r={BITE} fill="white" />
                 {slots.map((side) => (
                   <circle
                     key={side}
                     cx={SIDES[side].x}
                     cy={SIDES[side].y}
-                    r={BITE}
+                    r={R}
                     fill="black"
                   />
                 ))}
               </mask>
             </defs>
 
+            {lastRingIdx === idx && (
+              <circle
+                cx={x}
+                cy={BAR_Y}
+                r={R + 4}
+                fill="none"
+                stroke="#f59e0b"
+                strokeWidth={3}
+                className="animate-pulse"
+              />
+            )}
+
             {legal && (
               <circle
                 cx={x}
                 cy={BAR_Y}
-                r={R + BITE + 6}
+                r={R + 8}
                 fill="none"
                 stroke="#10b981"
                 strokeWidth={5}
@@ -190,12 +212,19 @@ export function SpinoutView({
             )}
 
             <g transform={`translate(${x}, ${BAR_Y})`}>
-              <g className={lastRingIdx === idx ? 'animate-ww-ring-swing' : undefined}>
+              <g
+                style={{
+                  transform: `rotate(${on ? 0 : -90}deg)`,
+                  transition: 'transform 380ms cubic-bezier(0.34, 1.2, 0.64, 1)',
+                  transformBox: 'fill-box',
+                  transformOrigin: 'center',
+                }}
+              >
+                {/* Symmetric invisible bounds keep the transform origin at the dial center. */}
+                <circle r={R} fill="transparent" />
                 <g mask={`url(#${maskId})`}>
                   <circle r={R + 1.6} fill="#27272a" />
-                  <circle cx={SIDES[tab].x} cy={SIDES[tab].y} r={BITE + 1.6} fill="#27272a" />
                   <circle r={R} fill={color} />
-                  <circle cx={SIDES[tab].x} cy={SIDES[tab].y} r={BITE} fill={color} />
                 </g>
                 <circle r={4} fill="#27272a" />
               </g>
@@ -226,7 +255,7 @@ export function SpinoutView({
       <text x={280} y={198} textAnchor="middle" className="fill-[var(--ink-muted)] text-[10px]">
         {solved
           ? 'All dials horizontal — the bar slides out!'
-          : 'One lobe, three bites per dial. A dial turns only when the dial to its left is vertical and all further left are horizontal.'}
+          : 'Each dial is a circle with three equal-circle bites. A dial turns only when the dial to its left is vertical and all further left are horizontal.'}
       </text>
     </svg>
   );
