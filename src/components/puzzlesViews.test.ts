@@ -65,13 +65,12 @@ describe('Chinese Rings physical view', () => {
 });
 
 describe('Spinout representation of Chinese Rings', () => {
-  test('ring 1 is the rightmost dial and numbers increase left-to-right', () => {
-    expect(spinoutDialX(0, 7)).toBeGreaterThan(spinoutDialX(6, 7));
-    expect(spinoutDialX(0, 7)).toBe(470);
-    // Leftmost dial (ring index n-1) is number 1; rightmost (ring 0) is number n.
-    expect(spinoutDialNumber(6, 7)).toBe(1);
-    expect(spinoutDialNumber(0, 7)).toBe(7);
-    expect(spinoutDialNumber(6, 7)).toBeLessThan(spinoutDialNumber(0, 7));
+  test('ring 1 is the leftmost dial and numbers increase left-to-right', () => {
+    expect(spinoutDialX(0, 7)).toBeLessThan(spinoutDialX(6, 7));
+    expect(spinoutDialX(6, 7) - spinoutDialX(0, 7)).toBe(6 * 52);
+    expect(spinoutDialNumber(0, 7)).toBe(1);
+    expect(spinoutDialNumber(6, 7)).toBe(7);
+    expect(spinoutDialNumber(0, 7)).toBeLessThan(spinoutDialNumber(6, 7));
   });
 
   test('shows vertical/horizontal dials, interlocking shapes, and the free one', () => {
@@ -83,7 +82,7 @@ describe('Spinout representation of Chinese Rings', () => {
         featuredIdx: 0,
       })
     );
-    expect(html).toContain('Dial 3 is horizontal');
+    expect(html).toContain('Dial 1 is horizontal');
     expect(html).toContain('Dial 2 is vertical');
     expect(html).toContain('FREE');
     expect(html).toContain('LOCKED');

@@ -1210,9 +1210,10 @@ export function PuzzlesEngine({
                     editable={makerOpen}
                   />
                   <p className="text-xs text-[var(--ink-muted)]">
-                    Spinout is the same puzzle in a different body. Dial numbers increase from left to right;
-                    the rightmost dial is always free. A dial turns only when the dial to its right is vertical and
-                    every dial further right is horizontal. When all dials are horizontal the bar slides out.
+                    Spinout is the same puzzle in a different body (mirrored from the physical toy).
+                    Dial numbers increase from left to right; the leftmost dial is always free. A dial
+                    turns only when the dial to its left is vertical and every dial further left is
+                    horizontal. When all dials are horizontal the bar slides out.
                   </p>
                 </>
               ) : (
