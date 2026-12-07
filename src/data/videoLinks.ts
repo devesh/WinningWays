@@ -11,6 +11,9 @@ export const ALLOWED_VIDEO_CHANNELS = [
   'Numberphile2',
   'Mathologer',
   '3Blue1Brown',
+  'Owen Maitzen',
+  'Stand-up Maths',
+  'Tipping Point Math',
 ] as const;
 
 /**
@@ -24,6 +27,21 @@ export const VIDEO_LINKS: Record<string, TutorialVideo[]> = {
       channel: 'Numberphile',
       videoId: 'mPn2AdMH7UQ',
     },
+    {
+      title: 'HACKENBUSH: a window to a new world of math',
+      channel: 'Owen Maitzen',
+      videoId: 'ZYj4NkeGPdM',
+    },
+  ],
+  nim: [
+    {
+      title: 'The Unbeatable Game from the 60s: Dr NIM',
+      channel: 'Stand-up Maths',
+      videoId: '9KABcmczPdg',
+    },
+  ],
+  'hex-and-bridgit': [
+    { title: 'The Joy Of Hex', channel: 'Tipping Point Math', videoId: '2MNalT1g3m8' },
   ],
   'conways-soldiers': [
     { title: 'Conway Checkers', channel: 'Numberphile', videoId: 'FtNWzlfEQgY' },
