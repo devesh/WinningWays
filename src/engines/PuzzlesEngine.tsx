@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngineProps } from '../types/game';
 import { fifteenPuzzleInvariants } from '../math/specialized';
 import { GameMakerPanel } from '../components/GameMakerPanel';
+import { SomaIsoView } from '../components/SomaIsoView';
+import { ChineseRingsView } from '../components/ChineseRingsView';
 import { EngineToolbar } from './EngineToolbar';
 import { playSound } from '../audio/soundEngine';
 import { useMakerUndo } from '../hooks/useMakerUndo';
@@ -429,6 +431,41 @@ export function PuzzlesEngine({
     return s;
   }, [somaGrid]);
 
+  const canPlaceSomaAt = (x: number, y: number, z: number) => {
+    const activeP = SOMA_PIECES[activePieceIdx];
+    if (!activeP || placedPieces.has(activeP.id)) return false;
+    return pieceShape.every(([dx, dy, dz]) => {
+      const nx = x + dx;
+      const ny = y + dy;
+      const nz = z + dz;
+      return (
+        nx >= 0 && nx < 3 && ny >= 0 && ny < 3 && nz >= 0 && nz < 3 &&
+        somaGrid[nz][ny][nx] === null
+      );
+    });
+  };
+
+  const handleSomaCell = (x: number, y: number, z: number, cell: string | null) => {
+    if (cell) {
+      playSound('undo');
+      setSomaGrid((g) => g.map((l) => l.map((r) => r.map((v) => (v === cell ? null : v)))));
+      return;
+    }
+    if (!canPlaceSomaAt(x, y, z)) return;
+    const nxt = somaGrid.map((l) => l.map((r) => [...r]));
+    const placed = new Set<string>();
+    for (const [dx, dy, dz] of pieceShape) {
+      nxt[z + dz][y + dy][x + dx] = SOMA_PIECES[activePieceIdx].id;
+      placed.add(`${x + dx}-${y + dy}-${z + dz}`);
+    }
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setLastSomaCells(placed);
+    animTimerRef.current = window.setTimeout(() => setLastSomaCells(new Set()), 320);
+    setSomaGrid(nxt);
+    playSound('domino');
+    if (onMoveMade) onMoveMade({ action: 'place-soma', valid: true, isOptimal: true });
+  };
+
   // Chinese Rings legality: Ring 0 can always toggle; Ring k > 0 can toggle iff Ring k-1 is ON and Rings 0..k-2 are OFF!
   const canToggleRing = (k: number) => {
     if (k === 0) return true;
@@ -449,6 +486,31 @@ export function PuzzlesEngine({
 
   // Gray code value for Chinese Rings
   const grayStepsRemaining = useMemo(() => grayValueOf(rings), [rings]);
+
+  const toggleRingAt = (idx: number) => {
+    const nxt = [...rings];
+    nxt[idx] = !nxt[idx];
+    if (makerOpen) {
+      customStartRef.current = { kind: 'rings', rings: nxt };
+      setRings(nxt);
+      return;
+    }
+    const nxtBinary = grayValueOf(nxt);
+    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+    setLastRingIdx(idx);
+    animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
+    setRings(nxt);
+    setMovesCount((m) => m + 1);
+    playSound('ring-clink', { pitch: 0.84 + idx * 0.08 });
+    if (onMoveMade) {
+      onMoveMade({
+        action: 'toggle-ring',
+        valid: true,
+        isOptimal: nxtBinary < grayStepsRemaining,
+        summary: `Toggled Ring ${idx + 1}`,
+      });
+    }
+  };
 
   useEffect(() => {
     if (demoTrigger > lastDemoRef.current) {
@@ -1029,73 +1091,14 @@ export function PuzzlesEngine({
             </div>
           </div>
 
-          {/* 3 Layers of the 3x3x3 Cube */}
-          <div className="flex flex-wrap justify-center gap-6">
-            {somaGrid.map((layer, z) => (
-              <div key={z} className="space-y-1 text-center">
-                <div className="text-xs font-mono text-[var(--ink-muted)]">Layer z={z + 1}</div>
-                <div className="grid grid-cols-3 gap-1">
-                  {layer.map((row, y) =>
-                    row.map((cell, x) => {
-                      const activeP = SOMA_PIECES[activePieceIdx];
-                      const canPlace = pieceShape.every(([dx, dy, dz]) => {
-                        const nx = x + dx;
-                        const ny = y + dy;
-                        const nz = z + dz;
-                        return (
-                          nx >= 0 &&
-                          nx < 3 &&
-                          ny >= 0 &&
-                          ny < 3 &&
-                          nz >= 0 &&
-                          nz < 3 &&
-                          somaGrid[nz][ny][nx] === null
-                        );
-                      });
-                      const pColor = cell ? SOMA_PIECES.find((p) => p.id === cell)?.color : undefined;
-                      return (
-                        <button
-                          key={`${x}-${y}-${z}`}
-                          type="button"
-                          onClick={() => {
-                            if (cell) {
-                              playSound('undo');
-                              // Remove entire piece
-                              setSomaGrid((g) =>
-                                g.map((l) => l.map((r) => r.map((v) => (v === cell ? null : v))))
-                              );
-                            } else if (!placedPieces.has(activeP.id) && canPlace) {
-                              const nxt = somaGrid.map((l) => l.map((r) => [...r]));
-                              const placed = new Set<string>();
-                              for (const [dx, dy, dz] of pieceShape) {
-                                nxt[z + dz][y + dy][x + dx] = activeP.id;
-                                placed.add(`${x + dx}-${y + dy}-${z + dz}`);
-                              }
-                              if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
-                              setLastSomaCells(placed);
-                              animTimerRef.current = window.setTimeout(() => setLastSomaCells(new Set()), 320);
-                              setSomaGrid(nxt);
-                              playSound('domino');
-                              if (onMoveMade) onMoveMade({ action: 'place-soma', valid: true, isOptimal: true });
-                            }
-                          }}
-                          className={`w-11 h-11 rounded border border-[var(--border)] text-xs font-bold flex items-center justify-center transition-colors ${
-                            lastSomaCells.has(`${x}-${y}-${z}`) ? 'animate-ww-domino-snap' : ''
-                          }`}
-                          style={{
-                            backgroundColor: pColor ?? 'var(--surface)',
-                            color: pColor ? '#ffffff' : 'var(--ink-muted)',
-                          }}
-                        >
-                          {cell ?? (canPlace && !placedPieces.has(activeP.id) ? '+' : '')}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+          <SomaIsoView
+            grid={somaGrid}
+            pieceColors={Object.fromEntries(SOMA_PIECES.map((p) => [p.id, p.color]))}
+            activeColor={SOMA_PIECES[activePieceIdx]?.color}
+            canPlaceAt={canPlaceSomaAt}
+            onCellClick={handleSomaCell}
+            lastCells={lastSomaCells}
+          />
         </div>
       )}
 
@@ -1156,52 +1159,13 @@ export function PuzzlesEngine({
             </div>
           ) : (
             <div className="space-y-3 text-center">
-              <div className="flex flex-wrap justify-center gap-3">
-                {rings.map((on, idx) => {
-                      const legal = makerOpen || canToggleRing(idx);
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          disabled={!legal}
-                          onClick={() => {
-                            const nxt = [...rings];
-                            nxt[idx] = !nxt[idx];
-                            if (makerOpen) {
-                              customStartRef.current = { kind: 'rings', rings: nxt };
-                              setRings(nxt);
-                              return;
-                            }
-                            const nxtBinary = grayValueOf(nxt);
-                        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
-                        setLastRingIdx(idx);
-                        animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
-                        setRings(nxt);
-                        setMovesCount((m) => m + 1);
-                        playSound('ring-clink', { pitch: 0.84 + idx * 0.08 });
-                        if (onMoveMade) {
-                          onMoveMade({
-                            action: 'toggle-ring',
-                            valid: true,
-                            isOptimal: nxtBinary < grayStepsRemaining,
-                            summary: `Toggled Ring ${idx + 1}`,
-                          });
-                        }
-                      }}
-                      className={`w-14 h-20 rounded-xl border-2 flex flex-col items-center justify-center gap-1 transition-all ${
-                        on
-                          ? 'bg-amber-100 border-amber-500 text-amber-950 dark:bg-amber-950/60 dark:text-amber-200'
-                          : 'bg-[var(--surface)] border-[var(--border)] text-[var(--ink-muted)]'
-                      } ${legal ? 'ring-2 ring-emerald-500 cursor-pointer' : 'opacity-50 cursor-not-allowed'} ${
-                        lastRingIdx === idx ? 'animate-ww-ring-swing' : ''
-                      }`}
-                    >
-                      <span className="text-xs font-mono">Ring {idx + 1}</span>
-                      <span className="text-sm font-bold">{on ? 'ON' : 'OFF'}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <ChineseRingsView
+                rings={rings}
+                canToggle={canToggleRing}
+                onToggle={toggleRingAt}
+                lastRingIdx={lastRingIdx}
+                editable={makerOpen}
+              />
               <p className="text-xs text-[var(--ink-muted)]">
                 Ring 1 toggles freely; Ring k toggles only when Ring k−1 is ON and all earlier rings are OFF.
               </p>
