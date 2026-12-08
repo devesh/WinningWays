@@ -4,6 +4,12 @@ import { GameMakerPanel } from '../components/GameMakerPanel';
 import { EngineToolbar } from './EngineToolbar';
 import { playSound } from '../audio/soundEngine';
 import { useMakerUndo } from '../hooks/useMakerUndo';
+import {
+  chooseGooseMove,
+  foxIsBehindAllGeese,
+  foxLegalMoves,
+  gooseLegalMoves,
+} from './foxAndGeeseAI';
 
 interface Coord {
   r: number;
@@ -324,38 +330,12 @@ export function TrappingAndHuntEngine({
   };
 
   // --- Fox & Geese moves ---
-  const isOccupiedFG = (r: number, c: number) =>
-    (fox.r === r && fox.c === c) || geese.some((g) => g.r === r && g.c === c);
+  const foxMoves = useMemo(() => foxLegalMoves(fox, geese, fgSize), [fox, geese, fgSize]);
 
-  const foxMoves = useMemo(() => {
-    const out: Coord[] = [];
-    for (const [dr, dc] of [
-      [-1, -1],
-      [-1, 1],
-      [1, -1],
-      [1, 1],
-    ]) {
-      const nr = fox.r + dr;
-      const nc = fox.c + dc;
-      if (nr >= 0 && nr < fgSize && nc >= 0 && nc < fgSize && !isOccupiedFG(nr, nc)) {
-        out.push({ r: nr, c: nc });
-      }
-    }
-    return out;
-  }, [fox, geese, fgSize]);
-
-  const gooseMovesFor = (gIdx: number) => {
-    const g = geese[gIdx];
-    const out: Coord[] = [];
-    for (const dc of [-1, 1]) {
-      const nr = g.r - 1; // Geese move upward toward row 0
-      const nc = g.c + dc;
-      if (nr >= 0 && nc >= 0 && nc < fgSize && !isOccupiedFG(nr, nc)) {
-        out.push({ r: nr, c: nc });
-      }
-    }
-    return out;
-  };
+  const gooseMovesFor = (gIdx: number) =>
+    gooseLegalMoves(fox, geese, fgSize)
+      .filter((m) => m.index === gIdx)
+      .map((m) => m.to);
 
   // --- Hare & Hounds moves ---
   const hareAdj = (id: number) => {
@@ -392,25 +372,33 @@ export function TrappingAndHuntEngine({
         const mv = adj[0] ?? quadLegalMoves[0];
         if (mv) playQuad(mv.r, mv.c, false);
       } else if (variant === 'fox-and-geese') {
-        // AI plays Geese (R): advance trailing goose to form line
-        for (let i = 0; i < geese.length; i++) {
-          const ms = gooseMovesFor(i);
-          if (ms.length > 0) {
-            const from = geese[i];
-            const to = ms[0];
-            moveSeqRef.current += 1;
-            const seq = moveSeqRef.current;
-            if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
-            setFgMove({ from, to, glyph: 'G', colorClass: 'text-red-500', seq });
-            animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
-            const nxtG = geese.map((g, idx) => (idx === i ? to : g));
-            setGeese(nxtG);
-            setTurn('L');
-            playSound('step', { actor: 'ai' });
-            return;
-          }
+        // AI plays Geese (R): run a minimax search for the strongest reply.
+        const mv = chooseGooseMove(fox, geese, fgSize, { timeMs: 300 });
+        if (!mv) {
+          setWinner('Fox wins (Geese have no moves)!');
+          return;
         }
-        setWinner('Fox wins (Geese have no moves)!');
+        const to = mv.to;
+        moveSeqRef.current += 1;
+        const seq = moveSeqRef.current;
+        if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+        setFgMove({
+          from: geese[mv.index],
+          to,
+          glyph: 'G',
+          colorClass: 'text-red-500',
+          seq,
+        });
+        animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
+        const nxtG = geese.map((g, idx) => (idx === mv.index ? to : g));
+        setGeese(nxtG);
+        playSound('step', { actor: 'ai' });
+        if (foxLegalMoves(fox, nxtG, fgSize).length === 0) {
+          setWinner('Geese win (Fox trapped)!');
+        } else {
+          setTurn('L');
+        }
+        return;
       } else if (variant === 'hare-and-hounds') {
         // AI plays Hare (R): try moving left toward hounds or open node
         if (hareLegalMoves.length === 0) {
@@ -453,9 +441,12 @@ export function TrappingAndHuntEngine({
         setFgMove({ from: { ...fox }, to, glyph: '🦊', colorClass: 'text-blue-500', seq });
         animTimerRef.current = window.setTimeout(() => setFgMove(null), 420);
         setFox(to);
-        setTurn('R');
         playSound('step', { pitch: 1.08 });
         if (onMoveMade) onMoveMade({ action: 'move', valid: true, isOptimal: true });
+        if (to.r === fgSize - 1) setWinner('Fox reached the back rank — Fox wins!');
+        else if (foxIsBehindAllGeese(to, geese)) setWinner('Fox slipped behind the Geese — Fox wins!');
+        else if (gooseLegalMoves(to, geese, fgSize).length === 0) setWinner('Fox wins (Geese have no moves)!');
+        else setTurn('R');
       } else if (variant === 'hare-and-hounds') {
         for (let i = 0; i < hounds.length; i++) {
           const ms = houndLegalMovesFor(i);
@@ -916,6 +907,10 @@ export function TrappingAndHuntEngine({
                         setFox({ r, c });
                         playSound('step', { pitch: 1.08 });
                         if (r === fgSize - 1) setWinner('Fox reached the back rank — Fox wins!');
+                        else if (foxIsBehindAllGeese({ r, c }, geese))
+                          setWinner('Fox slipped behind the Geese — Fox wins!');
+                        else if (gooseLegalMoves({ r, c }, geese, fgSize).length === 0)
+                          setWinner('Fox wins (Geese have no moves)!');
                         else setTurn('R');
                         if (onMoveMade) onMoveMade({ action: 'fox-move', valid: true, isOptimal: true });
                       } else if (turn === 'R') {
@@ -938,8 +933,12 @@ export function TrappingAndHuntEngine({
                           const nxt = geese.map((g, idx) => (idx === selPiece ? { r, c } : g));
                           setGeese(nxt);
                           setSelPiece(null);
-                          setTurn('L');
                           playSound('step', { pitch: 0.94 });
+                          if (foxLegalMoves(fox, nxt, fgSize).length === 0) {
+                            setWinner('Geese win (Fox trapped)!');
+                          } else {
+                            setTurn('L');
+                          }
                           if (onMoveMade) onMoveMade({ action: 'goose-move', valid: true, isOptimal: true });
                         }
                       }
