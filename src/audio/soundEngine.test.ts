@@ -232,11 +232,11 @@ describe('soundEngine', () => {
     unsub();
   });
 
-  test('synthesizes all 33 SoundEffects with valid finite nodes and envelopes', () => {
+  test('synthesizes all 34 SoundEffects with valid finite nodes and envelopes', () => {
     const { ctx, rec } = createMockAudioContext();
     setAudioContextFactory(() => ctx);
 
-    expect(ALL_SOUND_EFFECTS.length).toBe(33);
+    expect(ALL_SOUND_EFFECTS.length).toBe(34);
 
     for (const effect of ALL_SOUND_EFFECTS) {
       const oscBefore = rec.oscillators.length;

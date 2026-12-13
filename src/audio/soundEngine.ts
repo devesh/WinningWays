@@ -23,6 +23,7 @@ export type SoundEffect =
   | 'cube-twist'
   | 'hanoi-disk'
   | 'ring-clink'
+  | 'blocked'
   | 'life-tick'
   | 'win'
   | 'lose'
@@ -58,6 +59,7 @@ export const ALL_SOUND_EFFECTS: readonly SoundEffect[] = [
   'cube-twist',
   'hanoi-disk',
   'ring-clink',
+  'blocked',
   'life-tick',
   'win',
   'lose',
@@ -816,6 +818,33 @@ function synthesizeEffect(
         peakGain: g(0.1),
         durationSec: 0.13,
         startTime: t0,
+      });
+      break;
+
+    case 'blocked':
+      scheduleNoise(ctx, {
+        filterType: 'bandpass',
+        startFreq: f(520),
+        q: 2.2,
+        peakGain: g(0.16),
+        durationSec: 0.042,
+        startTime: t0,
+      });
+      scheduleTone(ctx, {
+        type: 'triangle',
+        startFreq: f(175),
+        endFreq: f(92),
+        peakGain: g(0.2),
+        durationSec: 0.08,
+        startTime: t0,
+      });
+      scheduleTone(ctx, {
+        type: 'triangle',
+        startFreq: f(142),
+        endFreq: f(82),
+        peakGain: g(0.14),
+        durationSec: 0.075,
+        startTime: t0 + 0.068,
       });
       break;
 

@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { playSound } from '../audio/soundEngine';
 
 export interface SpinoutViewProps {
   rings: boolean[];
@@ -9,7 +10,20 @@ export interface SpinoutViewProps {
   featuredIdx?: number;
   /** Builder mode: every dial is freely editable. */
   editable?: boolean;
+  /** Optional callback fired after the slide phase when a tap hits a physical block. */
+  onBlocked?: (attempt: Extract<SpinoutAttempt, { kind: 'dial-blocked' | 'rail-blocked' }>) => void;
+  /** Imperative request (e.g. Demo Move) to animate sliding to and spinning a dial. */
+  demoRequest?: { idx: number; seq: number } | null;
 }
+
+export type SpinoutAttempt =
+  | { kind: 'spin'; targetNotchIdx: number }
+  | { kind: 'dial-blocked'; targetNotchIdx: number; blockerIdx: number; shakenIdxs: [number, number] }
+  | { kind: 'rail-blocked'; targetNotchIdx: number; blockerIdx: number; shakenIdxs: [number] };
+
+const SPIN_DURATION_MS = 340;
+const SHAKE_DURATION_MS = 420;
+const SOLVED_BAR_SHIFT = -48;
 
 /**
  * Dial radius. Every cutout is a circle of this same radius centred on the
@@ -79,14 +93,81 @@ export function spinoutDialNumber(ringIdx: number, _n: number): number {
 }
 
 /**
+ * Furthest right dial index that the bottom notch can physically reach before
+ * the first vertical dial hits the stepped-down left top rail.
+ */
+export function spinoutMaxReachableNotchIdx(rings: boolean[]): number {
+  const n = rings.length;
+  if (n <= 1) return 0;
+  const firstVerticalIdx = rings.indexOf(true);
+  return firstVerticalIdx === -1 ? n - 1 : Math.min(firstVerticalIdx + 1, n - 1);
+}
+
+/**
+ * Plans the two-phase physical response when the user taps dial `idx`:
+ * 1) Slide the bottom notch to `targetNotchIdx` (clamped if stopped by the top rail).
+ * 2) Either spin the dial, rattle both it and its horizontal left neighbour,
+ *    or rattle the vertical dial hitting the stepped-down left top rail.
+ */
+export function planSpinoutAttempt(rings: boolean[], idx: number): SpinoutAttempt {
+  const clampedIdx = Math.max(0, Math.min(idx, Math.max(0, rings.length - 1)));
+  const maxReachable = spinoutMaxReachableNotchIdx(rings);
+  const firstVerticalIdx = rings.indexOf(true);
+
+  if (clampedIdx > maxReachable && firstVerticalIdx !== -1) {
+    return {
+      kind: 'rail-blocked',
+      targetNotchIdx: maxReachable,
+      blockerIdx: firstVerticalIdx,
+      shakenIdxs: [firstVerticalIdx],
+    };
+  }
+  if (clampedIdx > 0 && !rings[clampedIdx - 1]) {
+    return {
+      kind: 'dial-blocked',
+      targetNotchIdx: clampedIdx,
+      blockerIdx: clampedIdx - 1,
+      shakenIdxs: [clampedIdx - 1, clampedIdx],
+    };
+  }
+  return {
+    kind: 'spin',
+    targetNotchIdx: clampedIdx,
+  };
+}
+
+/** Computes the slide duration (ms) for moving the housing notch between dials. */
+export function computeSpinoutSlideMs(
+  fromIdx: number,
+  toIdx: number,
+  extraBarSlide = false
+): number {
+  const dist = Math.abs(toIdx - fromIdx);
+  if (dist === 0) return extraBarSlide ? 240 : 0;
+  return Math.min(340, 180 + dist * 45);
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+}
+
+type BlockedAnimState =
+  | { kind: 'dial-blocked'; targetIdx: number; blockerIdx: number }
+  | { kind: 'rail-blocked'; blockerIdx: number };
+
+/**
  * ThinkFun / Binary Arts "Spinout" representation of Chinese Rings (mirrored
  * left-to-right from the physical toy so Dial 1 is leftmost and always free).
  *
  * Each charcoal dial is a circle with three same-radius circular bites from
  * left, right, and bottom, rotated +90 deg clockwise when horizontal so its
- * convex lobe seats inside the bite of the dial to its right. The cream-white
- * outer housing has a bottom semicircular rotation notch and stepped-down left
- * top rail, gliding smoothly under whichever legal dial is active or hovered.
+ * convex lobe seats inside the bite of the dial to its right. Tapping any dial
+ * slides the cream-white outer housing first as close to the dial as the
+ * stepped-down top rail allows, and only then spins the dial or plays a
+ * physical blocked rattle.
  */
 export function SpinoutView({
   rings,
@@ -95,6 +176,8 @@ export function SpinoutView({
   lastRingIdx = null,
   featuredIdx,
   editable = false,
+  onBlocked,
+  demoRequest = null,
 }: SpinoutViewProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -104,11 +187,237 @@ export function SpinoutView({
   const viewW = spinoutViewBoxWidth(n);
   const xOf = (ringIdx: number) => spinoutDialX(ringIdx, n);
   const solved = rings.every((r) => !r);
+  const maxReachableNotchIdx = spinoutMaxReachableNotchIdx(rings);
   const legalIdxs = rings.map((_, i) => i).filter((i) => editable || canToggle(i));
   const featured = featuredIdx ?? legalIdxs[0] ?? 0;
-  const activeNotchIdx =
-    hoveredIdx !== null && (editable || canToggle(hoveredIdx)) ? hoveredIdx : featured;
-  const notchX = xOf(solved ? 0 : activeNotchIdx);
+  const initialNotchIdx = Math.min(featured, maxReachableNotchIdx);
+
+  const [notchIdx, setNotchIdx] = useState<number>(initialNotchIdx);
+  const [slideDurationMs, setSlideDurationMs] = useState<number>(240);
+  const [solvedSlideOut, setSolvedSlideOut] = useState<boolean>(solved);
+  const [blockedAnim, setBlockedAnim] = useState<BlockedAnimState | null>(null);
+
+  const phaseTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const solvedTimerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const slideEndsAtRef = useRef<number>(0);
+  const notchIdxRef = useRef<number>(initialNotchIdx);
+  const solvedSlideOutRef = useRef<boolean>(solved);
+  const selfTogglePendingRef = useRef<boolean>(false);
+  const prevRingsRef = useRef<boolean[]>(rings);
+  const prevSolvedRef = useRef<boolean>(solved);
+  const lastDemoSeqRef = useRef<number>(demoRequest?.seq ?? 0);
+  const activateDialRef = useRef<(idx: number) => void>(() => {});
+
+  const clearPhaseTimer = () => {
+    if (phaseTimerRef.current !== null) {
+      clearTimeout(phaseTimerRef.current);
+      phaseTimerRef.current = null;
+    }
+  };
+
+  const clearShakeAnim = () => {
+    if (shakeTimerRef.current !== null) {
+      clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = null;
+    }
+    if (rafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setBlockedAnim(null);
+  };
+
+  const clearSolvedTimer = () => {
+    if (solvedTimerRef.current !== null) {
+      clearTimeout(solvedTimerRef.current);
+      solvedTimerRef.current = null;
+    }
+  };
+
+  const clearAllTimers = () => {
+    clearPhaseTimer();
+    clearShakeAnim();
+    clearSolvedTimer();
+  };
+
+  useEffect(() => {
+    return () => {
+      if (phaseTimerRef.current !== null) clearTimeout(phaseTimerRef.current);
+      if (shakeTimerRef.current !== null) clearTimeout(shakeTimerRef.current);
+      if (solvedTimerRef.current !== null) clearTimeout(solvedTimerRef.current);
+      if (rafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  const triggerBlockedShake = (next: BlockedAnimState) => {
+    playSound('blocked', { pitch: next.kind === 'rail-blocked' ? 0.92 : 1.04 });
+    if (shakeTimerRef.current !== null) {
+      clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = null;
+    }
+    if (rafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (blockedAnim !== null && typeof window !== 'undefined' && window.requestAnimationFrame) {
+      setBlockedAnim(null);
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        setBlockedAnim(next);
+      });
+    } else {
+      setBlockedAnim(next);
+    }
+
+    const duration = prefersReducedMotion() ? 0 : SHAKE_DURATION_MS;
+    if (duration === 0) {
+      setBlockedAnim(null);
+      return;
+    }
+    shakeTimerRef.current = window.setTimeout(() => {
+      shakeTimerRef.current = null;
+      setBlockedAnim(null);
+    }, duration);
+  };
+
+  const activateDial = (idx: number) => {
+    clearPhaseTimer();
+
+    if (editable) {
+      clearShakeAnim();
+      notchIdxRef.current = idx;
+      setNotchIdx(idx);
+      setSlideDurationMs(prefersReducedMotion() ? 0 : 200);
+      slideEndsAtRef.current = 0;
+      selfTogglePendingRef.current = true;
+      onToggle(idx);
+      return;
+    }
+
+    const attempt = planSpinoutAttempt(rings, idx);
+    const targetNotchIdx = attempt.targetNotchIdx;
+    const curNotch = notchIdxRef.current;
+    const needsBarReturn =
+      solvedSlideOutRef.current && attempt.kind === 'spin' && targetNotchIdx === 0;
+    const now = Date.now();
+    const reduced = prefersReducedMotion();
+
+    let slideMs = 0;
+    if (curNotch !== targetNotchIdx || needsBarReturn) {
+      clearShakeAnim();
+      slideMs = reduced ? 0 : computeSpinoutSlideMs(curNotch, targetNotchIdx, needsBarReturn);
+      setSlideDurationMs(slideMs);
+      notchIdxRef.current = targetNotchIdx;
+      setNotchIdx(targetNotchIdx);
+      slideEndsAtRef.current = now + slideMs;
+      if (needsBarReturn) {
+        solvedSlideOutRef.current = false;
+        setSolvedSlideOut(false);
+      }
+      if (slideMs > 0) {
+        playSound('slide', {
+          pitch: 0.92 + Math.min(Math.abs(targetNotchIdx - curNotch), 5) * 0.03,
+        });
+      }
+    } else {
+      slideMs = reduced ? 0 : Math.max(0, slideEndsAtRef.current - now);
+    }
+
+    const runPhase2 = () => {
+      if (attempt.kind === 'spin') {
+        if (canToggle(idx)) {
+          selfTogglePendingRef.current = true;
+          onToggle(idx);
+        }
+      } else if (attempt.kind === 'dial-blocked') {
+        triggerBlockedShake({
+          kind: 'dial-blocked',
+          targetIdx: idx,
+          blockerIdx: attempt.blockerIdx,
+        });
+        onBlocked?.(attempt);
+      } else {
+        triggerBlockedShake({
+          kind: 'rail-blocked',
+          blockerIdx: attempt.blockerIdx,
+        });
+        onBlocked?.(attempt);
+      }
+    };
+
+    if (slideMs === 0) {
+      runPhase2();
+    } else {
+      phaseTimerRef.current = window.setTimeout(() => {
+        phaseTimerRef.current = null;
+        runPhase2();
+      }, slideMs);
+    }
+  };
+
+  activateDialRef.current = activateDial;
+
+  // Reset notch/timers on external state changes (reset, undo, ring count change, preset switch).
+  useEffect(() => {
+    if (prevRingsRef.current === rings) return;
+    prevRingsRef.current = rings;
+    if (selfTogglePendingRef.current) {
+      selfTogglePendingRef.current = false;
+      return;
+    }
+    clearAllTimers();
+    const nextIdx = Math.min(featured, maxReachableNotchIdx);
+    setSlideDurationMs(prefersReducedMotion() ? 0 : 240);
+    notchIdxRef.current = nextIdx;
+    setNotchIdx(nextIdx);
+    slideEndsAtRef.current = 0;
+    solvedSlideOutRef.current = solved;
+    setSolvedSlideOut(solved);
+  }, [rings, featured, maxReachableNotchIdx, solved]);
+
+  // Wait for the final spin to complete before sliding the red bar out to the left.
+  useEffect(() => {
+    const wasSolved = prevSolvedRef.current;
+    prevSolvedRef.current = solved;
+    if (!wasSolved && solved) {
+      clearSolvedTimer();
+      if (!solvedSlideOutRef.current) {
+        const delay = prefersReducedMotion() ? 0 : SPIN_DURATION_MS;
+        if (delay === 0) {
+          solvedSlideOutRef.current = true;
+          setSolvedSlideOut(true);
+        } else {
+          solvedTimerRef.current = window.setTimeout(() => {
+            solvedTimerRef.current = null;
+            solvedSlideOutRef.current = true;
+            setSolvedSlideOut(true);
+            playSound('slide', { pitch: 0.88 });
+          }, delay);
+        }
+      }
+    } else if (wasSolved && !solved) {
+      clearSolvedTimer();
+      solvedSlideOutRef.current = false;
+      setSolvedSlideOut(false);
+    }
+  }, [solved]);
+
+  useEffect(() => {
+    if (demoRequest && demoRequest.seq !== lastDemoSeqRef.current) {
+      lastDemoSeqRef.current = demoRequest.seq;
+      activateDialRef.current(demoRequest.idx);
+    }
+  }, [demoRequest]);
+
+  const safeNotchIdx = Math.max(0, Math.min(notchIdx, n - 1));
+  const housingX =
+    xOf(safeNotchIdx) + (solvedSlideOut && safeNotchIdx > 0 ? SOLVED_BAR_SHIFT : 0);
+  const isRailBlockedAnim = blockedAnim?.kind === 'rail-blocked';
 
   const housingLeft = -LEFT_POCKET;
   const housingRight = (n - 1) * SPACING + RIGHT_CAP;
@@ -187,50 +496,52 @@ export function SpinoutView({
       <g
         className="pointer-events-none"
         style={{
-          transform: `translateX(${notchX}px)`,
-          transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: `translateX(${housingX}px)`,
+          transition: `transform ${slideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
         }}
       >
-        <rect
-          x={housingLeft - 2}
-          y={TOP_OUTER + 2}
-          width={housingW + 4}
-          height={housingH + 3}
-          rx={6}
-          fill="#00000028"
-        />
-        <rect
-          x={housingLeft}
-          y={TOP_OUTER}
-          width={housingW}
-          height={housingH}
-          rx={5}
-          fill={`url(#${uid}-housing)`}
-          stroke="#b8b2a2"
-          strokeWidth={1.2}
-        />
-        <rect
-          x={housingLeft}
-          y={TOP_HIGH}
-          width={housingW - 10}
-          height={BOT_INNER - TOP_HIGH}
-          fill="#ebe7da"
-        />
-        <line
-          x1={housingLeft}
-          y1={BOT_INNER}
-          x2={housingRight - 10}
-          y2={BOT_INNER}
-          stroke="#cfc9b9"
-          strokeWidth={1}
-        />
+        <g className={isRailBlockedAnim ? 'animate-ww-spinout-housing-bump' : undefined}>
+          <rect
+            x={housingLeft - 2}
+            y={TOP_OUTER + 2}
+            width={housingW + 4}
+            height={housingH + 3}
+            rx={6}
+            fill="#00000028"
+          />
+          <rect
+            x={housingLeft}
+            y={TOP_OUTER}
+            width={housingW}
+            height={housingH}
+            rx={5}
+            fill={`url(#${uid}-housing)`}
+            stroke="#b8b2a2"
+            strokeWidth={1.2}
+          />
+          <rect
+            x={housingLeft}
+            y={TOP_HIGH}
+            width={housingW - 10}
+            height={BOT_INNER - TOP_HIGH}
+            fill="#ebe7da"
+          />
+          <line
+            x1={housingLeft}
+            y1={BOT_INNER}
+            x2={housingRight - 10}
+            y2={BOT_INNER}
+            stroke="#cfc9b9"
+            strokeWidth={1}
+          />
+        </g>
       </g>
 
       {/* Layer 2: Red slider bar + interlocking charcoal-grey dials (slide left together when solved) */}
       <g
         style={{
-          transform: `translateX(${solved ? -48 : 0}px)`,
-          transition: 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: `translateX(${solvedSlideOut ? SOLVED_BAR_SHIFT : 0}px)`,
+          transition: `transform ${solvedSlideOut ? 480 : 240}ms cubic-bezier(0.22, 1, 0.36, 1)`,
         }}
       >
         <rect
@@ -268,13 +579,37 @@ export function SpinoutView({
           const x = xOf(idx);
           const legal = editable || canToggle(idx);
           const isHovered = hoveredIdx === idx;
-          const isKeyboardFocused = legal && focusedIdx === idx;
+          const isKeyboardFocused = focusedIdx === idx;
           const displayNumber = spinoutDialNumber(idx, n);
-          const title = `Dial ${displayNumber} is ${on ? 'vertical' : 'horizontal'}. ${
-            legal ? 'Click to turn it.' : 'It is locked by the dial to its left.'
-          }`;
-          const dialStroke =
-            lastRingIdx === idx
+          const attempt = planSpinoutAttempt(rings, idx);
+          const title = editable
+            ? `Dial ${displayNumber} is ${on ? 'vertical' : 'horizontal'}. Click to toggle it.`
+            : attempt.kind === 'spin'
+              ? `Dial ${displayNumber} is ${on ? 'vertical' : 'horizontal'}. Click to turn it.`
+              : attempt.kind === 'dial-blocked'
+                ? `Dial ${displayNumber} is ${on ? 'vertical' : 'horizontal'}. Blocked by horizontal Dial ${spinoutDialNumber(attempt.blockerIdx, n)} to its left.`
+                : `Dial ${displayNumber} is ${on ? 'vertical' : 'horizontal'}. Blocked from reaching the notch by vertical Dial ${spinoutDialNumber(attempt.blockerIdx, n)} hitting the top rail.`;
+
+          const isBlockedTarget =
+            blockedAnim?.kind === 'dial-blocked' && blockedAnim.targetIdx === idx;
+          const isDialBlocker =
+            blockedAnim?.kind === 'dial-blocked' && blockedAnim.blockerIdx === idx;
+          const isRailBlocker =
+            blockedAnim?.kind === 'rail-blocked' && blockedAnim.blockerIdx === idx;
+          const isShaking = isBlockedTarget || isDialBlocker || isRailBlocker;
+          const shakeClassName = isRailBlocker
+            ? 'animate-ww-spinout-rail-hit'
+            : isBlockedTarget
+              ? on
+                ? 'animate-ww-spinout-jam-cw'
+                : 'animate-ww-spinout-jam-ccw'
+              : isDialBlocker
+                ? 'animate-ww-spinout-blocker-shake'
+                : undefined;
+
+          const dialStroke = isShaking
+            ? '#ef4444'
+            : lastRingIdx === idx
               ? '#f59e0b'
               : isKeyboardFocused
                 ? '#0ea5e9'
@@ -282,70 +617,76 @@ export function SpinoutView({
                   ? '#10b981'
                   : '#26292e';
           const dialStrokeWidth =
-            lastRingIdx === idx || isKeyboardFocused ? 2.4 : legal && isHovered ? 2.2 : 1.5;
+            isShaking || lastRingIdx === idx || isKeyboardFocused
+              ? 2.4
+              : legal && isHovered
+                ? 2.2
+                : 1.5;
 
           return (
             <g
               key={idx}
               role="button"
-              tabIndex={legal ? 0 : -1}
+              tabIndex={0}
               aria-label={title}
               style={{ outline: 'none' }}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx((cur) => (cur === idx ? null : cur))}
               onFocus={(e) => {
-                if (legal && e.currentTarget.matches?.(':focus-visible')) {
+                if (e.currentTarget.matches?.(':focus-visible')) {
                   setFocusedIdx(idx);
                 }
               }}
               onBlur={() => setFocusedIdx((cur) => (cur === idx ? null : cur))}
-              onClick={() => legal && onToggle(idx)}
+              onClick={() => activateDial(idx)}
               onKeyDown={(e) => {
-                if (legal && (e.key === 'Enter' || e.key === ' ')) {
+                if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  onToggle(idx);
+                  activateDial(idx);
                 }
               }}
-              className={`${legal ? 'cursor-pointer' : 'cursor-not-allowed'} outline-none focus:outline-none focus-visible:outline-none`}
+              className="cursor-pointer outline-none focus:outline-none focus-visible:outline-none"
             >
               <title>{title}</title>
 
               <g transform={`translate(${x}, ${BAR_Y})`}>
-                <g
-                  style={{
-                    transform: `rotate(${on ? 0 : 90}deg)`,
-                    transition: 'transform 380ms cubic-bezier(0.34, 1.15, 0.64, 1)',
-                    transformBox: 'fill-box',
-                    transformOrigin: 'center',
-                  }}
-                >
-                  {/* Symmetric invisible circle anchors the transform origin cleanly at (0, 0). */}
-                  <circle cx={0} cy={0} r={R + 2} fill="transparent" />
-                  <path
-                    d={DIAL_PATH}
-                    fill={`url(#${uid}-dial)`}
-                    stroke={dialStroke}
-                    strokeWidth={dialStrokeWidth}
-                  />
-                  <g clipPath={`url(#${uid}-dial-clip)`} className="pointer-events-none">
-                    <rect
-                      x={-7.5}
-                      y={-R - 2}
-                      width={15}
-                      height={2 * R + 4}
-                      fill={`url(#${uid}-spine)`}
+                <g className={shakeClassName}>
+                  <g
+                    style={{
+                      transform: `rotate(${on ? 0 : 90}deg)`,
+                      transition: `transform ${SPIN_DURATION_MS}ms cubic-bezier(0.34, 1.15, 0.64, 1)`,
+                      transformBox: 'fill-box',
+                      transformOrigin: 'center',
+                    }}
+                  >
+                    {/* Symmetric invisible circle anchors the transform origin cleanly at (0, 0). */}
+                    <circle cx={0} cy={0} r={R + 2} fill="transparent" />
+                    <path
+                      d={DIAL_PATH}
+                      fill={`url(#${uid}-dial)`}
+                      stroke={dialStroke}
+                      strokeWidth={dialStrokeWidth}
                     />
-                    <rect x={-7.5} y={-R - 2} width={1.6} height={2 * R + 4} fill="#ffffff38" />
-                    <rect x={5.9} y={-R - 2} width={1.6} height={2 * R + 4} fill="#18181b70" />
+                    <g clipPath={`url(#${uid}-dial-clip)`} className="pointer-events-none">
+                      <rect
+                        x={-7.5}
+                        y={-R - 2}
+                        width={15}
+                        height={2 * R + 4}
+                        fill={`url(#${uid}-spine)`}
+                      />
+                      <rect x={-7.5} y={-R - 2} width={1.6} height={2 * R + 4} fill="#ffffff38" />
+                      <rect x={5.9} y={-R - 2} width={1.6} height={2 * R + 4} fill="#18181b70" />
+                    </g>
+                    <path
+                      d={DIAL_PATH}
+                      fill="none"
+                      stroke={dialStroke}
+                      strokeWidth={dialStrokeWidth}
+                      className="pointer-events-none"
+                    />
                   </g>
-                  <path
-                    d={DIAL_PATH}
-                    fill="none"
-                    stroke={dialStroke}
-                    strokeWidth={dialStrokeWidth}
-                    className="pointer-events-none"
-                  />
                 </g>
 
                 {/* Fixed glossy red center rivet */}
@@ -368,53 +709,64 @@ export function SpinoutView({
       <g
         className="pointer-events-none"
         style={{
-          transform: `translateX(${notchX}px)`,
-          transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: `translateX(${housingX}px)`,
+          transition: `transform ${slideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
         }}
       >
-        <path
-          d={topRailPath}
-          fill={`url(#${uid}-rail)`}
-          stroke="#b8b2a2"
-          strokeWidth={1.1}
-          strokeLinejoin="round"
-        />
-        <line
-          x1={housingLeft + 2}
-          y1={TOP_OUTER + 2}
-          x2={housingRight - 2}
-          y2={TOP_OUTER + 2}
-          stroke="#ffffff99"
-          strokeWidth={1.5}
-        />
+        <g className={isRailBlockedAnim ? 'animate-ww-spinout-housing-bump' : undefined}>
+          <path
+            d={topRailPath}
+            fill={`url(#${uid}-rail)`}
+            stroke="#b8b2a2"
+            strokeWidth={1.1}
+            strokeLinejoin="round"
+          />
+          {isRailBlockedAnim && (
+            <path
+              d={`M -63 ${TOP_HIGH} C -69 ${TOP_HIGH} -71 ${TOP_LOW} -77 ${TOP_LOW} L ${housingLeft} ${TOP_LOW}`}
+              fill="none"
+              stroke="#ef4444"
+              strokeWidth={2.6}
+              strokeLinecap="round"
+            />
+          )}
+          <line
+            x1={housingLeft + 2}
+            y1={TOP_OUTER + 2}
+            x2={housingRight - 2}
+            y2={TOP_OUTER + 2}
+            stroke="#ffffff99"
+            strokeWidth={1.5}
+          />
 
-        <path
-          d={bottomRailPath}
-          fill={`url(#${uid}-rail)`}
-          stroke="#b8b2a2"
-          strokeWidth={1.1}
-          strokeLinejoin="round"
-        />
-        <line
-          x1={housingLeft + 2}
-          y1={BOT_OUTER - 2}
-          x2={housingRight - 2}
-          y2={BOT_OUTER - 2}
-          stroke="#9c9585"
-          strokeWidth={1.2}
-        />
+          <path
+            d={bottomRailPath}
+            fill={`url(#${uid}-rail)`}
+            stroke="#b8b2a2"
+            strokeWidth={1.1}
+            strokeLinejoin="round"
+          />
+          <line
+            x1={housingLeft + 2}
+            y1={BOT_OUTER - 2}
+            x2={housingRight - 2}
+            y2={BOT_OUTER - 2}
+            stroke="#9c9585"
+            strokeWidth={1.2}
+          />
 
-        {/* Closed right endcap */}
-        <rect
-          x={housingRight - 10}
-          y={TOP_OUTER}
-          width={10}
-          height={housingH}
-          rx={2.5}
-          fill={`url(#${uid}-housing)`}
-          stroke="#b8b2a2"
-          strokeWidth={1.1}
-        />
+          {/* Closed right endcap */}
+          <rect
+            x={housingRight - 10}
+            y={TOP_OUTER}
+            width={10}
+            height={housingH}
+            rx={2.5}
+            fill={`url(#${uid}-housing)`}
+            stroke="#b8b2a2"
+            strokeWidth={1.1}
+          />
+        </g>
       </g>
 
       {/* Layer 4: Dial numbers, legality status labels, and rule caption */}

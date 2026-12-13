@@ -6,9 +6,12 @@ import {
   SPINOUT_DIAL_RADIUS,
   SPINOUT_DIAL_SPACING,
   SpinoutView,
+  computeSpinoutSlideMs,
+  planSpinoutAttempt,
   spinoutDialNumber,
   spinoutDialPath,
   spinoutDialX,
+  spinoutMaxReachableNotchIdx,
   spinoutViewBoxWidth,
 } from './SpinoutView';
 
@@ -130,5 +133,112 @@ describe('Spinout representation of Chinese Rings', () => {
     );
     expect(html).toContain('outline:none');
     expect(html).toContain('outline-none');
+  });
+
+  test('spinoutMaxReachableNotchIdx stops one dial past the first vertical dial hitting the stepped rail', () => {
+    expect(spinoutMaxReachableNotchIdx([true, true, true, true, true])).toBe(1);
+    expect(spinoutMaxReachableNotchIdx([false, true, true, true, true])).toBe(2);
+    expect(spinoutMaxReachableNotchIdx([false, false, false, true, true])).toBe(4);
+    expect(spinoutMaxReachableNotchIdx([false, false, false, false, false])).toBe(4);
+  });
+
+  test('planSpinoutAttempt resolves spin, dial-blocked, and rail-blocked physical outcomes', () => {
+    const start = [true, true, true, true, true];
+    expect(planSpinoutAttempt(start, 0)).toEqual({ kind: 'spin', targetNotchIdx: 0 });
+    expect(planSpinoutAttempt(start, 1)).toEqual({ kind: 'spin', targetNotchIdx: 1 });
+    for (const idx of [2, 3, 4]) {
+      expect(planSpinoutAttempt(start, idx)).toEqual({
+        kind: 'rail-blocked',
+        targetNotchIdx: 1,
+        blockerIdx: 0,
+        shakenIdxs: [0],
+      });
+    }
+
+    const mid = [false, true, true, true, true];
+    expect(planSpinoutAttempt(mid, 0)).toEqual({ kind: 'spin', targetNotchIdx: 0 });
+    expect(planSpinoutAttempt(mid, 1)).toEqual({
+      kind: 'dial-blocked',
+      targetNotchIdx: 1,
+      blockerIdx: 0,
+      shakenIdxs: [0, 1],
+    });
+    expect(planSpinoutAttempt(mid, 2)).toEqual({ kind: 'spin', targetNotchIdx: 2 });
+    for (const idx of [3, 4]) {
+      expect(planSpinoutAttempt(mid, idx)).toEqual({
+        kind: 'rail-blocked',
+        targetNotchIdx: 2,
+        blockerIdx: 1,
+        shakenIdxs: [1],
+      });
+    }
+
+    const mixed = [true, false, true, true, true];
+    expect(planSpinoutAttempt(mixed, 2)).toEqual({
+      kind: 'rail-blocked',
+      targetNotchIdx: 1,
+      blockerIdx: 0,
+      shakenIdxs: [0],
+    });
+
+    const deep = [false, false, false, true, true];
+    expect(planSpinoutAttempt(deep, 1)).toEqual({
+      kind: 'dial-blocked',
+      targetNotchIdx: 1,
+      blockerIdx: 0,
+      shakenIdxs: [0, 1],
+    });
+    expect(planSpinoutAttempt(deep, 2)).toEqual({
+      kind: 'dial-blocked',
+      targetNotchIdx: 2,
+      blockerIdx: 1,
+      shakenIdxs: [1, 2],
+    });
+    expect(planSpinoutAttempt(deep, 3)).toEqual({
+      kind: 'dial-blocked',
+      targetNotchIdx: 3,
+      blockerIdx: 2,
+      shakenIdxs: [2, 3],
+    });
+    expect(planSpinoutAttempt(deep, 4)).toEqual({ kind: 'spin', targetNotchIdx: 4 });
+
+    const solved = [false, false, false, false, false];
+    expect(planSpinoutAttempt(solved, 0)).toEqual({ kind: 'spin', targetNotchIdx: 0 });
+    for (const idx of [1, 2, 3, 4]) {
+      expect(planSpinoutAttempt(solved, idx)).toEqual({
+        kind: 'dial-blocked',
+        targetNotchIdx: idx,
+        blockerIdx: idx - 1,
+        shakenIdxs: [idx - 1, idx],
+      });
+    }
+  });
+
+  test('computeSpinoutSlideMs scales monotonically with slide distance and handles solved return', () => {
+    expect(computeSpinoutSlideMs(2, 2)).toBe(0);
+    expect(computeSpinoutSlideMs(0, 0, true)).toBe(240);
+    const d1 = computeSpinoutSlideMs(1, 2);
+    const d2 = computeSpinoutSlideMs(1, 3);
+    const d6 = computeSpinoutSlideMs(0, 6);
+    expect(d1).toBeGreaterThan(0);
+    expect(d2).toBeGreaterThan(d1);
+    expect(d6).toBe(340);
+  });
+
+  test('keeps locked dials interactive with accurate dial-blocked and rail-blocked labels', () => {
+    const html = renderToStaticMarkup(
+      createElement(SpinoutView, {
+        rings: [false, true, true, true, true],
+        canToggle: (idx: number) => idx === 0 || idx === 2,
+        onToggle: () => {},
+        featuredIdx: 2,
+      })
+    );
+    expect(html).toContain('cursor-pointer');
+    expect(html).toContain('tabindex="0"');
+    expect(html).not.toContain('tabindex="-1"');
+    expect(html).not.toContain('cursor-not-allowed');
+    expect(html).toContain('Blocked by horizontal Dial 1 to its left.');
+    expect(html).toContain('Blocked from reaching the notch by vertical Dial 2 hitting the top rail.');
   });
 });

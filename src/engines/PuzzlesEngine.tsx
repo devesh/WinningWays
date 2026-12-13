@@ -152,6 +152,7 @@ export function PuzzlesEngine({
   const [lastSomaCells, setLastSomaCells] = useState<Set<string>>(() => new Set());
   const [lastHanoiDisk, setLastHanoiDisk] = useState<{ peg: number; disk: number } | null>(null);
   const [lastRingIdx, setLastRingIdx] = useState<number | null>(null);
+  const [demoRingReq, setDemoRingReq] = useState<{ idx: number; seq: number } | null>(null);
 
   const lastDemoRef = useRef(demoTrigger);
   const animTimerRef = useRef<number | null>(null);
@@ -512,7 +513,7 @@ export function PuzzlesEngine({
     const nxtBinary = grayValueOf(nxt);
     if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
     setLastRingIdx(idx);
-    animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
+    animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 360);
     setRings(nxt);
     setMovesCount((m) => m + 1);
     playSound('ring-clink', { pitch: 0.84 + idx * 0.08 });
@@ -556,15 +557,7 @@ export function PuzzlesEngine({
               return grayValueOf(nxt) < grayStepsRemaining;
             }) ?? legalIdxs[0];
           if (bestK !== undefined) {
-            const nxt = [...rings];
-            nxt[bestK] = !nxt[bestK];
-            if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
-            setLastRingIdx(bestK);
-            animTimerRef.current = window.setTimeout(() => setLastRingIdx(null), 320);
-            setRings(nxt);
-            setMovesCount((m) => m + 1);
-            playSound('ring-clink', { pitch: 0.84 + bestK * 0.08 });
-            if (onMoveMade) onMoveMade({ action: 'toggle-ring', valid: true, isOptimal: true });
+            setDemoRingReq((prev) => ({ idx: bestK, seq: (prev?.seq ?? 0) + 1 }));
           }
         } else {
           // Move smallest or legal top disk
@@ -1180,6 +1173,7 @@ export function PuzzlesEngine({
                 lastRingIdx={lastRingIdx}
                 featuredIdx={featuredRingIdx}
                 editable={makerOpen}
+                demoRequest={demoRingReq}
               />
               <p className="text-xs text-[var(--ink-muted)]">
                 Spinout is the Chinese Rings puzzle in a different body (mirrored from the physical
