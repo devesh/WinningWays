@@ -4,6 +4,20 @@ import { fifteenPuzzleInvariants } from '../math/specialized';
 import { GameMakerPanel } from '../components/GameMakerPanel';
 import { SomaIsoView } from '../components/SomaIsoView';
 import { SpinoutView } from '../components/SpinoutView';
+import { RubiksCube3DView } from '../components/RubiksCube3DView';
+import { RubiksNetView } from '../components/RubiksNetView';
+import {
+  ActiveCubeTurn,
+  CubeState,
+  CubeTurnStep,
+  FaceKey,
+  applyCubeStep,
+  applyMoveSeq,
+  cloneCube,
+  easeInOutCubic,
+  parseMoveSeq,
+  solvedCube,
+} from '../components/rubiksCube';
 import { EngineToolbar } from './EngineToolbar';
 import { playSound } from '../audio/soundEngine';
 import { useMakerUndo } from '../hooks/useMakerUndo';
@@ -18,92 +32,6 @@ const SOMA_PIECES: Array<{ id: string; name: string; color: string; cells: Array
   { id: 'B', name: 'B (4)', color: '#3b82f6', cells: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1, 1]] },
   { id: 'P', name: 'P (4)', color: '#a855f7', cells: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 0, 1]] },
 ];
-
-type FaceKey = 'U' | 'D' | 'F' | 'B' | 'L' | 'R';
-const FACE_COLORS: Record<FaceKey, string> = {
-  U: '#ffffff',
-  D: '#facc15',
-  F: '#22c55e',
-  B: '#3b82f6',
-  L: '#f97316',
-  R: '#ef4444',
-};
-
-function solvedCube(): Record<FaceKey, FaceKey[]> {
-  return {
-    U: Array(9).fill('U'),
-    D: Array(9).fill('D'),
-    F: Array(9).fill('F'),
-    B: Array(9).fill('B'),
-    L: Array(9).fill('L'),
-    R: Array(9).fill('R'),
-  };
-}
-
-function rotateFaceCW(arr: FaceKey[]): FaceKey[] {
-  return [arr[6], arr[3], arr[0], arr[7], arr[4], arr[1], arr[8], arr[5], arr[2]];
-}
-
-function applyCubeTurn(state: Record<FaceKey, FaceKey[]>, move: FaceKey): Record<FaceKey, FaceKey[]> {
-  const s: Record<FaceKey, FaceKey[]> = {
-    U: [...state.U],
-    D: [...state.D],
-    F: [...state.F],
-    B: [...state.B],
-    L: [...state.L],
-    R: [...state.R],
-  };
-  s[move] = rotateFaceCW(s[move]);
-  if (move === 'U') {
-    const t = [s.F[0], s.F[1], s.F[2]];
-    [s.F[0], s.F[1], s.F[2]] = [s.R[0], s.R[1], s.R[2]];
-    [s.R[0], s.R[1], s.R[2]] = [s.B[0], s.B[1], s.B[2]];
-    [s.B[0], s.B[1], s.B[2]] = [s.L[0], s.L[1], s.L[2]];
-    [s.L[0], s.L[1], s.L[2]] = t;
-  } else if (move === 'D') {
-    const t = [s.F[6], s.F[7], s.F[8]];
-    [s.F[6], s.F[7], s.F[8]] = [s.L[6], s.L[7], s.L[8]];
-    [s.L[6], s.L[7], s.L[8]] = [s.B[6], s.B[7], s.B[8]];
-    [s.B[6], s.B[7], s.B[8]] = [s.R[6], s.R[7], s.R[8]];
-    [s.R[6], s.R[7], s.R[8]] = t;
-  } else if (move === 'R') {
-    const t = [s.U[2], s.U[5], s.U[8]];
-    [s.U[2], s.U[5], s.U[8]] = [s.F[2], s.F[5], s.F[8]];
-    [s.F[2], s.F[5], s.F[8]] = [s.D[2], s.D[5], s.D[8]];
-    [s.D[2], s.D[5], s.D[8]] = [s.B[6], s.B[3], s.B[0]];
-    [s.B[6], s.B[3], s.B[0]] = t;
-  } else if (move === 'L') {
-    const t = [s.U[0], s.U[3], s.U[6]];
-    [s.U[0], s.U[3], s.U[6]] = [s.B[8], s.B[5], s.B[2]];
-    [s.B[8], s.B[5], s.B[2]] = [s.D[0], s.D[3], s.D[6]];
-    [s.D[0], s.D[3], s.D[6]] = [s.F[0], s.F[3], s.F[6]];
-    [s.F[0], s.F[3], s.F[6]] = t;
-  } else if (move === 'F') {
-    const t = [s.U[6], s.U[7], s.U[8]];
-    [s.U[6], s.U[7], s.U[8]] = [s.L[8], s.L[5], s.L[2]];
-    [s.L[8], s.L[5], s.L[2]] = [s.D[2], s.D[1], s.D[0]];
-    [s.D[2], s.D[1], s.D[0]] = [s.R[0], s.R[3], s.R[6]];
-    [s.R[0], s.R[3], s.R[6]] = t;
-  } else if (move === 'B') {
-    const t = [s.U[0], s.U[1], s.U[2]];
-    [s.U[0], s.U[1], s.U[2]] = [s.R[2], s.R[5], s.R[8]];
-    [s.R[2], s.R[5], s.R[8]] = [s.D[8], s.D[7], s.D[6]];
-    [s.D[8], s.D[7], s.D[6]] = [s.L[6], s.L[3], s.L[0]];
-    [s.L[6], s.L[3], s.L[0]] = t;
-  }
-  return s;
-}
-
-function applyMoveSeq(state: Record<FaceKey, FaceKey[]>, seq: string): Record<FaceKey, FaceKey[]> {
-  let cur = state;
-  for (const tok of seq.trim().split(/\s+/)) {
-    if (!tok) continue;
-    const face = tok[0] as FaceKey;
-    const times = tok.endsWith("'") ? 3 : tok.endsWith('2') ? 2 : 1;
-    for (let i = 0; i < times; i++) cur = applyCubeTurn(cur, face);
-  }
-  return cur;
-}
 
 export function PuzzlesEngine({
   game,
@@ -124,8 +52,9 @@ export function PuzzlesEngine({
   const [fifteenSize, setFifteenSize] = useState(4);
 
   // Rubik's Cube state
-  const [cube, setCube] = useState<Record<FaceKey, FaceKey[]>>(solvedCube);
+  const [cube, setCube] = useState<CubeState>(solvedCube);
   const [cubeMoves, setCubeMoves] = useState<string[]>([]);
+  const [activeCubeTurn, setActiveCubeTurn] = useState<ActiveCubeTurn | null>(null);
 
   // Soma Cube state (3x3x3 grid of piece IDs or null)
   const [somaGrid, setSomaGrid] = useState<Array<Array<Array<string | null>>>>(() =>
@@ -156,17 +85,58 @@ export function PuzzlesEngine({
 
   const lastDemoRef = useRef(demoTrigger);
   const animTimerRef = useRef<number | null>(null);
+  const cubeRef = useRef<CubeState>(cube);
+  const turnQueueRef = useRef<Array<CubeTurnStep & { durationMs: number }>>([]);
+  const cubeRafRef = useRef<number | null>(null);
+  const activeStepRef = useRef<(CubeTurnStep & { durationMs: number; startTime: number }) | null>(null);
   const customStartRef = useRef<
     | { kind: 'fifteen'; size: number; tiles: number[] }
-    | { kind: 'rubiks'; cube: Record<FaceKey, FaceKey[]> }
+    | { kind: 'rubiks'; cube: CubeState }
     | { kind: 'hanoi'; diskCount: number; pegs: number[][] }
     | { kind: 'rings'; rings: boolean[] }
     | null
   >(null);
 
+  const setCubeSync = (next: CubeState) => {
+    cubeRef.current = next;
+    setCube(next);
+  };
+
+  const clearCubeQueue = () => {
+    if (cubeRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(cubeRafRef.current);
+      cubeRafRef.current = null;
+    }
+    turnQueueRef.current = [];
+    activeStepRef.current = null;
+    setActiveCubeTurn(null);
+  };
+
+  const flushCubeQueue = (): CubeState => {
+    if (cubeRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(cubeRafRef.current);
+      cubeRafRef.current = null;
+    }
+    let cur = cubeRef.current;
+    if (activeStepRef.current) {
+      cur = applyCubeStep(cur, activeStepRef.current);
+      activeStepRef.current = null;
+    }
+    while (turnQueueRef.current.length > 0) {
+      const next = turnQueueRef.current.shift()!;
+      cur = applyCubeStep(cur, next);
+    }
+    setCubeSync(cur);
+    setActiveCubeTurn(null);
+    return cur;
+  };
+
   useEffect(() => {
     return () => {
       if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+      if (cubeRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(cubeRafRef.current);
+      }
     };
   }, []);
 
@@ -175,6 +145,7 @@ export function PuzzlesEngine({
       clearTimeout(animTimerRef.current);
       animTimerRef.current = null;
     }
+    clearCubeQueue();
     setLastSlide(null);
     setChangedStickers(new Set());
     setLastSomaCells(new Set());
@@ -182,19 +153,10 @@ export function PuzzlesEngine({
     setLastRingIdx(null);
   };
 
-  const cloneCube = (c: Record<FaceKey, FaceKey[]>): Record<FaceKey, FaceKey[]> => ({
-    U: [...c.U],
-    D: [...c.D],
-    F: [...c.F],
-    B: [...c.B],
-    L: [...c.L],
-    R: [...c.R],
-  });
-
   const makerUndo = useMakerUndo<{
     fifteenSize: number;
     tiles: number[];
-    cube: Record<FaceKey, FaceKey[]>;
+    cube: CubeState;
     hanoiDiskCount: number;
     pegs: number[][];
     ringCount: number;
@@ -248,7 +210,7 @@ export function PuzzlesEngine({
       setCubeMoves([]);
       setFifteenSize(snap.fifteenSize);
       setTiles([...snap.tiles]);
-      setCube(cloneCube(snap.cube));
+      setCubeSync(cloneCube(snap.cube));
       setHanoiDiskCount(snap.hanoiDiskCount);
       setPegs(snap.pegs.map((p) => [...p]));
       setRingCount(snap.ringCount);
@@ -296,17 +258,10 @@ export function PuzzlesEngine({
       setMovesCount(0);
     } else if (variant === 'rubiks') {
       if (cust?.kind === 'rubiks') {
-        setCube({
-          U: [...cust.cube.U],
-          D: [...cust.cube.D],
-          F: [...cust.cube.F],
-          B: [...cust.cube.B],
-          L: [...cust.cube.L],
-          R: [...cust.cube.R],
-        });
+        setCubeSync(cloneCube(cust.cube));
       } else {
         const seq = tutorialPreset?.seq as string | undefined;
-        setCube(seq ? applyMoveSeq(solvedCube(), seq) : solvedCube());
+        setCubeSync(seq ? applyMoveSeq(solvedCube(), seq) : solvedCube());
       }
       setCubeMoves([]);
     } else if (variant === 'soma') {
@@ -379,33 +334,88 @@ export function PuzzlesEngine({
     }
   };
 
-  // Soma rotation helper
-  const runCubeSeq = (seq: string, moveLabel?: string, actionName = 'turn') => {
-    const nextCube = applyMoveSeq(cube, seq);
-    const turnedFaces = new Set(
-      seq
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((tok) => tok[0] as FaceKey)
-    );
-    const diff = new Set<string>();
-    (['U', 'D', 'F', 'B', 'L', 'R'] as FaceKey[]).forEach((fk) => {
-      for (let i = 0; i < 9; i++) {
-        if (nextCube[fk][i] !== cube[fk][i] || (turnedFaces.has(fk) && i === 4)) {
-          diff.add(`${fk}-${i}`);
-        }
+  const stepCubeAnimation = (now: number) => {
+    if (activeStepRef.current === null) {
+      const next = turnQueueRef.current.shift();
+      if (!next) {
+        setActiveCubeTurn(null);
+        cubeRafRef.current = null;
+        return;
       }
-    });
-    if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
-    setChangedStickers(diff);
-    animTimerRef.current = window.setTimeout(() => setChangedStickers(new Set()), 280);
-    setCube(nextCube);
+      activeStepRef.current = { ...next, startTime: now };
+      playSound('cube-twist', { count: 1 });
+    }
+
+    const step = activeStepRef.current;
+    const raw = step.durationMs <= 0 ? 1 : Math.min(1, (now - step.startTime) / step.durationMs);
+    const progress = easeInOutCubic(raw);
+
+    if (raw < 1) {
+      setActiveCubeTurn({
+        face: step.face,
+        quarterTurns: step.quarterTurns,
+        token: step.token,
+        progress,
+      });
+      cubeRafRef.current = window.requestAnimationFrame(stepCubeAnimation);
+      return;
+    }
+
+    const committed = applyCubeStep(cubeRef.current, step);
+    setCubeSync(committed);
+    activeStepRef.current = null;
+    setActiveCubeTurn(null);
+
+    if (turnQueueRef.current.length > 0) {
+      cubeRafRef.current = window.requestAnimationFrame(stepCubeAnimation);
+    } else {
+      cubeRafRef.current = null;
+    }
+  };
+
+  // Rubik's Cube animated turn runner (single turn or queued macro/scramble)
+  const runCubeSeq = (seq: string, moveLabel?: string, actionName = 'turn') => {
+    const steps = parseMoveSeq(seq);
+    if (steps.length === 0) return;
+
     setCubeMoves((ms) => [...ms, moveLabel ?? seq]);
-    playSound('cube-twist', {
-      count: seq.trim().split(/\s+/).filter(Boolean).length || 1,
-    });
     if (onMoveMade) onMoveMade({ action: actionName, valid: true, isOptimal: true });
+
+    const reduced =
+      typeof window === 'undefined' ||
+      typeof window.requestAnimationFrame !== 'function' ||
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+    if (reduced) {
+      const cur = flushCubeQueue();
+      const nextCube = applyMoveSeq(cur, seq);
+      const turnedFaces = new Set(steps.map((s) => s.face));
+      const diff = new Set<string>();
+      (['U', 'D', 'F', 'B', 'L', 'R'] as FaceKey[]).forEach((fk) => {
+        for (let i = 0; i < 9; i++) {
+          if (nextCube[fk][i] !== cur[fk][i] || (turnedFaces.has(fk) && i === 4)) {
+            diff.add(`${fk}-${i}`);
+          }
+        }
+      });
+      if (animTimerRef.current !== null) clearTimeout(animTimerRef.current);
+      setChangedStickers(diff);
+      animTimerRef.current = window.setTimeout(() => setChangedStickers(new Set()), 280);
+      setCubeSync(nextCube);
+      playSound('cube-twist', { count: steps.length });
+      return;
+    }
+
+    const isBatch =
+      steps.length > 1 || activeStepRef.current !== null || turnQueueRef.current.length > 0;
+    for (const step of steps) {
+      const durationMs =
+        step.quarterTurns === 2 ? (isBatch ? 200 : 340) : isBatch ? 150 : 260;
+      turnQueueRef.current.push({ ...step, durationMs });
+    }
+    if (cubeRafRef.current === null) {
+      cubeRafRef.current = window.requestAnimationFrame(stepCubeAnimation);
+    }
   };
 
   // Soma rotation helper
@@ -731,6 +741,7 @@ export function PuzzlesEngine({
               setTiles(arr);
               setMovesCount(0);
             } else if (variant === 'rubiks') {
+              clearCubeQueue();
               const faces: FaceKey[] = ['U', 'D', 'L', 'R', 'F', 'B'];
               const suffixes = ['', "'", '2'];
               let nextC = solvedCube();
@@ -743,7 +754,7 @@ export function PuzzlesEngine({
                 nextC = applyMoveSeq(nextC, `${f}${suf}`);
               }
               customStartRef.current = { kind: 'rubiks', cube: nextC };
-              setCube(nextC);
+              setCubeSync(nextC);
               setCubeMoves([]);
             } else if (hanoiMode === 'hanoi') {
               const np: number[][] = [[], [], []];
@@ -776,9 +787,10 @@ export function PuzzlesEngine({
               setTiles(solved);
               setMovesCount(0);
             } else if (variant === 'rubiks') {
+              clearCubeQueue();
               const sc = solvedCube();
               customStartRef.current = { kind: 'rubiks', cube: sc };
-              setCube(sc);
+              setCubeSync(sc);
               setCubeMoves([]);
             } else if (hanoiMode === 'hanoi') {
               const initP = [Array.from({ length: hanoiDiskCount }, (_, i) => hanoiDiskCount - i), [], []];
@@ -800,16 +812,10 @@ export function PuzzlesEngine({
               customStartRef.current = { kind: 'fifteen', size: fifteenSize, tiles: [...tiles] };
               setMovesCount(0);
             } else if (variant === 'rubiks') {
+              const finalCube = flushCubeQueue();
               customStartRef.current = {
                 kind: 'rubiks',
-                cube: {
-                  U: [...cube.U],
-                  D: [...cube.D],
-                  F: [...cube.F],
-                  B: [...cube.B],
-                  L: [...cube.L],
-                  R: [...cube.R],
-                },
+                cube: cloneCube(finalCube),
               };
               setCubeMoves([]);
             } else if (hanoiMode === 'hanoi') {
@@ -986,42 +992,18 @@ export function PuzzlesEngine({
 
       {variant === 'rubiks' && (
         <div className="panel-subtle p-4 space-y-4">
-          {/* Unfolded 2D Net */}
-          <div className="flex flex-col items-center gap-1 overflow-x-auto">
-            {(['U', 'MID', 'D'] as const).map((band) => {
-              if (band === 'MID') {
-                return (
-                  <div key="mid" className="flex gap-1">
-                    {(['L', 'F', 'R', 'B'] as FaceKey[]).map((fk) => (
-                      <div key={fk} className="grid grid-cols-3 gap-0.5 p-1 bg-zinc-900 rounded">
-                        {cube[fk].map((col, idx) => (
-                          <div
-                            key={idx}
-                            className={`w-6 h-6 rounded-sm border border-black/30 transition-colors duration-150 ${
-                              changedStickers.has(`${fk}-${idx}`) ? 'animate-ww-cube-turn' : ''
-                            }`}
-                            style={{ backgroundColor: FACE_COLORS[col] }}
-                          />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                );
-              }
-              return (
-                <div key={band} className="grid grid-cols-3 gap-0.5 p-1 bg-zinc-900 rounded -ml-[78px]">
-                  {cube[band].map((col, idx) => (
-                    <div
-                      key={idx}
-                      className={`w-6 h-6 rounded-sm border border-black/30 transition-colors duration-150 ${
-                        changedStickers.has(`${band}-${idx}`) ? 'animate-ww-cube-turn' : ''
-                      }`}
-                      style={{ backgroundColor: FACE_COLORS[col] }}
-                    />
-                  ))}
-                </div>
-              );
-            })}
+          {/* Interactive 3D Cube + Synchronized Unfolded 2D Net */}
+          <div className="flex flex-col md:flex-row items-center justify-center gap-6">
+            <RubiksCube3DView
+              cube={cube}
+              activeTurn={activeCubeTurn}
+              changedStickers={changedStickers}
+            />
+            <RubiksNetView
+              cube={cube}
+              activeTurn={activeCubeTurn}
+              changedStickers={changedStickers}
+            />
           </div>
 
           <div className="flex flex-wrap justify-center gap-1.5">
@@ -1033,7 +1015,9 @@ export function PuzzlesEngine({
                 key={mv}
                 type="button"
                 onClick={() => runCubeSeq(mv, mv, 'turn')}
-                className="btn-secondary font-mono text-xs px-2.5 py-1"
+                className={`btn-secondary font-mono text-xs px-2.5 py-1 ${
+                  activeCubeTurn?.token === mv ? 'ring-2 ring-amber-400 border-amber-500' : ''
+                }`}
               >
                 {mv}
               </button>

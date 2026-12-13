@@ -14,6 +14,27 @@ import {
   spinoutMaxReachableNotchIdx,
   spinoutViewBoxWidth,
 } from './SpinoutView';
+import { RubiksCube3DView } from './RubiksCube3DView';
+import { RubiksNetView } from './RubiksNetView';
+import {
+  ActiveCubeTurn,
+  CubeState,
+  DEFAULT_CUBE_ROTATION,
+  FACE_BASIS,
+  FACE_KEYS,
+  FaceKey,
+  applyCubeTurn,
+  cubieFaceStickerIndex,
+  dot3,
+  getNetStickerShift,
+  isCubieInSlice,
+  mulMat3Vec,
+  parseMoveSeq,
+  projectRubiksCube3D,
+  sliceRotationMat3,
+  solvedCube,
+  spinCubeRotation,
+} from './rubiksCube';
 
 const emptyGrid = () =>
   Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => Array<string | null>(3).fill(null)));
@@ -240,5 +261,135 @@ describe('Spinout representation of Chinese Rings', () => {
     expect(html).not.toContain('cursor-not-allowed');
     expect(html).toContain('Blocked by horizontal Dial 1 to its left.');
     expect(html).toContain('Blocked from reaching the notch by vertical Dial 2 hitting the top rail.');
+  });
+});
+
+describe("Rubik's Cube 3D and Net views", () => {
+  test('3D slice rotation matches applyCubeTurn across all 126 slice transitions on all 6 faces', () => {
+    const tagged = {
+      U: Array.from({ length: 9 }, (_, i) => `U:${i}`),
+      D: Array.from({ length: 9 }, (_, i) => `D:${i}`),
+      F: Array.from({ length: 9 }, (_, i) => `F:${i}`),
+      B: Array.from({ length: 9 }, (_, i) => `B:${i}`),
+      L: Array.from({ length: 9 }, (_, i) => `L:${i}`),
+      R: Array.from({ length: 9 }, (_, i) => `R:${i}`),
+    };
+
+    for (const turnFace of FACE_KEYS) {
+      const expected = applyCubeTurn(tagged as unknown as CubeState, turnFace) as unknown as Record<
+        FaceKey,
+        string[]
+      >;
+      const rotMat = sliceRotationMat3(turnFace, Math.PI / 2);
+      const predicted: Record<FaceKey, string[]> = {
+        U: [...tagged.U],
+        D: [...tagged.D],
+        F: [...tagged.F],
+        B: [...tagged.B],
+        L: [...tagged.L],
+        R: [...tagged.R],
+      };
+
+      let sliceStickersCount = 0;
+      for (let cx = -1; cx <= 1; cx++) {
+        for (let cy = -1; cy <= 1; cy++) {
+          for (let cz = -1; cz <= 1; cz++) {
+            if ((cx === 0 && cy === 0 && cz === 0) || !isCubieInSlice(cx, cy, cz, turnFace)) {
+              continue;
+            }
+            const extFaces: FaceKey[] = [];
+            if (cy === 1) extFaces.push('U');
+            if (cy === -1) extFaces.push('D');
+            if (cz === 1) extFaces.push('F');
+            if (cz === -1) extFaces.push('B');
+            if (cx === 1) extFaces.push('R');
+            if (cx === -1) extFaces.push('L');
+
+            const [rx, ry, rz] = mulMat3Vec(rotMat, [cx, cy, cz]).map((v) => Math.round(v));
+            for (const srcFace of extFaces) {
+              sliceStickersCount++;
+              const srcIdx = cubieFaceStickerIndex(srcFace, cx, cy, cz);
+              const rotNormal = mulMat3Vec(rotMat, FACE_BASIS[srcFace].normal);
+              const destFace = FACE_KEYS.find((f) => dot3(rotNormal, FACE_BASIS[f].normal) > 0.9)!;
+              const destIdx = cubieFaceStickerIndex(destFace, rx, ry, rz);
+              predicted[destFace][destIdx] = tagged[srcFace][srcIdx];
+            }
+          }
+        }
+      }
+
+      expect(sliceStickersCount).toBe(21);
+      expect(predicted).toEqual(expected);
+    }
+  });
+
+  test('projects front faces with TOP (U) indicator, tracks upside-down spin, and adds cut-plane caps mid-turn', () => {
+    const sc = solvedCube();
+    const defProj = projectRubiksCube3D(sc, DEFAULT_CUBE_ROTATION);
+    const defStickerQuads = defProj.quads.filter((q) => !q.isInteriorCap);
+    expect(defStickerQuads.length).toBe(27);
+    const visibleFaces = new Set(defStickerQuads.map((q) => q.face));
+    expect(visibleFaces).toEqual(new Set<FaceKey>(['U', 'F', 'R']));
+    expect(defProj.topIndicator.facingFront).toBe(true);
+
+    const flippedMat = spinCubeRotation(DEFAULT_CUBE_ROTATION, 0, Math.PI);
+    const flippedProj = projectRubiksCube3D(sc, flippedMat);
+    const flippedFaces = new Set(flippedProj.quads.filter((q) => !q.isInteriorCap).map((q) => q.face));
+    expect(flippedFaces.has('D')).toBe(true);
+    expect(flippedFaces.has('U')).toBe(false);
+    expect(flippedProj.topIndicator.facingFront).toBe(false);
+    expect(Number.isFinite(flippedProj.topIndicator.base.x)).toBe(true);
+    expect(Number.isFinite(flippedProj.topIndicator.badge.y)).toBe(true);
+
+    const midTurn: ActiveCubeTurn = { face: 'R', quarterTurns: 1, token: 'R', progress: 0.5 };
+    const midProj = projectRubiksCube3D(sc, DEFAULT_CUBE_ROTATION, midTurn);
+    expect(midProj.quads.some((q) => q.isInteriorCap)).toBe(true);
+    for (const q of midProj.quads) {
+      expect(q.plasticPoints).not.toContain('NaN');
+      expect(q.stickerPoints).not.toContain('NaN');
+    }
+  });
+
+  test('parseMoveSeq and getNetStickerShift match quarter-turn directions and bounds', () => {
+    expect(parseMoveSeq("R U R' U' F2")).toEqual([
+      { face: 'R', quarterTurns: 1, token: 'R' },
+      { face: 'U', quarterTurns: 1, token: 'U' },
+      { face: 'R', quarterTurns: -1, token: "R'" },
+      { face: 'U', quarterTurns: -1, token: "U'" },
+      { face: 'F', quarterTurns: 2, token: 'F2' },
+    ]);
+
+    const cwR: ActiveCubeTurn = { face: 'R', quarterTurns: 1, token: 'R', progress: 0.5 };
+    const ccwR: ActiveCubeTurn = { face: 'R', quarterTurns: -1, token: "R'", progress: 0.5 };
+    const shiftCw = getNetStickerShift('F', 2, cwR);
+    const shiftCcw = getNetStickerShift('F', 2, ccwR);
+    expect(shiftCw.active).toBe(true);
+    expect(shiftCcw.active).toBe(true);
+    expect(shiftCw.y).toBe(-shiftCcw.y);
+    expect(shiftCw.y).not.toBe(0);
+
+    expect(getNetStickerShift('R', 4, cwR)).toEqual({ x: 0, y: 0, active: false });
+  });
+
+  test('SSR renders 3D view and Net view with TOP (U) indicators and synchronized mid-turn motion', () => {
+    const sc = solvedCube();
+    const midTurn: ActiveCubeTurn = { face: 'R', quarterTurns: 1, token: 'R', progress: 0.5 };
+
+    const html3d = renderToStaticMarkup(
+      createElement(RubiksCube3DView, { cube: sc, activeTurn: midTurn })
+    );
+    expect(html3d).toContain('TOP (U)');
+    expect(html3d).toContain('Drag to spin');
+    expect(html3d).toContain('Reset view');
+    expect(html3d).toContain('>U<');
+    expect(html3d).toContain('>F<');
+    expect(html3d).toContain('>R<');
+
+    const htmlNet = renderToStaticMarkup(
+      createElement(RubiksNetView, { cube: sc, activeTurn: midTurn })
+    );
+    expect(htmlNet).toContain('TOP (U)');
+    expect(htmlNet).toContain('rotate(45deg)');
+    expect(htmlNet).toContain('translate(');
   });
 });
